@@ -1,19 +1,8 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import authService from "../services/authService";
+import { safeSetAuthStorage } from "../utils/authStorage";
 
 const AuthContext = createContext();
-
-const safeStoreCurrentMadrasa = (madrasa) => {
-  try {
-    if (madrasa) {
-      localStorage.setItem("currentMadrasa", JSON.stringify(madrasa));
-    } else {
-      localStorage.removeItem("currentMadrasa");
-    }
-  } catch {
-    // Ignore storage quota errors (e.g. if madrasa contains a large base64 logo)
-  }
-};
 
 export const AuthProvider = ({ children }) => {
   /* General State */
@@ -29,7 +18,7 @@ export const AuthProvider = ({ children }) => {
   const syncGuardianChildren = (children) => {
     if (!Array.isArray(children)) return;
     setGuardianChildren(children);
-    localStorage.setItem("guardianChildren", JSON.stringify(children));
+    safeSetAuthStorage("guardianChildren", children);
 
     let storedActiveId = null;
     try {
@@ -45,11 +34,7 @@ export const AuthProvider = ({ children }) => {
       null;
 
     setActiveChild(nextActive);
-    if (nextActive) {
-      localStorage.setItem("activeChild", JSON.stringify(nextActive));
-    } else {
-      localStorage.removeItem("activeChild");
-    }
+    safeSetAuthStorage("activeChild", nextActive);
   };
 
   useEffect(() => {
@@ -73,7 +58,7 @@ export const AuthProvider = ({ children }) => {
             setUser(profileRes.data.user);
             loadedMadrasa = profileRes.data.madrasa || null;
             setCurrentMadrasa(loadedMadrasa);
-            safeStoreCurrentMadrasa(loadedMadrasa);
+            safeSetAuthStorage("currentMadrasa", loadedMadrasa);
             if (Array.isArray(profileRes.data.guardianChildren)) {
               syncGuardianChildren(profileRes.data.guardianChildren);
             }
@@ -98,7 +83,7 @@ export const AuthProvider = ({ children }) => {
                 setUser(profileRes.data.user);
                 loadedMadrasa = profileRes.data.madrasa || null;
                 setCurrentMadrasa(loadedMadrasa);
-                safeStoreCurrentMadrasa(loadedMadrasa);
+                safeSetAuthStorage("currentMadrasa", loadedMadrasa);
                 if (Array.isArray(profileRes.data.guardianChildren)) {
                   syncGuardianChildren(profileRes.data.guardianChildren);
                 }
@@ -162,7 +147,7 @@ export const AuthProvider = ({ children }) => {
             setUser(profileRes.data.user);
             const loadedMadrasa = profileRes.data.madrasa || null;
             setCurrentMadrasa(loadedMadrasa);
-            safeStoreCurrentMadrasa(loadedMadrasa);
+            safeSetAuthStorage("currentMadrasa", loadedMadrasa);
             if (Array.isArray(profileRes.data.guardianChildren)) {
               syncGuardianChildren(profileRes.data.guardianChildren);
             }
@@ -190,12 +175,31 @@ export const AuthProvider = ({ children }) => {
 
   const selectMadrasa = (madrasa) => {
     setCurrentMadrasa(madrasa);
-    localStorage.setItem("currentMadrasa", JSON.stringify(madrasa));
+    safeSetAuthStorage("currentMadrasa", madrasa);
   };
   
   const selectChild = (child) => {
      setActiveChild(child);
-     localStorage.setItem("activeChild", JSON.stringify(child));
+     safeSetAuthStorage("activeChild", child);
+  };
+
+  const refreshUserSession = async () => {
+    try {
+      const profileRes = await authService.getCurrentUser();
+      if (profileRes.success) {
+        setUser(profileRes.data.user);
+        const loadedMadrasa = profileRes.data.madrasa || null;
+        setCurrentMadrasa(loadedMadrasa);
+        safeSetAuthStorage("currentMadrasa", loadedMadrasa);
+        if (Array.isArray(profileRes.data.guardianChildren)) {
+          syncGuardianChildren(profileRes.data.guardianChildren);
+        }
+        return profileRes.data;
+      }
+    } catch (err) {
+      console.warn("Session refresh failed:", err?.message || err);
+    }
+    return null;
   };
 
   return (
@@ -209,7 +213,8 @@ export const AuthProvider = ({ children }) => {
         selectMadrasa,
         guardianChildren,
         activeChild,
-        selectChild
+        selectChild,
+        refreshUserSession
     }}>
       {!loading && children}
     </AuthContext.Provider>

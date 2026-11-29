@@ -1,5 +1,6 @@
 import axiosInstance from '../api/axiosInstance';
 import endpoints from '../api/endpoints';
+import { safeSetAuthStorage } from '../utils/authStorage';
 
 const authService = {
   login: async (identifier, password) => {
@@ -16,9 +17,9 @@ const authService = {
     if (response.data.success && response.data.data.accessToken) {
       localStorage.setItem("accessToken", response.data.data.accessToken);
       localStorage.setItem("refreshToken", response.data.data.refreshToken);
-      localStorage.setItem("user", JSON.stringify(response.data.data.user));
+      safeSetAuthStorage("user", response.data.data.user);
       if (Array.isArray(response.data.data.guardianChildren)) {
-        localStorage.setItem("guardianChildren", JSON.stringify(response.data.data.guardianChildren));
+        safeSetAuthStorage("guardianChildren", response.data.data.guardianChildren);
       }
     }
     return response.data;
@@ -52,10 +53,10 @@ const authService = {
   getCurrentUser: async () => {
     const response = await axiosInstance.get(endpoints.auth.me);
     if (response.data.success && response.data.data.user) {
-      localStorage.setItem("user", JSON.stringify(response.data.data.user));
+      safeSetAuthStorage("user", response.data.data.user);
     }
     if (response.data.success && response.data.data.madrasa) {
-      localStorage.setItem("currentMadrasa", JSON.stringify(response.data.data.madrasa));
+      safeSetAuthStorage("currentMadrasa", response.data.data.madrasa);
     }
     return response.data;
   },

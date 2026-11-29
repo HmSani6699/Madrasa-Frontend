@@ -38,6 +38,8 @@ import TeacherProfile from "../Pages/Teachers/Profile";
 import TeacherExamSchedule from "../Pages/Teachers/ExamSchedule";
 import TeacherPayroll from "../Pages/Teachers/TeacherPayroll";
 import TeacherAttendanceReport from "../Pages/Teachers/AttendanceReport";
+import TeacherLeaveRequests from "../Pages/Teachers/LeaveRequests";
+import TeacherMessages from "../Pages/Teachers/TeacherMessages";
 import FrontendManager from "../Pages/Admin/FrontendManager";
 import OnlineAdmissionList from "../Pages/Admin/OnlineAdmissionList";
 import CreateAdmission from "../Pages/Admin/CreateAdmission";
@@ -536,7 +538,10 @@ const flattenRoutes = (navItems) => {
       if (item.path === "/teacher/academic/subjects") {
         element = <MySubjects />;
       }
-      if (item.path?.startsWith("/teacher/student")) {
+      if (item.path === "/teacher/student/leave") {
+        element = <TeacherLeaveRequests />;
+      }
+      if (item.path === "/teacher/student/list") {
         element = <TeacherStudentList />;
       }
       if (item.path?.startsWith("/teacher/notice")) {
@@ -564,7 +569,7 @@ const flattenRoutes = (navItems) => {
 
       // Secondary/Shared Teacher Routes
       if (item.path?.startsWith("/teacher/message")) {
-        element = <MessageCenter />;
+        element = <TeacherMessages />;
       }
 
       if (item.path === "/teacher/finance/salary") {

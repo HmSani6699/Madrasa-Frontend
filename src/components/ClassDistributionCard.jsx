@@ -47,7 +47,7 @@ const CustomChartTooltip = ({ active, payload, total }) => {
   const percentage = total > 0 ? ((entry.count / total) * 100).toFixed(1) : "0.0";
 
   return (
-    <div className="rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-md px-3.5 py-2.5 shadow-xl shadow-slate-900/10 min-w-[168px]">
+    <div className="rounded-xl border border-slate-200/90 bg-white/95 backdrop-blur-md px-3.5 py-2.5 shadow-xl shadow-slate-900/10 min-w-42">
       <div className="flex items-center justify-between gap-3 mb-1.5">
         <div className="flex items-center gap-2 min-w-0">
           <span
@@ -178,11 +178,10 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
               type="button"
               onClick={() => setSortByCount((prev) => !prev)}
               title={sortByCount ? "Sort by default order" : "Sort by highest students"}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                sortByCount
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${sortByCount
                   ? "bg-amber-50 text-amber-700 border-amber-200"
                   : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-              }`}
+                }`}
             >
               <ArrowUpDown className="w-3.5 h-3.5" />
               <span className="hidden md:inline">
@@ -196,11 +195,10 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
             <button
               type="button"
               onClick={() => setViewMode("bar")}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                viewMode === "bar"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${viewMode === "bar"
                   ? "bg-white text-slate-800 shadow-xs"
                   : "text-slate-500 hover:text-slate-700"
-              }`}
+                }`}
             >
               <BarChart3 className="w-3.5 h-3.5" />
               <span>Bar</span>
@@ -208,11 +206,10 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
             <button
               type="button"
               onClick={() => setViewMode("donut")}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                viewMode === "donut"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${viewMode === "donut"
                   ? "bg-white text-slate-800 shadow-xs"
                   : "text-slate-500 hover:text-slate-700"
-              }`}
+                }`}
             >
               <PieChartIcon className="w-3.5 h-3.5" />
               <span>Donut</span>
@@ -465,9 +462,8 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
                   key={`${item.name}-${item.originalIndex}`}
                   onMouseEnter={() => setActiveId(item.originalIndex)}
                   onMouseLeave={() => setActiveId(null)}
-                  className={`p-2 rounded-lg transition-colors ${
-                    isHighlighted ? "bg-slate-50" : "hover:bg-slate-50/70"
-                  }`}
+                  className={`p-2 rounded-lg transition-colors ${isHighlighted ? "bg-slate-50" : "hover:bg-slate-50/70"
+                    }`}
                 >
                   <div className="flex items-center justify-between text-xs sm:text-sm mb-1.5">
                     <div className="flex items-center gap-2 min-w-0">
