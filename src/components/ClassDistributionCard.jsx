@@ -179,8 +179,8 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
               onClick={() => setSortByCount((prev) => !prev)}
               title={sortByCount ? "Sort by default order" : "Sort by highest students"}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${sortByCount
-                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                ? "bg-amber-50 text-amber-700 border-amber-200"
+                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
                 }`}
             >
               <ArrowUpDown className="w-3.5 h-3.5" />
@@ -196,8 +196,8 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
               type="button"
               onClick={() => setViewMode("bar")}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${viewMode === "bar"
-                  ? "bg-white text-slate-800 shadow-xs"
-                  : "text-slate-500 hover:text-slate-700"
+                ? "bg-white text-slate-800 shadow-xs"
+                : "text-slate-500 hover:text-slate-700"
                 }`}
             >
               <BarChart3 className="w-3.5 h-3.5" />
@@ -207,8 +207,8 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
               type="button"
               onClick={() => setViewMode("donut")}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${viewMode === "donut"
-                  ? "bg-white text-slate-800 shadow-xs"
-                  : "text-slate-500 hover:text-slate-700"
+                ? "bg-white text-slate-800 shadow-xs"
+                : "text-slate-500 hover:text-slate-700"
                 }`}
             >
               <PieChartIcon className="w-3.5 h-3.5" />
@@ -275,11 +275,11 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
               <div key={i} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
             ))}
           </div>
-          <div className="h-[260px] rounded-xl bg-slate-50/80 border border-slate-100 p-6 flex items-end justify-around gap-3">
+          <div className="h-65 rounded-xl bg-slate-50/80 border border-slate-100 p-6 flex items-end justify-around gap-3">
             {[55, 85, 42, 95, 68, 74, 50].map((heightPct, idx) => (
               <div
                 key={idx}
-                className="w-full max-w-[44px] rounded-t-lg bg-slate-200/80 animate-pulse"
+                className="w-full max-w-11 rounded-t-lg bg-slate-200/80 animate-pulse"
                 style={{ height: `${heightPct}%` }}
               />
             ))}
@@ -300,7 +300,7 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
       ) : viewMode === "bar" ? (
         <div className="w-full overflow-x-auto pb-1">
           <div
-            className="h-[290px] w-full"
+            className="h-72.5 w-full"
             style={chartMinWidth ? { minWidth: `${chartMinWidth}px` } : undefined}
           >
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
@@ -403,7 +403,7 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
       ) : (
         <div className="grid gap-6 lg:grid-cols-[230px_1fr] items-center pt-1">
           {/* Interactive Recharts Donut */}
-          <div className="relative h-[220px] w-full flex items-center justify-center">
+          <div className="relative h-55 w-full flex items-center justify-center">
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <PieChart>
                 <Pie
@@ -450,7 +450,7 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
           </div>
 
           {/* Interactive Ranked Progress Bars */}
-          <div className="space-y-2.5 max-h-[240px] overflow-y-auto pr-1">
+          <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
             {normalized.map((item) => {
               const percentage = totalClassStudents
                 ? Math.round((item.count / totalClassStudents) * 100)
@@ -479,7 +479,7 @@ const ClassDistributionCard = ({ data = [], totalStudents = 0, loading = false }
                       <span className="text-xs text-slate-400 font-medium">
                         {percentage}%
                       </span>
-                      <span className="font-bold text-slate-700 min-w-[24px] text-right">
+                      <span className="font-bold text-slate-700 min-w-6 text-right">
                         {item.count}
                       </span>
                     </div>

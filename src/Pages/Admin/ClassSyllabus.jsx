@@ -102,6 +102,19 @@ const ClassSyllabus = () => {
   };
 
   const handleAction = async () => {
+    if (!formData.class_id) {
+      toast.error("Please select a class");
+      return;
+    }
+    if (!formData.subject_id) {
+      toast.error("Please select a subject");
+      return;
+    }
+    if (!["active", "inactive"].includes(formData.status)) {
+      toast.error("Please select a valid status");
+      return;
+    }
+
     try {
       if (modalType === "add") {
         const res = await axiosInstance.post("/v1/syllabuses", formData);
@@ -120,7 +133,7 @@ const ClassSyllabus = () => {
       resetForm();
     } catch (err) {
       console.error("Error saving syllabus:", err);
-      toast.error("Failed to save syllabus");
+      toast.error(err.response?.data?.message || "Failed to save syllabus");
     }
   };
 
@@ -520,12 +533,14 @@ const ClassSyllabus = () => {
               <div className="flex items-center justify-between gap-4 overflow-x-auto">
                 <SelectInputField
                   title={'Class'}
+                  required
                   options={classes.map(c => ({ value: c._id, label: c.name }))}
                   value={formData.class_id}
                   setValue={(val) => setFormData({ ...formData, class_id: val })}
                 />
                 <SelectInputField
                   title={'Subject'}
+                  required
                   options={subjects.map(s => ({ value: s._id, label: s.name }))}
                   value={formData.subject_id}
                   setValue={(val) => setFormData({ ...formData, subject_id: val })}
@@ -541,6 +556,7 @@ const ClassSyllabus = () => {
 
               <SelectInputField
                 title={'Status'}
+                required
                 options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]}
                 value={formData.status}
                 setValue={(val) => setFormData({ ...formData, status: val })}
