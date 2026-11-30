@@ -99,7 +99,7 @@ const GuardianDashboard = () => {
   return (
     <div className="space-y-5 pb-8 animate-in fade-in duration-500">
       {/* Compact Welcome Banner (Matched with Main Site Theme) */}
-      <div className="bg-gradient-to-r from-[#123628] via-[#175740] to-[#1C7D5A] rounded-2xl p-5 md:p-6 text-white shadow-sm relative overflow-hidden">
+      <div className="bg-gradient-to-r from-[#123628] via-[#175740] to-[#1C7D5A] rounded-[8px] p-5 md:p-6 text-white shadow-sm relative overflow-hidden">
         <div className="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-[#EAB33C]/15 blur-2xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -168,11 +168,10 @@ const GuardianDashboard = () => {
                     const found = guardianChildren.find((c) => c.id === item.id);
                     if (found) selectChild(found);
                   }}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
-                    isSelected
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${isSelected
                       ? "bg-[#e8f5f0]/70 dark:bg-[#1C7D5A]/15 border-[#1C7D5A]"
                       : "bg-background border-border hover:border-[#1C7D5A]/40"
-                  }`}
+                    }`}
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-fg-main truncate">{item.name}</p>
@@ -194,9 +193,8 @@ const GuardianDashboard = () => {
                       </span>
                     )}
                     <p
-                      className={`text-[11px] font-bold ${
-                        item.pendingDue > 0 ? "text-rose-600" : "text-emerald-600"
-                      }`}
+                      className={`text-[11px] font-bold ${item.pendingDue > 0 ? "text-rose-600" : "text-emerald-600"
+                        }`}
                     >
                       {item.pendingDue > 0
                         ? `বকেয়া: ৳${item.pendingDue.toLocaleString()}`
@@ -244,9 +242,8 @@ const GuardianDashboard = () => {
               <div className="h-7 w-24 bg-slate-200 animate-pulse rounded mt-1" />
             ) : (
               <h3
-                className={`text-2xl font-bold mt-1 ${
-                  (fin.pendingDue || 0) > 0 ? "text-rose-600" : "text-emerald-600"
-                }`}
+                className={`text-2xl font-bold mt-1 ${(fin.pendingDue || 0) > 0 ? "text-rose-600" : "text-emerald-600"
+                  }`}
               >
                 ৳ {Number(fin.pendingDue || 0).toLocaleString()}
               </h3>

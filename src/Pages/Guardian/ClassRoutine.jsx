@@ -230,7 +230,7 @@ const GuardianClassRoutine = () => {
       </div>
 
       {/* Main Site Branded Header Banner */}
-      <div className="print:hidden bg-gradient-to-r from-[#123628] via-[#175740] to-[#1C7D5A] rounded-2xl p-5 md:p-6 text-white shadow-sm relative overflow-hidden">
+      <div className="print:hidden bg-gradient-to-r from-[#123628] via-[#175740] to-[#1C7D5A] rounded-[6px] p-5 md:p-6 text-white shadow-sm relative overflow-hidden">
         <div className="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-[#EAB33C]/15 blur-2xl pointer-events-none" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -261,11 +261,10 @@ const GuardianClassRoutine = () => {
               <button
                 type="button"
                 onClick={() => setViewMode("list")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  viewMode === "list"
-                    ? "bg-white text-[#123628]"
-                    : "text-white/80 hover:text-white"
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${viewMode === "list"
+                  ? "bg-white text-[#123628]"
+                  : "text-white/80 hover:text-white"
+                  }`}
               >
                 <List className="w-3.5 h-3.5" />
                 তালিকা
@@ -273,11 +272,10 @@ const GuardianClassRoutine = () => {
               <button
                 type="button"
                 onClick={() => setViewMode("grid")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  viewMode === "grid"
-                    ? "bg-white text-[#123628]"
-                    : "text-white/80 hover:text-white"
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${viewMode === "grid"
+                  ? "bg-white text-[#123628]"
+                  : "text-white/80 hover:text-white"
+                  }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
                 গ্রিড
@@ -364,11 +362,10 @@ const GuardianClassRoutine = () => {
           <button
             type="button"
             onClick={() => setSelectedDay("all")}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
-              selectedDay === "all"
-                ? "bg-[#1C7D5A] text-white"
-                : "text-fg-muted hover:bg-background hover:text-fg-main"
-            }`}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${selectedDay === "all"
+              ? "bg-[#1C7D5A] text-white"
+              : "text-fg-muted hover:bg-background hover:text-fg-main"
+              }`}
           >
             সকল দিন ({stats.totalPeriods})
           </button>
@@ -383,21 +380,19 @@ const GuardianClassRoutine = () => {
                 key={day.key}
                 type="button"
                 onClick={() => setSelectedDay(day.key)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                  active
-                    ? "bg-[#1C7D5A] text-white"
-                    : isToday
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer inline-flex items-center gap-1.5 ${active
+                  ? "bg-[#1C7D5A] text-white"
+                  : isToday
                     ? "bg-[#e8f5f0] dark:bg-[#1C7D5A]/15 text-[#123628] dark:text-emerald-200 border border-[#1C7D5A]/30"
                     : "text-fg-muted hover:bg-background hover:text-fg-main"
-                }`}
+                  }`}
               >
                 <span>{day.bn}</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded-md text-[10px] ${
-                    active
-                      ? "bg-white/20 text-white"
-                      : "bg-background text-fg-muted"
-                  }`}
+                  className={`px-1.5 py-0.5 rounded-md text-[10px] ${active
+                    ? "bg-white/20 text-white"
+                    : "bg-background text-fg-muted"
+                    }`}
                 >
                   {count}
                 </span>
@@ -437,11 +432,10 @@ const GuardianClassRoutine = () => {
               return (
                 <div key={day.key} className="w-56 shrink-0 flex flex-col gap-3">
                   <div
-                    className={`px-4 py-2.5 rounded-xl text-center border flex items-center justify-center gap-2 ${
-                      isToday
-                        ? "bg-[#1C7D5A] text-white border-[#1C7D5A]"
-                        : "bg-[#1C7D5A]/10 text-[#123628] dark:text-emerald-200 border-[#1C7D5A]/15"
-                    }`}
+                    className={`px-4 py-2.5 rounded-xl text-center border flex items-center justify-center gap-2 ${isToday
+                      ? "bg-[#1C7D5A] text-white border-[#1C7D5A]"
+                      : "bg-[#1C7D5A]/10 text-[#123628] dark:text-emerald-200 border-[#1C7D5A]/15"
+                      }`}
                   >
                     <span className="text-sm font-bold">{day.bn}</span>
                     {isToday && (
@@ -460,9 +454,8 @@ const GuardianClassRoutine = () => {
                           onClick={() =>
                             setSelectedPeriod({ ...p, dayBn: day.bn, dayEn: day.key })
                           }
-                          className={`w-full text-left p-3.5 rounded-xl border shadow-2xs hover:shadow-md transition-all flex flex-col gap-2.5 cursor-pointer ${
-                            PERIOD_ACCENTS[idx % PERIOD_ACCENTS.length]
-                          }`}
+                          className={`w-full text-left p-3.5 rounded-xl border shadow-2xs hover:shadow-md transition-all flex flex-col gap-2.5 cursor-pointer ${PERIOD_ACCENTS[idx % PERIOD_ACCENTS.length]
+                            }`}
                         >
                           <div className="flex items-center justify-between gap-1 text-[11px] font-bold opacity-85">
                             <span className="inline-flex items-center gap-1">
@@ -528,11 +521,10 @@ const GuardianClassRoutine = () => {
             return (
               <div
                 key={day.key}
-                className={`bg-surface border rounded-2xl p-4 md:p-5 shadow-xs break-inside-avoid ${
-                  isToday
-                    ? "border-[#1C7D5A]/60 ring-1 ring-[#1C7D5A]/20"
-                    : "border-border"
-                }`}
+                className={`bg-surface border rounded-[6px] p-4 md:p-5 shadow-xs break-inside-avoid ${isToday
+                  ? "border-[#1C7D5A]/60 ring-1 ring-[#1C7D5A]/20"
+                  : "border-border"
+                  }`}
               >
                 <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-border">
                   <div className="flex items-center gap-2">

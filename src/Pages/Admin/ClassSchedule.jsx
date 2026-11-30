@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Calendar,
   Clock,
@@ -95,12 +95,43 @@ const ClassSchedule = () => {
           axiosInstance.get("/v1/staff?role=Teacher"),
           axiosInstance.get("/v1/sections")
         ]);
-        if (classesRes.data.success) {
-          setClasses(classesRes.data.data);
+        if (subjectsRes.data?.success) setSubjects(subjectsRes.data.data || []);
+        if (teachersRes.data?.success) setTeachers(teachersRes.data.data || []);
+
+        if (classesRes.data?.success && classesRes.data.data?.length > 0) {
+          const classList = classesRes.data.data;
+          const sectionList = sectionsRes.data?.data || [];
+          setClasses(classList);
+          setSections(sectionList);
+
+          // Find preferred class: either stored or first class that has sections
+          const storedClassId = sessionStorage.getItem("selected_routine_class_id");
+          const storedSectionId = sessionStorage.getItem("selected_routine_section_id");
+
+          let targetClass = classList.find(c => String(c._id) === String(storedClassId));
+          if (!targetClass) {
+            targetClass = classList.find(c =>
+              sectionList.some(s => String(s.class_id?._id || s.class_id) === String(c._id) || String(c.section_id) === String(s._id))
+            ) || classList[0];
+          }
+
+          const targetClassSections = sectionList.filter(s => {
+            return String(s.class_id?._id || s.class_id) === String(targetClass._id) || (String(targetClass.section_id) === String(s._id));
+          });
+
+          let targetSectionId = "";
+          if (targetClassSections.length > 0) {
+            const hasStoredSection = targetClassSections.some(s => String(s._id) === String(storedSectionId));
+            targetSectionId = hasStoredSection ? storedSectionId : targetClassSections[0]._id;
+          }
+
+          setSelectedClassId(targetClass._id);
+          setSelectedSectionId(targetSectionId);
+          setFilterClassId(targetClass._id);
+          setFilterSectionId(targetSectionId);
+
+          fetchRoutines(targetClass._id, targetSectionId);
         }
-        if (subjectsRes.data.success) setSubjects(subjectsRes.data.data);
-        if (teachersRes.data.success) setTeachers(teachersRes.data.data);
-        if (sectionsRes.data.success) setSections(sectionsRes.data.data);
       } catch (err) {
         console.error("Error fetching initial data:", err);
       }
@@ -108,22 +139,52 @@ const ClassSchedule = () => {
     fetchData();
   }, []);
 
-  useEffect(() => {
-    if (!selectedClassId || sections.length === 0) return;
-    const currentClassSections = sections.filter(s => {
-      const cls = classes.find(c => c._id === selectedClassId);
-      return (s.class_id?._id || s.class_id) === selectedClassId || (cls && cls.section_id === s._id);
+  const currentClassSections = useMemo(() => {
+    if (!selectedClassId) return [];
+    return sections.filter(s => {
+      const cls = classes.find(c => String(c._id) === String(selectedClassId));
+      return String(s.class_id?._id || s.class_id) === String(selectedClassId) || (cls && String(cls.section_id) === String(s._id));
     });
-    setSelectedSectionId("");
   }, [selectedClassId, sections, classes]);
 
-  const fetchRoutines = async () => {
-    if (!selectedClassId || !selectedSectionId) return;
+  const handleSelectClass = (newClassId) => {
+    setSelectedClassId(newClassId);
+    setFilterClassId(newClassId);
+    sessionStorage.setItem("selected_routine_class_id", newClassId);
+
+    const classSecs = sections.filter(s => {
+      const cls = classes.find(c => String(c._id) === String(newClassId));
+      return String(s.class_id?._id || s.class_id) === String(newClassId) || (cls && String(cls.section_id) === String(s._id));
+    });
+
+    const newSecId = classSecs.length > 0 ? classSecs[0]._id : "";
+    setSelectedSectionId(newSecId);
+    setFilterSectionId(newSecId);
+    sessionStorage.setItem("selected_routine_section_id", newSecId);
+
+    fetchRoutines(newClassId, newSecId);
+  };
+
+  const handleSelectSection = (newSecId) => {
+    setSelectedSectionId(newSecId);
+    setFilterSectionId(newSecId);
+    sessionStorage.setItem("selected_routine_section_id", newSecId);
+    fetchRoutines(selectedClassId, newSecId);
+  };
+
+  const fetchRoutines = async (classIdOverride, sectionIdOverride) => {
+    const classId = classIdOverride !== undefined ? classIdOverride : selectedClassId;
+    const sectionId = sectionIdOverride !== undefined ? sectionIdOverride : selectedSectionId;
+
+    if (!classId) return;
     setLoading(true);
     try {
-      const response = await axiosInstance.get(`/v1/class-routines?class_id=${selectedClassId}&section_id=${selectedSectionId}`);
-      if (response.data.success) {
-        setScheduleData(response.data.data);
+      const url = sectionId
+        ? `/v1/class-routines?class_id=${classId}&section_id=${sectionId}`
+        : `/v1/class-routines?class_id=${classId}`;
+      const response = await axiosInstance.get(url);
+      if (response.data?.success) {
+        setScheduleData(response.data.data || []);
       }
     } catch (err) {
       console.error("Error fetching routines:", err);
@@ -178,15 +239,23 @@ const ClassSchedule = () => {
   const [scheduleData, setScheduleData] = useState([]);
 
   // Derived Data
-  const currentSection = sections.find(s => s._id === selectedSectionId);
-  const availableSubjects = currentSection?.subjects && currentSection.subjects.length > 0
-    ? currentSection.subjects
-    : subjects;
+  const currentSection = sections.find(s => String(s._id) === String(selectedSectionId));
+  const availableSubjects = useMemo(() => {
+    if (currentSection?.subjects && currentSection.subjects.length > 0) {
+      const mapped = currentSection.subjects.map(sub => {
+        if (typeof sub === 'object' && sub !== null && (sub.name || sub.title)) return sub;
+        const subId = typeof sub === 'object' && sub !== null ? sub._id : sub;
+        return subjects.find(s => String(s._id) === String(subId)) || { _id: subId, name: "Subject" };
+      }).filter(Boolean);
+      if (mapped.length > 0) return mapped;
+    }
+    return subjects;
+  }, [currentSection, subjects]);
 
   // Handlers
-  const handleAddSlot = () => {
+  const handleAddSlot = (defaultDay = "Saturday") => {
     setCurrentSlot(null);
-    setActiveTab("Saturday");
+    setActiveTab(defaultDay);
     setModalRowsByDay({
       Saturday: [{ ...initialRows }],
       Sunday: [{ ...initialRows }],
@@ -210,11 +279,11 @@ const ClassSchedule = () => {
       Wednesday: [{ ...initialRows }],
       Thursday: [{ ...initialRows }],
       Friday: [{ ...initialRows }],
-      [dayRoutine.day]: dayRoutine.periods.map(p => ({
-        subjectId: p.subject_id,
-        teacherId: p.teacher_id,
-        timeFrom: p.startTime,
-        timeTo: p.endTime
+      [dayRoutine.day]: (dayRoutine.periods || []).map(p => ({
+        subjectId: p.subject_id?._id || p.subject_id || p.subject?._id || "",
+        teacherId: p.teacher_id?._id || p.teacher_id || p.teacher?._id || "",
+        timeFrom: p.startTime || "09:00",
+        timeTo: p.endTime || "10:00"
       }))
     });
     setIsModalOpen(true);
@@ -255,14 +324,14 @@ const ClassSchedule = () => {
       const payload = {
         routine_id: slotToDelete.raw._id,
         class_id: slotToDelete.raw.class_id,
-        section_id: slotToDelete.raw.section_id,
+        section_id: slotToDelete.raw.section_id || "",
         day: slotToDelete.raw.day,
         startTime: slotToDelete.period.startTime
       };
       const response = await axiosInstance.delete(`/v1/class-routines/period`, { data: payload });
       if (response.data.success) {
         toast.success("Schedule slot deleted");
-        fetchRoutines();
+        await fetchRoutines(selectedClassId, selectedSectionId);
       }
       setIsDeleteModalOpen(false);
       setSlotToDelete(null);
@@ -276,8 +345,12 @@ const ClassSchedule = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedClassId || !selectedSectionId) {
-      toast.error("Please select class and section");
+    if (!selectedClassId) {
+      toast.error("Please select a class");
+      return;
+    }
+    if (currentClassSections.length > 0 && !selectedSectionId) {
+      toast.error("Please select a section for this class");
       return;
     }
 
@@ -300,7 +373,7 @@ const ClassSchedule = () => {
           const payload = {
             routine_id: currentSlot?.day === day ? currentSlot._id : null,
             class_id: selectedClassId,
-            section_id: selectedSectionId,
+            section_id: selectedSectionId || "",
             day: day,
             overwrite: !!(currentSlot?._id && currentSlot?.day === day),
             periods: periods
@@ -317,7 +390,7 @@ const ClassSchedule = () => {
 
       await Promise.all(promises);
       toast.success("Time Table updated!");
-      fetchRoutines();
+      await fetchRoutines(selectedClassId, selectedSectionId);
       setIsModalOpen(false);
     } catch (err) {
       console.error("Submit error:", err);
@@ -329,21 +402,36 @@ const ClassSchedule = () => {
 
   // Filter Data
   const getSlotsByDay = (day) => {
-    const dayRoutine = scheduleData.find((item) => item.day === day);
-    if (!dayRoutine) return [];
+    const targetDay = String(day || "").trim().toLowerCase();
+    const matchingRoutines = scheduleData.filter((item) => {
+      const itemDay = String(item.day || "").trim().toLowerCase();
+      if (itemDay === targetDay) return true;
+      if (targetDay === "saturday" && itemDay === "saturdy") return true;
+      return false;
+    });
 
-    // Convert periods array to the format needed by the grid cards
-    return dayRoutine.periods.map((p, idx) => ({
-      _id: `${dayRoutine._id}-${idx}`,
-      day: day,
-      timeRange: `${p.startTime} - ${p.endTime}`,
-      subject: p.subject?.name || "Subject",
-      teacher: p.teacher?.name || "Teacher",
-      teacherImage: p.teacher?.image,
-      // We keep the original object reference for editing
-      raw: dayRoutine,
-      period: p
-    }));
+    if (!matchingRoutines.length) return [];
+
+    return matchingRoutines.flatMap((dayRoutine) =>
+      (dayRoutine.periods || []).map((p, idx) => {
+        const subDoc = typeof p.subject === 'object' && p.subject !== null ? p.subject : (p.subjectId || subjects.find(s => String(s._id) === String(p.subject_id)));
+        const teacherDoc = typeof p.teacher === 'object' && p.teacher !== null ? p.teacher : (p.teacherId || teachers.find(t => String(t._id) === String(p.teacher_id)));
+
+        return {
+          _id: `${dayRoutine._id}-${idx}`,
+          day: day,
+          timeRange: `${p.startTime || ""} - ${p.endTime || ""}`,
+          subject: subDoc?.name || p.subject || "Subject",
+          subjectId: subDoc,
+          teacher: teacherDoc?.name || p.teacher || "Teacher",
+          teacherId: teacherDoc,
+          teacherImage: teacherDoc?.image || teacherDoc?.photo || null,
+          // We keep the original object reference for editing
+          raw: dayRoutine,
+          period: p
+        };
+      })
+    );
   };
 
   const handleExport = async () => {
@@ -408,7 +496,36 @@ const ClassSchedule = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Quick Class Selector */}
+          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-[8px] px-3 py-2 shadow-xs">
+            <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Class:</span>
+            <select
+              value={selectedClassId}
+              onChange={(e) => handleSelectClass(e.target.value)}
+              className="text-sm font-bold text-slate-800 bg-transparent outline-none cursor-pointer"
+            >
+              <option value="">--Select Class--</option>
+              {classes.map(c => (
+                <option key={c._id} value={c._id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Quick Section Selector */}
+          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-[8px] px-3 py-2 shadow-xs">
+            <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Section:</span>
+            <select
+              value={selectedSectionId}
+              onChange={(e) => handleSelectSection(e.target.value)}
+              className="text-sm font-bold text-slate-800 bg-transparent outline-none cursor-pointer"
+            >
+              <option value="">{currentClassSections.length > 0 ? "All Sections" : "No Sections"}</option>
+              {currentClassSections.map(s => (
+                <option key={s._id} value={s._id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
 
           <div className="relative">
             <button
@@ -429,14 +546,21 @@ const ClassSchedule = () => {
                     title={'Class'}
                     options={classes.map(c => ({ value: c._id, label: c.name }))}
                     value={filterClassId}
-                    setValue={setFilterClassId}
+                    setValue={(val) => {
+                      setFilterClassId(val);
+                      const classSecs = sections.filter(s => {
+                        const cls = classes.find(c => String(c._id) === String(val));
+                        return String(s.class_id?._id || s.class_id) === String(val) || (cls && String(cls.section_id) === String(s._id));
+                      });
+                      setFilterSectionId(classSecs.length > 0 ? classSecs[0]._id : "");
+                    }}
                     bgColor={'bg-[#1C7D5A18]'}
                   />
                   <SelectInputField
                     title={'Section'}
                     options={sections.filter(s => {
-                      const cls = classes.find(c => c._id === filterClassId);
-                      return (s.class_id?._id || s.class_id) === filterClassId || (cls && cls.section_id === s._id);
+                      const cls = classes.find(c => String(c._id) === String(filterClassId));
+                      return String(s.class_id?._id || s.class_id) === String(filterClassId) || (cls && String(cls.section_id) === String(s._id));
                     }).map(s => ({ value: s._id, label: s.name }))}
                     value={filterSectionId}
                     setValue={setFilterSectionId}
@@ -454,6 +578,9 @@ const ClassSchedule = () => {
                     onClick={() => {
                       setSelectedClassId(filterClassId);
                       setSelectedSectionId(filterSectionId);
+                      sessionStorage.setItem("selected_routine_class_id", filterClassId);
+                      sessionStorage.setItem("selected_routine_section_id", filterSectionId);
+                      fetchRoutines(filterClassId, filterSectionId);
                       setIsFilterModalOpen(false);
                     }}
                     className="px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer font-bold text-sm"
@@ -465,8 +592,8 @@ const ClassSchedule = () => {
             )}
           </div>
           <button
-            onClick={handleAddSlot}
-            className="px-6 py-2 bg-[#1C7D5A] text-white rounded-[8px] flex items-center gap-2 hover:bg-[#123628] transition-all font-bold text-sm cursor-pointer"
+            onClick={() => handleAddSlot("Saturday")}
+            className="px-6 py-2 bg-[#1C7D5A] text-white rounded-[8px] flex items-center gap-2 hover:bg-[#123628] transition-all font-bold text-sm cursor-pointer shadow-sm"
           >
             <Plus className="w-5 h-5" />
             Add Time Table
@@ -477,7 +604,15 @@ const ClassSchedule = () => {
       {/* Main Content Area */}
       <div className="bg-white rounded-[8px] border border-slate-100 shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-300 flex items-center justify-between ">
-          <h2 className="text-lg font-black text-[#2d3748]">Time Table</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-black text-[#2d3748]">Time Table</h2>
+            {selectedClassId && (
+              <span className="text-xs font-bold text-[#1C7D5A] bg-[#1C7D5A]/10 px-3 py-1 rounded-full border border-[#1C7D5A]/20">
+                Class: {classes.find(c => String(c._id) === String(selectedClassId))?.name || "Selected"}
+                {selectedSectionId && ` • Section: ${sections.find(s => String(s._id) === String(selectedSectionId))?.name || ""}`}
+              </span>
+            )}
+          </div>
           <button
             onClick={() => setIsPreviewModalOpen(true)}
             className="px-4 py-2 bg-white border border-slate-200 rounded-[8px] text-slate-600 hover:bg-slate-50 transition-all flex items-center gap-2 text-sm font-bold cursor-pointer"
@@ -490,17 +625,17 @@ const ClassSchedule = () => {
         <div className="px-6 pb-6 mt-4">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-20">
-              <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+              <div className="w-12 h-12 border-4 border-[#1C7D5A] border-t-transparent rounded-full animate-spin mb-4"></div>
               <p className="text-slate-500 font-bold">Loading timetable...</p>
             </div>
-          ) : !selectedClassId || !selectedSectionId ? (
+          ) : !selectedClassId ? (
             <div className="flex flex-col items-center justify-center py-20 bg-slate-50 rounded-xl border-2 border-dashed border-slate-200">
               <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">
                 <Calendar className="w-8 h-8 text-slate-400" />
               </div>
-              <h3 className="text-lg font-bold text-slate-700 mb-1">কোন রুটিন নির্বাচন করা হয়নি</h3>
+              <h3 className="text-lg font-bold text-slate-700 mb-1">কোন ক্লাস নির্বাচন করা হয়নি</h3>
               <p className="text-slate-500 text-sm text-center max-w-md">
-                ক্লাস রুটিন দেখতে বা নতুন রুটিন তৈরি করতে অনুগ্রহ করে উপরের ফিল্টার থেকে নির্দিষ্ট ক্লাস এবং সেকশন নির্বাচন করুন।
+                ক্লাস রুটিন দেখতে উপরের মেনু থেকে একটি ক্লাস নির্বাচন করুন।
               </p>
             </div>
           ) : (
@@ -525,8 +660,8 @@ const ClassSchedule = () => {
                           </div>
                           <div className="flex items-center gap-2 mt-2 bg-white/60 p-1.5 rounded-lg w-fit pr-4 border border-white/40">
                             <div className="w-6 h-6 rounded-md overflow-hidden bg-slate-200 border border-white/60">
-                              {slot.teacherId?.image ? (
-                                <img src={slot.teacherId.image} className="w-full h-full object-cover" />
+                              {slot.teacherImage ? (
+                                <img src={slot.teacherImage} alt="" className="w-full h-full object-cover" />
                               ) : (
                                 <User className="w-full h-full p-1 text-slate-400" />
                               )}
@@ -572,7 +707,14 @@ const ClassSchedule = () => {
             <SelectInputField
               title={'Class'}
               value={selectedClassId}
-              setValue={setSelectedClassId}
+              setValue={(val) => {
+                setSelectedClassId(val);
+                const classSecs = sections.filter(s => {
+                  const cls = classes.find(c => String(c._id) === String(val));
+                  return String(s.class_id?._id || s.class_id) === String(val) || (cls && String(cls.section_id) === String(s._id));
+                });
+                setSelectedSectionId(classSecs.length > 0 ? classSecs[0]._id : "");
+              }}
               options={classes.map(c => ({ value: c._id, label: c.name }))}
               bgColor={'bg-[#1C7D5A18]'}
             />
@@ -580,10 +722,7 @@ const ClassSchedule = () => {
               title={'Section'}
               value={selectedSectionId}
               setValue={setSelectedSectionId}
-              options={sections.filter(s => {
-                const cls = classes.find(c => c._id === selectedClassId);
-                return (s.class_id?._id || s.class_id) === selectedClassId || (cls && cls.section_id === s._id);
-              }).map(s => ({ value: s._id, label: s.name }))}
+              options={currentClassSections.map(s => ({ value: s._id, label: s.name }))}
               bgColor={'bg-[#1C7D5A18]'}
             />
             <SelectInputField
