@@ -1,4 +1,5 @@
+
 User-agent: *
 Allow: /
 
-Sitemap: https://madrasasheba.com/sitemap.xml
+Sitemap: https://www.madrasasheba.com/sitemap.xml

@@ -8,10 +8,12 @@ import Reviews from "./Reviews/Reviews";
 import AdditionalServices from "./AdditionalServices/AdditionalServices";
 import FAQ from "./FAQ/FAQ";
 import Footer from "../Footer/Footer";
+import HomeSEO from "../../components/seo/HomeSEO";
 
 const Home = () => {
   return (
     <div className="min-h-screen bg-white text-slate-800 font-bangla antialiased selection:bg-emerald-500 selection:text-white">
+      <HomeSEO />
       {/* ==== Navbar ==== */}
       <Nabver />
       {/* ==== Banner ==== */}

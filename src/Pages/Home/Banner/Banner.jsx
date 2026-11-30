@@ -155,12 +155,13 @@ const Banner = () => {
           <div className="my-2 select-none">
             <div className="flex items-center justify-center gap-3">
               <span className="h-px w-8 sm:w-16 bg-linear-to-r from-transparent to-emerald-700/30" />
-              <h2
+              <p
                 className="font-arabic text-2xl sm:text-3xl md:text-4xl text-[#14532d] font-bold tracking-wider drop-shadow-2xs"
                 dir="rtl"
+                lang="ar"
               >
                 بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-              </h2>
+              </p>
               <span className="h-px w-8 sm:w-16 bg-linear-to-l from-transparent to-emerald-700/30" />
             </div>
           </div>
@@ -177,8 +178,9 @@ const Banner = () => {
 
           {/* ====== 5. SUBTITLE / LEAD TEXT ====== */}
           <p className="mt-4 sm:mt-5 text-slate-600 text-sm sm:text-lg md:text-xl font-medium font-bangla max-w-3xl mx-auto leading-relaxed">
-            সাবস্ক্রিপশন ভিত্তিক সম্পূর্ণ ক্লাউড সফটওয়্যার — ছাত্র ভর্তি থেকে
-            একাউন্টস, এসএমএস ও রিপোর্ট পর্যন্ত। সবকিছু বাংলায়।
+
+
+            মাদরাসা সেবা (Madrasa Sheba) — সাবস্ক্রিপশনভিত্তিক ক্লাউড মাদরাসা ম্যানেজমেন্ট সফটওয়্যার। ছাত্র ভর্তি থেকে হিসাব-নিকাশ, এসএমএস ও রিপোর্ট পর্যন্ত। সবকিছু বাংলায়।
           </p>
 
           {/* ====== 6. CALL TO ACTION BUTTONS ====== */}
