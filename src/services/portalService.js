@@ -12,6 +12,11 @@ const portalService = {
     return response.data;
   },
 
+  getMohtamimDashboard: async (params = {}) => {
+    const response = await axiosInstance.get(endpoints.mohtamim.dashboard, { params });
+    return response.data;
+  },
+
   getStudentPortalData: async (id) => {
     const response = await axiosInstance.get(endpoints.portal.studentData(id));
     return response.data;

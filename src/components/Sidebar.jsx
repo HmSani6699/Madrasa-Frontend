@@ -225,7 +225,7 @@ const Sidebar = ({ isMobileOpen, closeMobile }) => {
   return (
     <aside className={sidebarClasses}>
       {/* Header */}
-      <div className="p-4 flex items-center justify-between border-b border-white/10 bg-[#0d271d]">
+      <div className="p-4 flex items-center justify-between border-b border-white/10 bg-[#123628]">
         <div className="text-center w-full">
           <div className=" p-1 flex items-center justify-center shadow-md shrink-0">
             {currentMadrasa?.logo ? (

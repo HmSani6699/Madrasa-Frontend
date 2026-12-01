@@ -1,280 +1,349 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { Link } from "react-router-dom";
 import {
-  Users,
-  GraduationCap,
-  Wallet,
-  TrendingDown,
-  AlertCircle,
-  CalendarCheck,
-  MoreHorizontal,
-  CalendarDays,
   Bell,
+  CalendarDays,
+  Wallet,
+  UserPlus,
+  UserCheck,
+  MessageSquare,
+  FileBarChart,
+  Settings,
+  RefreshCw,
+  Moon,
+  Sparkles,
+  AlertCircle,
+  ChevronRight,
 } from "lucide-react";
-import RecentAdmissions from "../../components/RecentAdmissions";
-import ClassDistributionCard from "../../components/ClassDistributionCard";
 import { useAuth } from "../../context/AuthContext";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 import portalService from "../../services/portalService";
+import FinancialSection from "../../components/mohtamimDashboard/FinancialSection";
+import AcademicSection from "../../components/mohtamimDashboard/AcademicSection";
+import DuesAndActivitySection from "../../components/mohtamimDashboard/DuesAndActivitySection";
+import { formatBDT, formatBnNumber } from "../../components/mohtamimDashboard/formatters";
+
+const QUICK_ACTIONS = [
+  {
+    label: "ফি আদায়",
+    to: "/admin/accounting/fees/collect",
+    icon: Wallet,
+    iconBg: "bg-[#1C7D5A] text-white",
+  },
+  {
+    label: "ছাত্র ভর্তি",
+    to: "/admin/admission/create",
+    icon: UserPlus,
+    iconBg: "bg-amber-500 text-white",
+  },
+  {
+    label: "দৈনিক হাজিরা",
+    to: "/admin/attendance/student",
+    icon: UserCheck,
+    iconBg: "bg-emerald-600 text-white",
+  },
+  {
+    label: "এসএমএস ও নোটিশ",
+    to: "/admin/sms-portal",
+    icon: MessageSquare,
+    iconBg: "bg-teal-600 text-white",
+  },
+  {
+    label: "আর্থিক রিপোর্ট",
+    to: "/admin/accounting/report/income-expense",
+    icon: FileBarChart,
+    iconBg: "bg-amber-600 text-white",
+  },
+  {
+    label: "প্রতিষ্ঠান সেটিংস",
+    to: "/admin/settings/profile",
+    icon: Settings,
+    iconBg: "bg-[#123628] text-white",
+  },
+];
 
 const AdminDashboard = () => {
-  const { currentMadrasa } = useAuth();
-  const { t } = useTranslation();
+  const { user, currentMadrasa } = useAuth();
+  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
   const [loading, setLoading] = useState(true);
-  const [dashboardData, setDashboardData] = useState({
-    studentStats: null,
-    financialOverview: null,
-  });
+  const [refreshing, setRefreshing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [data, setData] = useState(null);
 
   const sub = currentMadrasa?.subscription || {};
   const nextBillingDate = sub.nextBillingDate;
-  const status = currentMadrasa?.status || "Active";
+  const madrasaStatus = currentMadrasa?.status || "Active";
 
   let daysLeft = null;
   let showBillingWarning = false;
 
-  if (nextBillingDate && status === "Active") {
+  if (nextBillingDate && madrasaStatus === "Active") {
     const dueDate = new Date(nextBillingDate);
     const today = new Date();
     dueDate.setHours(0, 0, 0, 0);
     today.setHours(0, 0, 0, 0);
-    const diffTime = dueDate - today;
-    daysLeft = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
+    daysLeft = Math.ceil((dueDate - today) / (1000 * 60 * 60 * 24));
     if (daysLeft >= 0 && daysLeft <= 5) {
       showBillingWarning = true;
     }
   }
 
+  const fetchDashboard = useCallback(
+    async (isManualRefresh = false) => {
+      try {
+        if (isManualRefresh) setRefreshing(true);
+        else setLoading(true);
+        setErrorMsg("");
+
+        const res = await portalService.getMohtamimDashboard({ year: selectedYear });
+        if (res?.success) {
+          setData(res.data);
+        } else {
+          setErrorMsg(res?.message || "ড্যাশবোর্ড তথ্য লোড করা যায়নি");
+        }
+      } catch (err) {
+        console.error("Failed to fetch Mohtamim dashboard:", err);
+        setErrorMsg(
+          err?.response?.data?.message || "ড্যাশবোর্ড তথ্য লোড করতে সমস্যা হয়েছে"
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [selectedYear]
+  );
+
   useEffect(() => {
-    fetchDashboardData();
-  }, []);
+    fetchDashboard(false);
+  }, [fetchDashboard]);
 
-  const fetchDashboardData = async () => {
-    try {
-      setLoading(true);
-      const [studentRes, financeRes] = await Promise.allSettled([
-        portalService.getStudentStats(),
-        portalService.getFinancialOverview(),
-      ]);
-      setDashboardData({
-        studentStats: studentRes.status === "fulfilled" ? studentRes.value?.data : null,
-        financialOverview: financeRes.status === "fulfilled" ? financeRes.value?.data : null,
-      });
-    } catch (err) {
-      console.error("Failed to fetch dashboard data", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const classDistribution = (dashboardData.studentStats?.classDistribution || []).map((item) => ({
-    name: item.className || item.name || item.class || "Class",
-    count: item.studentCount || item.count || item.students || 0,
-  }));
-
-  const financial = dashboardData.financialOverview || {};
-  const totalAmount =
-    financial.totalAmount ?? financial.totalIncome ?? financial.totalRevenue ?? financial.balance ?? 0;
-  const totalExpense =
-    financial.totalExpense ?? financial.expense ?? financial.totalExpenses ?? 0;
-  const dueAmount =
-    financial.dueAmount ?? financial.totalDue ?? financial.pendingDues ?? financial.pendingDue ?? 0;
-
-  const stats = [
-    {
-      title: t("dashboard.total_amount"),
-      value: `৳ ${Number(totalAmount).toLocaleString()}`,
-      icon: Wallet,
-      color: "text-emerald-600",
-      bg: "bg-emerald-50",
-    },
-    {
-      title: t("dashboard.expense"),
-      value: `৳ ${Number(totalExpense).toLocaleString()}`,
-      icon: TrendingDown,
-      color: "text-rose-600",
-      bg: "bg-rose-50",
-    },
-    {
-      title: t("dashboard.due_amount"),
-      value: `৳ ${Number(dueAmount).toLocaleString()}`,
-      icon: AlertCircle,
-      color: "text-orange-600",
-      bg: "bg-orange-50",
-    },
-    {
-      title: t("dashboard.total_students"),
-      value: Number(dashboardData.studentStats?.totalStudents ?? 0).toLocaleString(),
-      icon: Users,
-      color: "text-blue-600",
-      bg: "bg-blue-50",
-    },
-    {
-      title: t("dashboard.total_staff"),
-      value: Number(dashboardData.studentStats?.totalStaff ?? 0).toLocaleString(),
-      icon: GraduationCap,
-      color: "text-purple-600",
-      bg: "bg-purple-50",
-    },
-    {
-      title: t("dashboard.total_subjects"),
-      value: Number(dashboardData.studentStats?.totalSubjects ?? 0).toLocaleString(),
-      icon: CalendarCheck,
-      color: "text-amber-600",
-      bg: "bg-amber-50",
-    },
-  ];
-
-  const notices = [
-    { id: 1, title: "Staff Meeting", date: "Today, 2:00 PM", type: "Urgent" },
-    {
-      id: 2,
-      title: "Exam Schedule Published",
-      date: "Yesterday",
-      type: "Academic",
-    },
-    {
-      id: 3,
-      title: "Holiday Announcement",
-      date: "2 days ago",
-      type: "General",
-    },
-  ];
+  const hero = data?.hero || {};
+  const meta = data?.meta || {};
+  const displayName = user?.name || "মুহতামিম / প্রিন্সিপাল সাহেব";
+  const todayLabel = new Date().toLocaleDateString("bn-BD", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
   return (
-    <div className=" space-y-4 animate-in fade-in duration-500">
+    <div className="space-y-6 pb-10 animate-in fade-in duration-500">
+      {/* SaaS Subscription Expiry Warning */}
       {showBillingWarning && (
-        <div className="bg-linear-to-r from-amber-500 to-orange-600 text-white p-5 rounded-2xl shadow-lg shadow-orange-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-orange-400/20">
+        <div className="bg-gradient-to-r from-amber-500 to-orange-600 text-white p-4 sm:p-5 rounded-2xl shadow-lg shadow-orange-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-orange-400/20">
           <div className="flex items-center gap-3">
-            <div className="p-3 bg-white/10 rounded-xl shrink-0">
-              <Bell className="w-6 h-6 text-white animate-bounce" />
+            <div className="p-2.5 bg-white/15 rounded-xl shrink-0">
+              <Bell className="w-5 h-5 text-white animate-bounce" />
             </div>
             <div>
-              <p className="font-bold text-base">সাবস্ক্রিপশন মেয়াদ শেষের সতর্কতা! (Subscription Warning)</p>
-              <p className="text-xs text-white/90 mt-0.5">আপনার মাদ্রাসার সাবস্ক্রিপশন মেয়াদের আর মাত্র <span className="font-bold underline">{daysLeft} দিন</span> বাকি আছে। সাময়িক বন্ধ হওয়া এড়াতে দয়া করে সময়মতো বিল পরিশোধ করুন।</p>
+              <p className="font-bold text-sm sm:text-base">
+                সাবস্ক্রিপশন মেয়াদ শেষের সতর্কতা!
+              </p>
+              <p className="text-xs text-white/90 mt-0.5">
+                আপনার মাদ্রাসার সাবস্ক্রিপশন মেয়াদের আর মাত্র{" "}
+                <span className="font-bold underline">{formatBnNumber(daysLeft)} দিন</span> বাকি
+                আছে। সাময়িক বন্ধ হওয়া এড়াতে সময়মতো বিল পরিশোধ করুন।
+              </p>
             </div>
           </div>
-          <div className="shrink-0">
-            <span className="bg-white text-orange-600 px-4 py-2 rounded-xl text-xs font-bold shadow-md block text-center border border-orange-100">
-              Due Date: {new Date(nextBillingDate).toLocaleDateString("en-US", { year: 'numeric', month: 'long', day: 'numeric' })}
-            </span>
-          </div>
+          <Link
+            to="/admin/settings/subscription"
+            className="shrink-0 bg-white text-orange-600 px-4 py-2 rounded-xl text-xs font-bold shadow-md text-center hover:bg-orange-50 transition-colors"
+          >
+            শেষ তারিখ: {new Date(nextBillingDate).toLocaleDateString("bn-BD")}
+          </Link>
         </div>
       )}
 
+      {/* Executive Mohtamim Hero Banner */}
+      <div className="relative overflow-hidden rounded-[6px] bg-gradient-to-r from-[#123628] via-[#175740] to-[#1C7D5A] text-white p-5 sm:p-6 lg:p-7 shadow-md">
+        <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-[#EAB33C]/15 blur-3xl pointer-events-none" />
+        <div className="absolute -left-12 -bottom-12 w-48 h-48 rounded-full bg-emerald-400/10 blur-3xl pointer-events-none" />
 
-      {/* 2. Key Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {stats.map((stat, index) => (
-          <div
-            key={index}
-            className="bg-white p-6 rounded-lg shadow-sm hover:shadow-md transition-shadow flex items-center justify-between relative overflow-hidden "
-          >
-            <div className="absolute -top-[5%] -left-[20%] h-50 w-50 bg-[#1C7D5A18] rounded-full group-hover:scale-110 transition-transform duration-500"></div>
-            <div className="relative z-20 flex flex-col items-start">
-              {loading ? (
-                <div className="h-9 w-24 rounded-md bg-slate-200 animate-pulse mb-1" />
-              ) : (
-                <h3 className="text-3xl font-bold text-slate-800 tracking-tight mb-1 relative z-20">
-                  {stat.value}
-                </h3>
-              )}
-              <p className="text-sm font-medium text-slate-500 relative z-20">{stat.title}</p>
-            </div>
-
-            <div className="flex items-start justify-between mb-4">
-              <div className={`p-3 rounded-xl ${stat.bg} ${stat.color}`}>
-                <stat.icon className="w-6 h-6" />
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* 3. Main Content Grid */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        {/* Left Column (Main) */}
-        <div className="xl:col-span-2 space-y-4">
-          {/* Student Distribution Overview */}
-          <ClassDistributionCard
-            data={classDistribution}
-            totalStudents={dashboardData.studentStats?.totalStudents || 0}
-            loading={loading}
-          />
-
-          {/* Recent Admissions Table */}
-          <div>
-            {/* Reusing existing component but assuming it fits well or we might need to wrap it specifically */}
-            <RecentAdmissions />
-          </div>
-        </div>
-
-        {/* Right Column (Sidebar) */}
-        <div className="space-y-4">
-          {/* Notice Board */}
-          <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-6">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-bold text-slate-800">{t("dashboard.notice_board")}</h2>
-              <button className="p-1 hover:bg-slate-100 rounded-lg transition-colors">
-                <MoreHorizontal className="w-5 h-5 text-slate-400" />
-              </button>
-            </div>
-            <div className="space-y-4">
-              {notices.map((notice) => (
-                <div
-                  key={notice.id}
-                  className="flex gap-4 pb-4 border-b border-slate-100 last:border-0 last:pb-0 group cursor-pointer"
-                >
-                  <div className="flex-col items-center justify-center hidden sm:flex">
-                    <div className="w-2 h-2 rounded-full bg-primary mt-2 group-hover:scale-125 transition-transform"></div>
-                    <div className="w-0.5 h-full bg-slate-100 my-1 group-last:hidden"></div>
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-semibold text-slate-800 group-hover:text-primary transition-colors">
-                      {notice.title}
-                    </h4>
-                    <p className="text-xs text-slate-500 mt-1">{notice.date}</p>
-                    <span className="inline-block px-2 py-0.5 mt-2 bg-slate-100 text-slate-600 text-[10px] uppercase font-bold rounded">
-                      {notice.type}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <Link to={"/admin/events"} className="cursor-pointer">
-              <button className="w-full mt-6 py-2.5 text-sm font-semibold text-primary border border-primary/20 rounded-xl hover:bg-primary/5 transition-all cursor-pointer">
-                {t("dashboard.view_all_notices")}
-              </button>
-            </Link>
-          </div>
-
-          {/* Upcoming Event / Calendar Mini */}
-          <div className="bg-linear-to-br from-slate-900 to-slate-800 rounded-lg p-6 text-white shadow-lg">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-white/10 rounded-lg">
-                <CalendarDays className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">
-                  {t("dashboard.upcoming")}
-                </p>
-                <p className="font-bold">Annual Sports Day</p>
-              </div>
-            </div>
-            <div className="flex items-end gap-2 mb-6">
-              <span className="text-4xl font-bold">12</span>
-              <span className="text-sm font-medium text-slate-400 mb-1">
-                {t("dashboard.days_remaining")}
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          {/* Left Greeting & Context */}
+          <div className="lg:col-span-7 space-y-3">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-emerald-100">
+              <Sparkles className="w-3.5 h-3.5 text-[#EAB33C] shrink-0" />
+              <span className="font-arabic text-sm leading-normal" dir="rtl" lang="ar">
+                السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ
               </span>
             </div>
-            <button className="w-full py-2 bg-white text-slate-900 text-sm font-bold rounded-lg hover:bg-indigo-50 transition-colors">
-              {t("dashboard.view_calendar")}
-            </button>
+
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                {displayName}
+              </h1>
+              <Moon className="w-6 h-6 text-[#EAB33C] fill-[#EAB33C]/30 shrink-0" />
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-emerald-100/90">
+              <CalendarDays className="w-4 h-4 text-[#EAB33C] shrink-0" />
+              <span>
+                {todayLabel}
+                {currentMadrasa?.name ? ` • ${currentMadrasa.name}` : ""}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold">
+                অবস্থা: {madrasaStatus === "Active" ? "সক্রিয়" : madrasaStatus}
+              </span>
+
+              {meta.pendingOnlineAdmissions > 0 && (
+                <Link
+                  to="/admin/admissions/online"
+                  className="px-3 py-1 rounded-full bg-[#EAB33C] text-[#123628] text-[11px] font-extrabold hover:bg-[#f0be50] transition-colors"
+                >
+                  অনলাইন ভর্তি আবেদন: {formatBnNumber(meta.pendingOnlineAdmissions)}টি
+                </Link>
+              )}
+
+              <Link
+                to="/admin/accounting/report/free-collection"
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-white text-[#123628] text-xs font-extrabold hover:bg-emerald-50 transition-colors shadow-xs"
+              >
+                বিস্তারিত রিপোর্ট <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => fetchDashboard(true)}
+                disabled={refreshing}
+                title="ড্যাশবোর্ড রিফ্রেশ করুন"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                রিফ্রেশ
+              </button>
+            </div>
+          </div>
+
+          {/* Right Translucent Glass Summary Panel */}
+          <div className="lg:col-span-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-4 space-y-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-emerald-50 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#EAB33C] animate-pulse" />
+                আজকের তাৎক্ষণিক হিসাব
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold text-emerald-100">
+                {meta.currentMonthName || "চলতি মাস"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl bg-white/10 border border-white/10 p-2.5">
+                <p className="text-[10px] text-emerald-100/80 font-medium">আজকের আদায়</p>
+                {loading ? (
+                  <div className="h-5 w-14 bg-white/20 rounded animate-pulse mt-1" />
+                ) : (
+                  <p className="text-sm sm:text-base font-extrabold text-white mt-0.5 truncate">
+                    {formatBDT(hero.todayIncome)}
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-white/10 border border-white/10 p-2.5">
+                <p className="text-[10px] text-emerald-100/80 font-medium">আজকের খরচ</p>
+                {loading ? (
+                  <div className="h-5 w-14 bg-white/20 rounded animate-pulse mt-1" />
+                ) : (
+                  <p className="text-sm sm:text-base font-extrabold text-white mt-0.5 truncate">
+                    {formatBDT(hero.todayExpense)}
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-white/10 border border-white/10 p-2.5">
+                <p className="text-[10px] text-emerald-100/80 font-medium">বর্তমান ক্যাশ</p>
+                {loading ? (
+                  <div className="h-5 w-14 bg-white/20 rounded animate-pulse mt-1" />
+                ) : (
+                  <p className="text-sm sm:text-base font-extrabold text-[#EAB33C] mt-0.5 truncate">
+                    {formatBDT(hero.currentBalance)}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 pt-0.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-emerald-100/85 font-medium">চলতি মাসের আদায় অগ্রগতি</span>
+                <span className="font-extrabold text-[#EAB33C]">
+                  {formatBnNumber(hero.collectionRate ?? 0)}%
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-white/15 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#EAB33C] transition-all duration-700"
+                  style={{ width: `${Math.min(100, Number(hero.collectionRate || 0))}%` }}
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Quick Action 6-Card Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {QUICK_ACTIONS.map((action) => {
+          const Icon = action.icon;
+          return (
+            <Link
+              key={action.to}
+              to={action.to}
+              className="bg-surface border border-border rounded-2xl p-3.5 shadow-xs hover:shadow-md hover:border-[#1C7D5A]/40 transition-all flex flex-col items-center justify-center gap-2 text-center group"
+            >
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform ${action.iconBg}`}
+              >
+                <Icon className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-bold text-fg-main group-hover:text-[#1C7D5A] transition-colors">
+                {action.label}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Error Alert if API failed */}
+      {errorMsg && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-900/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+            <AlertCircle className="w-5 h-5 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchDashboard(false)}
+            className="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition-colors cursor-pointer self-start sm:self-center"
+          >
+            আবার চেষ্টা করুন
+          </button>
+        </div>
+      )}
+
+      {/* Section 1: Financial Overview */}
+      <FinancialSection
+        financial={data?.financial}
+        selectedYear={selectedYear}
+        availableYears={meta.availableYears}
+        onYearChange={(yr) => setSelectedYear(yr)}
+        loading={loading}
+      />
+
+      {/* Section 2: Students & Attendance */}
+      <AcademicSection academic={data?.academic} loading={loading} />
+
+      {/* Section 3 & 4: Dues Analytics & Recent Activity */}
+      <DuesAndActivitySection
+        duesAnalytics={data?.duesAnalytics}
+        activity={data?.activity}
+        selectedYear={selectedYear}
+        loading={loading}
+      />
     </div>
   );
 };

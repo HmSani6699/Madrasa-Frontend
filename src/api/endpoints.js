@@ -103,6 +103,7 @@ const endpoints = {
   mohtamim: {
     financeOverview: '/v1/finance/overview',
     studentStats: '/v1/students/stats',
+    dashboard: '/v1/finance/mohtamim-dashboard',
   },
   portal: {
     studentData: (id) => `/v1/portal/student/${id}`,
