@@ -28,7 +28,7 @@ const OFFICIAL_WHATSAPP_NUMBER = "8801986544021";
 
 // ডিফল্ট ডেমো ভিডিও কনফিগারেশন (ডেমো পেজের মতো)
 const DEFAULT_DEMO_VIDEO = {
-  videoUrl: "https://www.youtube.com/watch?v=ScMzIvxBSi4",
+  videoUrl: "https://www.youtube.com/watch?v=sJ8-Vhw5L2E",
   embedUrl: "https://www.youtube-nocookie.com/embed/ScMzIvxBSi4",
   title: "মাদ্রাসা ম্যানেজমেন্ট সফটওয়্যার পরিচিতি ও ডেমো ভিডিও",
   description: "ভিডিওর মাধ্যমে সফটওয়্যারটির সকল আধুনিক ফিচার ও ব্যবহারবিধি বিস্তারিত দেখে নিন",
@@ -65,6 +65,12 @@ const Banner = () => {
     const fetchVideoSettings = async () => {
       try {
         const res = await demoService.getDemoVideo();
+
+
+
+        console.log(res, 71);
+
+
         if (isMounted && res?.success && res?.data) {
           const config = {
             videoUrl: res.data.videoUrl || DEFAULT_DEMO_VIDEO.videoUrl,

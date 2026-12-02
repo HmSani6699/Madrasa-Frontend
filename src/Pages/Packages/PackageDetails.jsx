@@ -34,8 +34,8 @@ const DETAILED_PACKAGES = [
     id: "basic",
     name: "বেসিক",
     subtitle: "ছোট প্রতিষ্ঠানের জন্য",
-    monthlyPrice: "৳৯৫০",
-    yearlyPrice: "৳৪১৫",
+    monthlyPrice: "৯৫০",
+    yearlyPrice: "৳৮০০০",
     yearlyBilled: "৳৪,৯৮০/বছর",
     icon: Rocket,
     studentLimitText: "১০০ ছাত্র পর্যন্ত",
@@ -57,7 +57,7 @@ const DETAILED_PACKAGES = [
     name: "স্ট্যান্ডার্ড",
     subtitle: "মাঝারি প্রতিষ্ঠানের জন্য",
     monthlyPrice: "৳১৪৫০",
-    yearlyPrice: "৳৫৮০",
+    yearlyPrice: "৳১৪০০",
     yearlyBilled: "৳৬,৯৬০/বছর",
     icon: Sparkles,
     studentLimitText: "১৮০ ছাত্র পর্যন্ত",
@@ -81,7 +81,7 @@ const DETAILED_PACKAGES = [
     name: "প্রিমিয়াম",
     subtitle: "বড় প্রতিষ্ঠানের জন্য",
     monthlyPrice: "৳২৪৫০",
-    yearlyPrice: "৳৮৩০",
+    yearlyPrice: "৳২,০০০০",
     yearlyBilled: "৳৯,৯৬০/বছর",
     icon: Crown,
     studentLimitText: "আনলিমিটেড ছাত্র",
@@ -100,6 +100,8 @@ const DETAILED_PACKAGES = [
     ],
   },
 ];
+
+
 
 // বিস্তারিত তুলনামূলক ফিচার টেবিল
 const COMPARISON_CATEGORIES = [

@@ -81,6 +81,8 @@ const Navbar = ({ onMenuClick }) => {
   };
 
   const profilePath = getProfilePath();
+  const userAvatar = user?.avatar || user?.photo || user?.image || "";
+  const userName = user?.name || user?.username || "";
 
   const notifications = [
     { title: "New Admission", time: "5 min ago", desc: "A new student has registered." },
@@ -98,7 +100,7 @@ const Navbar = ({ onMenuClick }) => {
 
 
   return (
-    <header className=" shadow-sm h-[70px] bg-surface/80 backdrop-blur-md border-b border-border flex items-center justify-between px-4 md:px-6 fixed top-0 right-0 left-0 md:left-72 z-30 transition-all duration-300">
+    <header className=" shadow-sm h-[60px] bg-surface/80 backdrop-blur-md border-b border-border flex items-center justify-between px-4 md:px-6 fixed top-0 right-0 left-0 md:left-72 z-30 transition-all duration-300">
       <div className="flex items-center gap-4">
         <button
           onClick={onMenuClick}
@@ -323,32 +325,35 @@ const Navbar = ({ onMenuClick }) => {
         </div>
 
         <div className="flex items-center gap-3 pl-2 relative">
-          <div
-            onClick={() => toggleDropdown('profile')}
-            className="relative cursor-pointer group"
-          >
-            <div className="w-10 h-10 rounded-xl overflow-hidden border-2 border-border group-hover:border-primary/30 transition-all shadow-sm">
-              {user?.avatar ? (
-                <img src={user.avatar} alt={user?.name} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full bg-primary/10 flex items-center justify-center text-primary font-bold">
-                  {user?.name?.[0] || 'U'}
-                </div>
-              )}
-            </div>
-            <span className="absolute bottom-[-2px] right-[-2px] w-3 h-3 bg-green-500 border-2 border-surface rounded-full"></span>
-          </div>
 
           <div
             onClick={() => toggleDropdown('profile')}
             className="hidden sm:flex flex-col cursor-pointer group"
           >
             <div className="flex items-center gap-1">
-              <span className="text-sm font-bold text-fg-main leading-none mb-1 group-hover:text-primary transition-colors">{user?.name}</span>
+              <span className="text-sm font-bold text-fg-main leading-none mb-1 group-hover:text-primary transition-colors">{userName}</span>
               <ChevronDown className={`w-3 h-3 text-fg-muted transition-transform ${activeDropdown === 'profile' ? 'rotate-180' : ''}`} />
             </div>
             <span className="text-[10px] text-fg-muted font-semibold uppercase tracking-wider">{user?.role?.replace('_', ' ')}</span>
           </div>
+
+          <div
+            onClick={() => toggleDropdown('profile')}
+            className="relative cursor-pointer group"
+          >
+            <div className="w-10 h-10 rounded-xl overflow-hidden border-2 border-border group-hover:border-primary/30 transition-all shadow-sm">
+              {userAvatar ? (
+                <img src={userAvatar} alt={userName || "User"} className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full bg-primary/10 flex items-center justify-center text-primary font-bold">
+                  {userName?.[0] || 'U'}
+                </div>
+              )}
+            </div>
+            <span className="absolute bottom-[-2px] right-[-2px] w-3 h-3 bg-green-500 border-2 border-surface rounded-full"></span>
+          </div>
+
+
 
           {activeDropdown === 'profile' && (
             <div className="absolute right-0 top-full mt-3 w-56 bg-surface rounded-2xl shadow-xl border border-border py-3 animate-fade-in-down origin-top-right overflow-hidden z-50">

@@ -53,19 +53,40 @@ const DuesAndActivitySection = ({
   const getLogVisual = (kind) => {
     switch (kind) {
       case "fee":
-        return { icon: Wallet, cls: "bg-emerald-50 text-[#1C7D5A] dark:bg-emerald-950/40" };
+        return {
+          icon: Wallet,
+          cls: "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]",
+        };
       case "income":
-        return { icon: TrendingUp, cls: "bg-teal-50 text-teal-600 dark:bg-teal-950/40" };
+        return {
+          icon: TrendingUp,
+          cls: "bg-[#123628]/8 text-[#123628] dark:bg-[#1C7D5A]/25 dark:text-[#e8f5f0]",
+        };
       case "expense":
-        return { icon: TrendingDown, cls: "bg-rose-50 text-rose-600 dark:bg-rose-950/40" };
+        return {
+          icon: TrendingDown,
+          cls: "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400",
+        };
       case "admission":
-        return { icon: UserPlus, cls: "bg-blue-50 text-blue-600 dark:bg-blue-950/40" };
+        return {
+          icon: UserPlus,
+          cls: "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]",
+        };
       case "donation":
-        return { icon: HeartHandshake, cls: "bg-amber-50 text-amber-600 dark:bg-amber-950/40" };
+        return {
+          icon: HeartHandshake,
+          cls: "bg-[#fef8eb] text-[#c99327] dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]",
+        };
       case "salary":
-        return { icon: Banknote, cls: "bg-purple-50 text-purple-600 dark:bg-purple-950/40" };
+        return {
+          icon: Banknote,
+          cls: "bg-[#fef8eb] text-[#9a6e14] dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]",
+        };
       default:
-        return { icon: Activity, cls: "bg-slate-100 text-slate-600 dark:bg-slate-800" };
+        return {
+          icon: Activity,
+          cls: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+        };
     }
   };
 
@@ -83,13 +104,15 @@ const DuesAndActivitySection = ({
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           {/* Monthly Due Trend Chart */}
           <div className="xl:col-span-8 bg-surface border border-border rounded-2xl shadow-xs p-5">
-            <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="flex items-center justify-between gap-3 mb-3">
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#fef8eb] dark:bg-[#EAB33C]/15 text-[#c99327] dark:text-[#EAB33C] flex items-center justify-center shrink-0">
                   <TrendingUp className="w-4.5 h-4.5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-fg-main">মাসিক বকেয়া ট্রেন্ড</h3>
+                  <h3 className="text-base font-bold text-[#123628] dark:text-fg-main">
+                    মাসিক বকেয়া ট্রেন্ড
+                  </h3>
                   <p className="text-xs text-fg-muted">
                     {formatBnNumber(selectedYear)} সালের নির্ধারিত বিল ও অবশিষ্ট বকেয়া
                   </p>
@@ -98,10 +121,22 @@ const DuesAndActivitySection = ({
 
               <Link
                 to="/admin/accounting/report/due-fees"
-                className="text-xs font-bold text-[#1C7D5A] hover:underline inline-flex items-center gap-0.5"
+                className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline inline-flex items-center gap-0.5"
               >
                 বিস্তারিত <ChevronRight className="w-3.5 h-3.5" />
               </Link>
+            </div>
+
+            {/* Inline Legend */}
+            <div className="flex items-center gap-4 mb-3 text-[11px] font-semibold text-fg-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#1C7D5A]" />
+                মোট বিল
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#EAB33C]" />
+                বকেয়া
+              </span>
             </div>
 
             {loading ? (
@@ -112,11 +147,11 @@ const DuesAndActivitySection = ({
                   <AreaChart data={monthlyDueTrend} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
                     <defs>
                       <linearGradient id="dueGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#EAB33C" stopOpacity={0.32} />
+                        <stop offset="5%" stopColor="#EAB33C" stopOpacity={0.35} />
                         <stop offset="95%" stopColor="#EAB33C" stopOpacity={0.02} />
                       </linearGradient>
                       <linearGradient id="billedGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#1C7D5A" stopOpacity={0.22} />
+                        <stop offset="5%" stopColor="#1C7D5A" stopOpacity={0.24} />
                         <stop offset="95%" stopColor="#1C7D5A" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
@@ -163,17 +198,19 @@ const DuesAndActivitySection = ({
             <div>
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#fef8eb] dark:bg-[#EAB33C]/15 text-[#c99327] dark:text-[#EAB33C] flex items-center justify-center shrink-0">
                     <AlertTriangle className="w-4.5 h-4.5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-fg-main">বকেয়া শীর্ষ তালিকা</h3>
+                    <h3 className="text-base font-bold text-[#123628] dark:text-fg-main">
+                      বকেয়া শীর্ষ তালিকা
+                    </h3>
                     <p className="text-xs text-fg-muted">সর্বোচ্চ বকেয়া থাকা শিক্ষার্থী</p>
                   </div>
                 </div>
                 <Link
                   to="/admin/accounting/report/due-fees"
-                  className="text-xs font-bold text-[#1C7D5A] hover:underline inline-flex items-center gap-0.5"
+                  className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline inline-flex items-center gap-0.5"
                 >
                   সব দেখুন <ChevronRight className="w-3.5 h-3.5" />
                 </Link>
@@ -203,27 +240,29 @@ const DuesAndActivitySection = ({
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span
                               className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
-                                idx < 3
-                                  ? "bg-amber-500 text-white"
-                                  : "bg-slate-100 dark:bg-slate-800 text-fg-muted"
+                                idx === 0
+                                  ? "bg-[#123628] text-[#EAB33C]"
+                                  : idx < 3
+                                    ? "bg-[#EAB33C] text-[#123628]"
+                                    : "bg-slate-100 dark:bg-slate-800 text-fg-muted"
                               }`}
                             >
                               {formatBnNumber(idx + 1)}
                             </span>
                             <div className="min-w-0">
-                              <p className="text-xs font-bold text-fg-main group-hover:text-[#1C7D5A] truncate">
+                              <p className="text-xs font-bold text-[#123628] dark:text-fg-main group-hover:text-[#1C7D5A] truncate">
                                 {st.name}
                               </p>
                               <p className="text-[10px] text-fg-muted truncate">{st.class_name}</p>
                             </div>
                           </div>
-                          <span className="text-xs font-extrabold text-amber-600 shrink-0">
+                          <span className="text-xs font-extrabold text-[#c99327] dark:text-[#EAB33C] shrink-0">
                             {formatBDT(st.totalDue)}
                           </span>
                         </div>
                         <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-amber-400 transition-all duration-500"
+                            className="h-full rounded-full bg-gradient-to-r from-[#EAB33C] to-[#c99327] transition-all duration-500"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -252,17 +291,19 @@ const DuesAndActivitySection = ({
           <div className="xl:col-span-6 bg-surface border border-border rounded-2xl shadow-xs p-5">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] flex items-center justify-center shrink-0">
                   <UserPlus className="w-4.5 h-4.5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-fg-main">সাম্প্রতিক ভর্তি</h3>
+                  <h3 className="text-base font-bold text-[#123628] dark:text-fg-main">
+                    সাম্প্রতিক ভর্তি
+                  </h3>
                   <p className="text-xs text-fg-muted">সর্বশেষ ভর্তি হওয়া শিক্ষার্থীগণ</p>
                 </div>
               </div>
               <Link
                 to="/admin/student/list"
-                className="text-xs font-bold text-[#1C7D5A] hover:underline inline-flex items-center gap-0.5"
+                className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline inline-flex items-center gap-0.5"
               >
                 সব দেখুন <ChevronRight className="w-3.5 h-3.5" />
               </Link>
@@ -292,31 +333,38 @@ const DuesAndActivitySection = ({
                     <Link
                       key={st._id}
                       to={`/admin/student/profile/${st._id}`}
-                      className="flex items-center justify-between gap-3 py-2.5 hover:bg-background/60 px-2 -mx-2 rounded-xl transition-colors group"
+                      className="flex items-center justify-between gap-3 py-2.5 hover:bg-[#e8f5f0]/40 dark:hover:bg-background/60 px-2 -mx-2 rounded-xl transition-colors group"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         {st.photo ? (
                           <img
                             src={st.photo}
                             alt={st.name}
-                            className="w-9 h-9 rounded-full object-cover border border-border shrink-0"
+                            className="w-9 h-9 rounded-full object-cover border border-[#1C7D5A]/25 shrink-0"
                           />
                         ) : (
-                          <div className="w-9 h-9 rounded-full bg-[#1C7D5A] text-white flex items-center justify-center text-xs font-extrabold shrink-0">
+                          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#1C7D5A] to-[#123628] text-white flex items-center justify-center text-xs font-extrabold shrink-0">
                             {st.name?.charAt(0) || "শ"}
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-bold text-fg-main group-hover:text-[#1C7D5A] truncate">
+                          <p className="text-xs sm:text-sm font-bold text-[#123628] dark:text-fg-main group-hover:text-[#1C7D5A] truncate">
                             {st.name}
                           </p>
                           <p className="text-[11px] text-fg-muted truncate">
                             {st.className}
-                            {st.sectionName ? ` (${st.sectionName})` : ""} • {formatBnDate(st.admissionDate || st.created_at)}
+                            {st.sectionName ? ` (${st.sectionName})` : ""} •{" "}
+                            {formatBnDate(st.admissionDate || st.created_at)}
                           </p>
                         </div>
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-[#1C7D5A] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 text-[10px] font-bold shrink-0">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 border ${
+                          statusLower === "pending"
+                            ? "bg-[#fef8eb] text-[#9a6e14] border-[#EAB33C]/40 dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]"
+                            : "bg-[#e8f5f0] text-[#1C7D5A] border-[#1C7D5A]/25 dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]"
+                        }`}
+                      >
                         {statusLabel}
                       </span>
                     </Link>
@@ -330,17 +378,19 @@ const DuesAndActivitySection = ({
           <div className="xl:col-span-6 bg-surface border border-border rounded-2xl shadow-xs p-5">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#fef8eb] dark:bg-[#EAB33C]/15 text-[#c99327] dark:text-[#EAB33C] flex items-center justify-center shrink-0">
                   <CreditCard className="w-4.5 h-4.5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-fg-main">সাম্প্রতিক পেমেন্ট</h3>
+                  <h3 className="text-base font-bold text-[#123628] dark:text-fg-main">
+                    সাম্প্রতিক পেমেন্ট
+                  </h3>
                   <p className="text-xs text-fg-muted">সর্বশেষ আদায়কৃত ফি ও আয় রসিদ</p>
                 </div>
               </div>
               <Link
                 to="/admin/accounting/report/free-collection"
-                className="text-xs font-bold text-[#1C7D5A] hover:underline inline-flex items-center gap-0.5"
+                className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline inline-flex items-center gap-0.5"
               >
                 সব দেখুন <ChevronRight className="w-3.5 h-3.5" />
               </Link>
@@ -360,18 +410,18 @@ const DuesAndActivitySection = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-border text-[11px] font-bold text-fg-muted">
-                      <th className="py-2 pr-2">শিক্ষার্থী / বিবরণ</th>
+                    <tr className="border-b border-border bg-[#f8faf9] dark:bg-slate-800/40 text-[11px] font-bold text-[#123628] dark:text-fg-muted">
+                      <th className="py-2 pl-2 pr-2 rounded-l-lg">শিক্ষার্থী / বিবরণ</th>
                       <th className="py-2 px-2">তারিখ</th>
                       <th className="py-2 px-2 text-right">পরিমাণ</th>
-                      <th className="py-2 pl-2 text-right">অবস্থা</th>
+                      <th className="py-2 pl-2 pr-2 text-right rounded-r-lg">অবস্থা</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/70">
                     {recentPayments.slice(0, 5).map((pay) => (
-                      <tr key={pay._id} className="hover:bg-background/60 transition-colors">
-                        <td className="py-2.5 pr-2">
-                          <p className="text-xs font-bold text-fg-main truncate max-w-44">
+                      <tr key={pay._id} className="hover:bg-[#e8f5f0]/35 dark:hover:bg-background/60 transition-colors">
+                        <td className="py-2.5 pr-2 pl-2">
+                          <p className="text-xs font-bold text-[#123628] dark:text-fg-main truncate max-w-44">
                             {pay.student_name}
                           </p>
                           <p className="text-[10px] text-fg-muted truncate max-w-44">
@@ -381,11 +431,11 @@ const DuesAndActivitySection = ({
                         <td className="py-2.5 px-2 text-[11px] text-fg-muted whitespace-nowrap">
                           {formatBnDate(pay.date)}
                         </td>
-                        <td className="py-2.5 px-2 text-xs font-extrabold text-fg-main text-right whitespace-nowrap">
+                        <td className="py-2.5 px-2 text-xs font-extrabold text-[#123628] dark:text-fg-main text-right whitespace-nowrap">
                           {formatBDT(pay.amount)}
                         </td>
-                        <td className="py-2.5 pl-2 text-right whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 text-[#1C7D5A] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 text-[10px] font-bold">
+                        <td className="py-2.5 pl-2 pr-2 text-right whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] border border-[#1C7D5A]/25 text-[10px] font-bold">
                             {pay.status}
                           </span>
                         </td>
@@ -405,14 +455,16 @@ const DuesAndActivitySection = ({
             <div>
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#fef8eb] dark:bg-[#EAB33C]/15 text-[#c99327] dark:text-[#EAB33C] flex items-center justify-center shrink-0">
                     <CalendarDays className="w-4 h-4" />
                   </div>
-                  <h3 className="text-sm font-bold text-fg-main">আসন্ন পরীক্ষা</h3>
+                  <h3 className="text-sm font-bold text-[#123628] dark:text-fg-main">
+                    আসন্ন পরীক্ষা
+                  </h3>
                 </div>
                 <Link
                   to="/admin/exam/schedule"
-                  className="text-[11px] font-bold text-[#1C7D5A] hover:underline"
+                  className="text-[11px] font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline"
                 >
                   রুটিন
                 </Link>
@@ -430,15 +482,23 @@ const DuesAndActivitySection = ({
                   {upcomingExams.slice(0, 4).map((ex) => (
                     <div
                       key={ex._id}
-                      className="p-3 rounded-xl bg-background border border-border flex items-center justify-between gap-2"
+                      className="p-3 rounded-xl bg-[#f8faf9] dark:bg-background border border-border hover:border-[#1C7D5A]/30 transition-colors flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-fg-main truncate">{ex.title}</p>
+                        <p className="text-xs font-bold text-[#123628] dark:text-fg-main truncate">
+                          {ex.title}
+                        </p>
                         <p className="text-[10px] text-fg-muted mt-0.5">
                           {ex.className} • শুরু: {formatBnDate(ex.startDate)}
                         </p>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold shrink-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                          ex.status === "Ongoing"
+                            ? "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]"
+                            : "bg-[#fef8eb] text-[#9a6e14] dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]"
+                        }`}
+                      >
                         {ex.status === "Ongoing" ? "চলমান" : "নির্ধারিত"}
                       </span>
                     </div>
@@ -453,14 +513,16 @@ const DuesAndActivitySection = ({
             <div>
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] flex items-center justify-center shrink-0">
                     <Bell className="w-4 h-4" />
                   </div>
-                  <h3 className="text-sm font-bold text-fg-main">সর্বশেষ নোটিশ</h3>
+                  <h3 className="text-sm font-bold text-[#123628] dark:text-fg-main">
+                    সর্বশেষ নোটিশ
+                  </h3>
                 </div>
                 <Link
                   to="/admin/sms-portal"
-                  className="text-[11px] font-bold text-[#1C7D5A] hover:underline"
+                  className="text-[11px] font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline"
                 >
                   বার্তা পাঠান
                 </Link>
@@ -478,19 +540,21 @@ const DuesAndActivitySection = ({
                   {notices.slice(0, 4).map((n) => (
                     <div
                       key={n.id}
-                      className="p-3 rounded-xl bg-background border border-border flex items-start justify-between gap-2"
+                      className="p-3 rounded-xl bg-[#f8faf9] dark:bg-background border border-border hover:border-[#1C7D5A]/30 transition-colors flex items-start justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-fg-main line-clamp-1">{n.title}</p>
+                        <p className="text-xs font-bold text-[#123628] dark:text-fg-main line-clamp-1">
+                          {n.title}
+                        </p>
                         <p className="text-[10px] text-fg-muted mt-0.5 flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> {formatBnDate(n.date)}
+                          <Clock className="w-3 h-3 text-[#1C7D5A]" /> {formatBnDate(n.date)}
                         </p>
                       </div>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                           n.priority === "high"
-                            ? "bg-rose-50 text-rose-600 dark:bg-rose-950/40"
-                            : "bg-emerald-50 text-[#1C7D5A] dark:bg-emerald-950/40"
+                            ? "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400"
+                            : "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]"
                         }`}
                       >
                         {n.type}
@@ -507,12 +571,14 @@ const DuesAndActivitySection = ({
             <div>
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#123628]/8 dark:bg-[#1C7D5A]/25 text-[#123628] dark:text-[#e8f5f0] flex items-center justify-center shrink-0">
                     <Activity className="w-4 h-4" />
                   </div>
-                  <h3 className="text-sm font-bold text-fg-main">লাইভ অ্যাক্টিভিটি</h3>
+                  <h3 className="text-sm font-bold text-[#123628] dark:text-fg-main">
+                    লাইভ অ্যাক্টিভিটি
+                  </h3>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-[#1C7D5A] text-[10px] font-bold">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] text-[10px] font-bold border border-[#1C7D5A]/20">
                   সাম্প্রতিক
                 </span>
               </div>
@@ -534,12 +600,14 @@ const DuesAndActivitySection = ({
                           <LogIcon className="w-3.5 h-3.5" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold text-fg-main leading-snug line-clamp-1">
+                          <p className="text-xs font-semibold text-[#123628] dark:text-fg-main leading-snug line-clamp-1">
                             {log.title}
                           </p>
                           <div className="flex items-center gap-2 text-[10px] text-fg-muted mt-0.5">
                             {log.amount ? (
-                              <span className="font-bold text-fg-main">{formatBDT(log.amount)}</span>
+                              <span className="font-bold text-[#1C7D5A] dark:text-[#EAB33C]">
+                                {formatBDT(log.amount)}
+                              </span>
                             ) : null}
                             <span>{formatRelativeBn(log.timestamp)}</span>
                           </div>

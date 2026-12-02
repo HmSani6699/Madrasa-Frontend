@@ -18,7 +18,6 @@ import {
   UserCheck,
   Lock,
   Calculator,
-  User2,
   Plus,
   Trash2,
   Printer,
@@ -27,8 +26,12 @@ import {
   QrCode,
   Globe,
   Utensils,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  MoveLeft,
 } from "lucide-react";
-import { Link, useSearchParams, useNavigate, useLocation } from "react-router";
+import { useSearchParams, useNavigate, useLocation } from "react-router";
 import InputField from "../../components/InputField";
 import TextareaField from "../../components/TextareaField";
 import SelectInputField from "../../components/SelectInputField";
@@ -76,6 +79,12 @@ const computeBoardingNetFee = (boarding) => {
   return Math.max(0, Math.round(fee * (1 - waiver / 100)));
 };
 
+const ADMISSION_TABS = [
+  { id: "academic", step: 1, label: "একাডেমিক তথ্য", subLabel: "শিক্ষাবর্ষ ও তারিখ" },
+  { id: "student", step: 2, label: "শিক্ষার্থীর তথ্য", subLabel: "তথ্য, বোর্ডিং ও ফি" },
+  { id: "parent", step: 3, label: "অভিভাবকের তথ্য", subLabel: "পিতা-মাতা ও এনআইডি" },
+];
+
 const CreateAdmission = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -84,6 +93,7 @@ const CreateAdmission = () => {
   const editId = searchParams.get("id");
   const guardianIdParam = searchParams.get("guardianId");
 
+  const [activeTab, setActiveTab] = useState("academic");
   const [useExistingGuardian, setUseExistingGuardian] = useState(false);
   const [guardianSearchTerm, setGuardianSearchTerm] = useState("");
 
@@ -169,7 +179,7 @@ const CreateAdmission = () => {
       }
     } catch (err) {
       console.error("Error fetching edit data:", err);
-      toast.error("Failed to load admission details for editing");
+      toast.error("সম্পাদনার জন্য ভর্তির তথ্য লোড করা যায়নি");
     } finally {
       setLoading(false);
     }
@@ -378,7 +388,7 @@ const CreateAdmission = () => {
 
   const addStudent = () => {
     if (isEdit) {
-      toast.error("Cannot add students in single-student edit mode");
+      toast.error("একক শিক্ষার্থী সম্পাদনা মোডে নতুন শিক্ষার্থী যোগ করা যাবে না");
       return;
     }
     setFormData((prev) => ({
@@ -387,12 +397,101 @@ const CreateAdmission = () => {
     }));
   };
 
-  const removeStudent = (id) => {
+  const removeStudent = (indexToRemove) => {
     if (formData.students.length > 1) {
       setFormData((prev) => ({
         ...prev,
-        students: prev.students.filter((s) => s.id !== id && s._id !== id),
+        students: prev.students.filter((_, idx) => idx !== indexToRemove),
       }));
+    }
+  };
+
+  const validateTab = (tabId) => {
+    if (tabId === "academic") {
+      if (!formData.academicYear) {
+        return { valid: false, message: "অনুগ্রহ করে শিক্ষাবর্ষ নির্বাচন করুন" };
+      }
+      if (!formData.admissionDate) {
+        return { valid: false, message: "অনুগ্রহ করে ভর্তির তারিখ নির্বাচন করুন" };
+      }
+      if (!formData.position) {
+        return { valid: false, message: "অনুগ্রহ করে শিক্ষার্থীর ধরন নির্বাচন করুন" };
+      }
+      return { valid: true };
+    }
+
+    if (tabId === "student") {
+      if (!formData.students || formData.students.length === 0) {
+        return { valid: false, message: "অনুগ্রহ করে অন্তত একজন শিক্ষার্থী যোগ করুন" };
+      }
+      for (let i = 0; i < formData.students.length; i++) {
+        const s = formData.students[i];
+        const prefix = formData.students.length > 1 ? `শিক্ষার্থী ${i + 1}: ` : "";
+        if (!s.firstName?.trim()) {
+          return { valid: false, message: `${prefix}শিক্ষার্থীর পূর্ণ নাম লিখুন` };
+        }
+        if (!s.gender) {
+          return { valid: false, message: `${prefix}লিঙ্গ নির্বাচন করুন` };
+        }
+        if (!s.dateOfBirth) {
+          return { valid: false, message: `${prefix}জন্ম তারিখ দিন` };
+        }
+        if (!s.class_id) {
+          return { valid: false, message: `${prefix}ভর্তিকৃত শ্রেণি নির্বাচন করুন` };
+        }
+      }
+      return { valid: true };
+    }
+
+    if (tabId === "parent") {
+      if (formData.guardian_id && !useExistingGuardian) {
+        return { valid: true };
+      }
+      if (!formData.guardian?.fatherName?.trim()) {
+        return { valid: false, message: "অনুগ্রহ করে পিতার নাম লিখুন" };
+      }
+      if (!formData.guardian?.motherName?.trim()) {
+        return { valid: false, message: "অনুগ্রহ করে মাতার নাম লিখুন" };
+      }
+      if (!String(formData.guardian?.contact || "").trim()) {
+        return { valid: false, message: "অনুগ্রহ করে পিতার মোবাইল নম্বর লিখুন" };
+      }
+      if (!formData.guardian?.address?.trim()) {
+        return { valid: false, message: "অনুগ্রহ করে অভিভাবকের ঠিকানা লিখুন" };
+      }
+      return { valid: true };
+    }
+
+    return { valid: true };
+  };
+
+  const tabCompletion = {
+    academic: validateTab("academic").valid,
+    student: validateTab("student").valid,
+    parent: validateTab("parent").valid,
+  };
+
+  const handleTabChange = (tabId) => {
+    setActiveTab(tabId);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleNextTab = () => {
+    const check = validateTab(activeTab);
+    if (!check.valid) {
+      toast.error(check.message);
+      return;
+    }
+    const currentIndex = ADMISSION_TABS.findIndex((t) => t.id === activeTab);
+    if (currentIndex < ADMISSION_TABS.length - 1) {
+      handleTabChange(ADMISSION_TABS[currentIndex + 1].id);
+    }
+  };
+
+  const handlePrevTab = () => {
+    const currentIndex = ADMISSION_TABS.findIndex((t) => t.id === activeTab);
+    if (currentIndex > 0) {
+      handleTabChange(ADMISSION_TABS[currentIndex - 1].id);
     }
   };
 
@@ -430,7 +529,7 @@ const CreateAdmission = () => {
     }));
     setUseExistingGuardian(false);
     setGuardianSearchTerm("");
-    toast.success("Guardian information loaded!");
+    toast.success("অভিভাবকের তথ্য লোড করা হয়েছে!");
   };
 
   const filteredGuardians = guardians.filter(
@@ -450,6 +549,18 @@ const CreateAdmission = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
+
+    for (const tab of ADMISSION_TABS) {
+      const check = validateTab(tab.id);
+      if (!check.valid) {
+        setActiveTab(tab.id);
+        toast.error(check.message);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       let response;
@@ -464,7 +575,7 @@ const CreateAdmission = () => {
       }
 
       if (response.data.success) {
-        toast.success(isEdit ? "Admission updated successfully!" : "Admission created successfully!");
+        toast.success(isEdit ? "ভর্তির তথ্য সফলভাবে আপডেট হয়েছে!" : "ভর্তি সফলভাবে সম্পন্ন হয়েছে!");
 
         // If this was a pre-filled admission from an online application
         if (!isEdit && location.state?.preFill && location.state?.applicationData?._id) {
@@ -497,7 +608,7 @@ const CreateAdmission = () => {
           adding: addMatch ? addMatch[1] : "?",
         });
       } else {
-        toast.error(err.response?.data?.message || err.response?.data?.error || "Failed to process admission");
+        toast.error(err.response?.data?.message || err.response?.data?.error || "ভর্তি প্রক্রিয়া সম্পন্ন করা যায়নি");
       }
     } finally {
       setLoading(false);
@@ -505,7 +616,7 @@ const CreateAdmission = () => {
   };
 
   const handleReset = () => {
-    if (confirm("Are you sure you want to reset the form?")) {
+    if (confirm("আপনি কি নিশ্চিতভাবে ফর্মটি রিসেট করতে চান?")) {
       setFormData({
         academicYear: "2025-2026",
         admissionDate: new Date().toISOString().split("T")[0],
@@ -523,7 +634,11 @@ const CreateAdmission = () => {
           motherPhoto: "",
           guardianNID: "",
         },
+        guardian_id: null,
       });
+      setUseExistingGuardian(false);
+      setGuardianSearchTerm("");
+      setActiveTab("academic");
     }
   };
 
@@ -665,1050 +780,1140 @@ const CreateAdmission = () => {
         </div>
       )}
       {/* Header */}
-      <div className="flex items-center justify-between mb-5 w-full">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5 w-full">
         <div>
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <Users className="w-8 h-8 text-[#1C7D5A]" />
-            Create Student
+            <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
+            {isEdit ? "শিক্ষার্থীর তথ্য সম্পাদনা" : "নতুন শিক্ষার্থী ভর্তি"}
           </h1>
-
         </div>
 
-        <div className="flex items-center gap-3">
-          <Link to={"/admin/student/list"}>
-            <button
-              type="button"
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold bg-[#1C7D5A] text-white rounded-lg hover:bg-[#1C7D5A] transition-all shadow-sm cursor-pointer"
-            >
-              <User2 className="w-4 h-4" />
-              All Student
-            </button>
-          </Link>
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-white p-1.5 rounded-full border border-slate-200/80 shadow-sm w-full lg:w-auto">
+          {ADMISSION_TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            const isDone = tabCompletion[tab.id];
+            const TabIcon =
+              tab.id === "academic"
+                ? Calendar
+                : tab.id === "student"
+                  ? User
+                  : Users;
+
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                title={tab.subLabel}
+                onClick={() => handleTabChange(tab.id)}
+                className={`flex-1 lg:flex-initial flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${isActive
+                  ? "bg-[#1C7D5A] text-white shadow-sm"
+                  : isDone
+                    ? "bg-[#1C7D5A12] text-[#1C7D5A] hover:bg-[#1C7D5A20]"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                  }`}
+              >
+                <span
+                  className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-black shrink-0 ${isActive
+                    ? "bg-white/20 text-white"
+                    : isDone
+                      ? "bg-[#1C7D5A] text-white"
+                      : "bg-slate-100 text-slate-500 border border-slate-200"
+                    }`}
+                >
+                  {isDone && !isActive ? (
+                    <Check className="w-3 h-3" />
+                  ) : (
+                    tab.step
+                  )}
+                </span>
+                <TabIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>{tab.label}</span>
+                {tab.id === "student" && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[11px] font-black leading-none shrink-0 ${isActive
+                      ? "bg-white/20 text-white"
+                      : "bg-[#1C7D5A18] text-[#1C7D5A]"
+                      }`}
+                  >
+                    {formData.students.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
+      <form noValidate onSubmit={handleSubmit} className="space-y-6">
 
-
-      <form onSubmit={handleSubmit} className="space-y-8">
         {/* Academic Year & Admission Date */}
-        <div className="bg-white dark:bg-white rounded-lg  p-4 sm:p-6 md:p-8 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center gap-3 mb-6 pb-4 border-b-2 border-slate-200 dark:border-slate-200">
-            <div className="w-10 h-10 rounded-xl bg-[#1C7D5A18] flex items-center justify-center">
-              <Calendar className="w-5 h-5 text-[#1C7D5A]" />
-            </div>
-            <h2 className="text-xl font-black text-[#1C7D5A]">
-              Academic Information
-            </h2>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <SelectInputField
-              title={" Academic Year"}
-              value={formData.academicYear}
-              setValue={(val) => handleInputChange(null, "academicYear", val)}
-              options={[{ value: "2025-2026" }, { value: "2026-2027" }]}
-              required={true}
-              bgColor={"bg-[#1C7D5A18]"}
-            />
-
-            <InputField
-              title={"Admission Date "}
-              value={formData.admissionDate}
-              setValue={(val) => handleInputChange(null, "admissionDate", val)}
-              type={"date"}
-              required={true}
-              placeholder={"Admission Date "}
-            />
-
-            <SelectInputField
-              title={"Positon"}
-              value={formData.position}
-              setValue={(val) => handleInputChange(null, "position", val)}
-              options={[{ value: "Old" }, { value: "New" }]}
-              required={true}
-              bgColor={"bg-[#1C7D5A18]"}
-            />
-          </div>
-        </div>
-
-        {/* Guardian Information */}
-        <div className="bg-white dark:bg-white rounded-lg  p-4 sm:p-6 md:p-8 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between mb-6 pb-4 border-b-2 border-slate-200 dark:border-slate-200">
-            <div className="flex items-center gap-3">
+        {activeTab === "academic" && (
+          <div className="bg-white dark:bg-white rounded-lg  p-4 sm:p-6 md:p-8 shadow-sm hover:shadow-md transition-shadow animate-in fade-in duration-300">
+            <div className="flex items-center gap-3 mb-6 pb-4 border-b-2 border-slate-200 dark:border-slate-200">
               <div className="w-10 h-10 rounded-xl bg-[#1C7D5A18] flex items-center justify-center">
-                <Users className="w-5 h-5 text-[#1C7D5A]" />
+                <Calendar className="w-5 h-5 text-[#1C7D5A]" />
               </div>
               <h2 className="text-xl font-black text-[#1C7D5A]">
-                Guardian Information
+                একাডেমিক তথ্য
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => setUseExistingGuardian(!useExistingGuardian)}
-              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-lg ransition-all bg-[#1C7D5A] text-white shadow-lg  cursor-pointer`}
-            >
-              {useExistingGuardian ? (
-                <>
-                  <UserPlus className="w-4 h-4" />
-                  Add New Guardian
-                </>
-              ) : (
-                <>
-                  <Search className="w-4 h-4" />
-                  Use Existing Guardian
-                </>
-              )}
-            </button>
-            {!useExistingGuardian && formData.guardian_id && (
-              <button
-                type="button"
-                onClick={() => handleInputChange(null, "guardian_id", null)}
-                className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-lg transition-all bg-red-100 text-red-600 hover:bg-red-200 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-                Clear Selected Guardian
-              </button>
-            )}
-          </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <SelectInputField
+                title={"শিক্ষাবর্ষ"}
+                value={formData.academicYear}
+                setValue={(val) => handleInputChange(null, "academicYear", val)}
+                options={[{ value: "2025-2026" }, { value: "2026-2027" }]}
+                required={true}
+                bgColor={"bg-[#1C7D5A18]"}
+                placeholder={"--নির্বাচন করুন--"}
+              />
 
-          {/* Existing Guardian Selection */}
-          {useExistingGuardian && (
-            <div className="mb-6 p-6 bg-white dark:bg-white rounded-2xl border-2 border-slate-200 dark:border-slate-200 shadow-sm">
-              <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-3 block">
-                Search Existing Guardian
-              </label>
-              <div className="relative mb-4">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <input
-                  type="text"
-                  value={guardianSearchTerm}
-                  onChange={(e) => setGuardianSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18]   dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-lg outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                  placeholder="Search by father's name, mother's name, or contact..."
-                />
-              </div>
+              <InputField
+                title={"ভর্তির তারিখ"}
+                value={formData.admissionDate}
+                setValue={(val) => handleInputChange(null, "admissionDate", val)}
+                type={"date"}
+                required={true}
+                placeholder={"ভর্তির তারিখ"}
+              />
 
-              <div className="space-y-3 max-h-96 overflow-y-auto pr-2 custom-scrollbar">
-                {filteredGuardians.length > 0 ? (
-                  filteredGuardians.map((guardian) => (
-                    <div
-                      key={guardian._id}
-                      onClick={() => selectGuardian(guardian)}
-                      className="p-4 bg-slate-50 dark:bg-slate-50 rounded-lg border border-slate-200 dark:border-slate-200 hover:border-[#1C7D5A] hover:bg-[#1C7D5A18] cursor-pointer transition-all hover:shadow-md group relative overflow-hidden"
-                    >
-                      <div className="absolute top-0 right-0 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <UserCheck className="w-5 h-5 text-[#1C7D5A]" />
-                      </div>
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
-                            <div>
-                              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">
-                                Father's Name
-                              </p>
-                              <p className="font-bold text-slate-800">
-                                {guardian.fatherName}
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">
-                                Mother's Name
-                              </p>
-                              <p className="font-bold text-slate-800">
-                                {guardian.motherName}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap gap-4 pt-3 border-t border-slate-200">
-                            <div className="flex items-center gap-2">
-                              <div className="w-6 h-6 rounded-full bg-[#1C7D5A18] flex items-center justify-center">
-                                <Phone className="w-3 h-3 text-[#1C7D5A]" />
-                              </div>
-                              <p className="text-xs font-bold text-slate-600">
-                                {guardian.contact}
-                              </p>
-                            </div>
-                            {guardian.email && (
-                              <div className="flex items-center gap-2">
-                                <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
-                                  <Mail className="w-3 h-3 text-blue-500" />
-                                </div>
-                                <p className="text-xs font-bold text-slate-600">
-                                  {guardian.email}
-                                </p>
-                              </div>
-                            )}
-                            <div className="flex items-center gap-2">
-                              <div className="w-6 h-6 rounded-full bg-orange-100 flex items-center justify-center">
-                                <MapPin className="w-3 h-3 text-orange-500" />
-                              </div>
-                              <p className="text-xs font-bold text-slate-600 truncate max-w-50">
-                                {guardian.address}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-10 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-                    <Users className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                    <p className="text-slate-500 font-bold">
-                      {guardianSearchTerm ? "No matching guardians found" : "Start typing to search guardians"}
-                    </p>
-                  </div>
-                )}
-              </div>
+              <SelectInputField
+                title={"শিক্ষার্থীর ধরন"}
+                value={formData.position}
+                setValue={(val) => handleInputChange(null, "position", val)}
+                options={[
+                  { value: "Old", label: "পুরাতন" },
+                  { value: "New", label: "নতুন" },
+                ]}
+                required={true}
+                bgColor={"bg-[#1C7D5A18]"}
+                placeholder={"--নির্বাচন করুন--"}
+              />
             </div>
-          )}
-
-          {!useExistingGuardian && formData.guardian_id ? (
-            <div className="p-6 bg-[#1C7D5A18] rounded-3xl border-2 border-[#1C7D5A18] shadow-sm relative overflow-hidden">
-              {/* Read-only guardian template */}
-              <div className="absolute top-0 right-0 p-4 opacity-50">
-                <UserCheck className="w-16 h-16 text-[#1C7D5A]" />
-              </div>
-              <h3 className="text-lg font-black text-[#1C7D5A] mb-6 flex items-center gap-2">
-                <UserCheck className="w-5 h-5" />
-                Selected Guardian
-              </h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
-                <div>
-                  <p className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-1">Father's Name</p>
-                  <p className="font-bold text-slate-800">{formData.guardian.fatherName || "N/A"}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-1">Mother's Name</p>
-                  <p className="font-bold text-slate-800">{formData.guardian.motherName || "N/A"}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-1">Contact Number</p>
-                  <div className="flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-[#1C7D5A]" />
-                    <p className="font-bold text-slate-800">{formData.guardian.contact || "N/A"}</p>
-                  </div>
-                </div>
-                {formData.guardian.email && (
-                  <div>
-                    <p className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-1">Email</p>
-                    <div className="flex items-center gap-2">
-                      <Mail className="w-4 h-4 text-[#1C7D5A]" />
-                      <p className="font-bold text-slate-800">{formData.guardian.email}</p>
-                    </div>
-                  </div>
-                )}
-                <div className="lg:col-span-2">
-                  <p className="text-[11px] font-black text-slate-400 uppercase tracking-wider mb-1">Address</p>
-                  <div className="flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-[#1C7D5A]" />
-                    <p className="font-bold text-slate-800">{formData.guardian.address || "N/A"}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Photos */}
-              <div className="flex gap-4 pt-6 border-t border-[#1C7D5A18]">
-                {formData.guardian.fatherPhoto && (
-                  <div className="flex items-center gap-3">
-                    <img src={formData.guardian.fatherPhoto} alt="Father" className="w-12 h-12 rounded-xl object-cover border-2 border-[#1C7D5A18]" />
-                    <div className="text-xs font-bold text-[#1C7D5A]">Father's Photo</div>
-                  </div>
-                )}
-                {formData.guardian.motherPhoto && (
-                  <div className="flex items-center gap-3">
-                    <img src={formData.guardian.motherPhoto} alt="Mother" className="w-12 h-12 rounded-xl object-cover border-2 border-[#1C7D5A18]" />
-                    <div className="text-xs font-bold text-[#1C7D5A]">Mother's Photo</div>
-                  </div>
-                )}
-                {formData.guardian.guardianNID && (
-                  <div className="flex items-center gap-3">
-                    <img src={formData.guardian.guardianNID} alt="NID" className="w-12 h-12 rounded-xl object-cover border-2 border-[#1C7D5A18]" />
-                    <div className="text-xs font-bold text-[#1C7D5A]">NID Document</div>
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                <InputField
-                  title={"Father's Name"}
-                  value={formData.guardian.fatherName}
-                  setValue={(val) => handleInputChange("guardian", "fatherName", val)}
-                  required={true}
-                  placeholder={"Enter your father name"}
-                />
-                <InputField
-                  title={"Mother's Name"}
-                  value={formData.guardian.motherName}
-                  setValue={(val) => handleInputChange("guardian", "motherName", val)}
-                  required={true}
-                  placeholder={"Enter your Mother name"}
-                />
-                <InputField
-                  title={"Father's Occupation"}
-                  value={formData.guardian.fatherOccupation}
-                  setValue={(val) => handleInputChange("guardian", "fatherOccupation", val)}
-                  placeholder={"Father's Occupation"}
-                />
-                <InputField
-                  title={" Mother's Occupation"}
-                  value={formData.guardian.motherOccupation}
-                  setValue={(val) => handleInputChange("guardian", "motherOccupation", val)}
-                  placeholder={" Mother's Occupation"}
-                />
-                <InputField
-                  title={"Contact Number (Father's)"}
-                  value={formData.guardian.contact}
-                  setValue={(val) => handleInputChange("guardian", "contact", val)}
-                  required={true}
-                  type={"number"}
-                  placeholder={"019XXXXXXXX"}
-                />
-                <InputField
-                  title={"Contact Number  (Mother's)"}
-                  value={formData.guardian.motherContact || ""}
-                  setValue={(val) => handleInputChange("guardian", "motherContact", val)}
-                  type={"number"}
-                  placeholder={"019XXXXXXXX"}
-                />
-
-                <TextareaField
-                  title={"Address"}
-                  value={formData.guardian.address}
-                  setValue={(val) => handleInputChange("guardian", "address", val)}
-                  required={true}
-                  placeholder={"Address"}
-                  className="bg-[#1C7D5A18] border-[#1C7D5A18] focus:ring-[#1C7D5A] focus:border-[#1C7D5A]"
-                />
-              </div>
-
-              {/* Guardian Photos and NID */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6  ">
-                {/* Father's Photo */}
-                <div className="flex flex-col items-center gap-4 p-4 bg-white rounded-md border border-[#1C7D5A18] shadow-sm">
-                  <div className="relative">
-                    {formData.guardian.fatherPhoto ? (
-                      <img
-                        src={formData.guardian.fatherPhoto}
-                        alt="Father"
-                        className="w-24 h-24 rounded-2xl object-cover border-2 border-[#1C7D5A18] shadow-sm"
-                      />
-                    ) : (
-                      <div className="w-24 h-24 rounded-2xl bg-[#1C7D5A18] flex items-center justify-center border-2 border-[#1C7D5A18] border-dashed">
-                        <ImageIcon className="w-10 h-10 text-[#1C7D5A]" />
-                      </div>
-                    )}
-                    <label className="absolute -bottom-2 -right-2 p-2 bg-[#1C7D5A] text-white rounded-xl shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
-                      <Upload className="w-4 h-4" />
-                      <input
-                        type="file"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleImageUpload(
-                            e.target.files?.[0],
-                            "guardian",
-                            "fatherPhoto"
-                          )
-                        }
-                      />
-                    </label>
-                  </div>
-                  <div className="text-center">
-                    <p className="font-bold text-slate-800 text-sm">Father's  NID Card</p>
-                    <p className="text-[10px] text-slate-500 font-bold mt-1 uppercase tracking-wider">Required for ID</p>
-                  </div>
-                </div>
-
-                {/* Mother's Photo */}
-                <div className="flex flex-col items-center gap-4 p-4 bg-white rounded-md border border-[#1C7D5A18] shadow-sm">
-                  <div className="relative">
-                    {formData.guardian.motherPhoto ? (
-                      <img
-                        src={formData.guardian.motherPhoto}
-                        alt="Mother"
-                        className="w-24 h-24 rounded-2xl object-cover border-2 border-[#1C7D5A18] shadow-sm"
-                      />
-                    ) : (
-                      <div className="w-24 h-24 rounded-2xl bg-[#1C7D5A18] flex items-center justify-center border-2 border-[#1C7D5A18] border-dashed">
-                        <ImageIcon className="w-10 h-10 text-[#1C7D5A]" />
-                      </div>
-                    )}
-                    <label className="absolute -bottom-2 -right-2 p-2 bg-[#1C7D5A] text-white rounded-xl shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
-                      <Upload className="w-4 h-4" />
-                      <input
-                        type="file"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleImageUpload(
-                            e.target.files?.[0],
-                            "guardian",
-                            "motherPhoto"
-                          )
-                        }
-                      />
-                    </label>
-                  </div>
-                  <div className="text-center">
-                    <p className="font-bold text-slate-800 text-sm">Mother's  NID Card</p>
-                    <p className="text-[10px] text-slate-500 font-bold mt-1 uppercase tracking-wider">Required for ID</p>
-                  </div>
-                </div>
-
-                {/* Guardian NID */}
-                <div className="flex flex-col items-center gap-4 p-4 bg-white rounded-md border border-[#1C7D5A18] shadow-sm">
-                  <div className="relative">
-                    {formData.guardian.guardianNID ? (
-                      <img
-                        src={formData.guardian.guardianNID}
-                        alt="NID"
-                        className="w-24 h-24 rounded-2xl object-cover border-2 border-[#1C7D5A18] shadow-sm"
-                      />
-                    ) : (
-                      <div className="w-24 h-24 rounded-2xl bg-[#1C7D5A18] flex items-center justify-center border-2 border-[#1C7D5A18] border-dashed">
-                        <UserCheck className="w-10 h-10 text-[#1C7D5A]" />
-                      </div>
-                    )}
-                    <label className="absolute -bottom-2 -right-2 p-2 bg-[#1C7D5A] text-white rounded-xl shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
-                      <Upload className="w-4 h-4" />
-                      <input
-                        type="file"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleImageUpload(
-                            e.target.files?.[0],
-                            "guardian",
-                            "guardianNID"
-                          )
-                        }
-                      />
-                    </label>
-                  </div>
-                  <div className="text-center">
-                    <p className="font-bold text-slate-800 text-sm">Guardian NID Card</p>
-                    <p className="text-[10px] text-slate-500 font-bold mt-1 uppercase tracking-wider">Or Birth Certificate</p>
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Students Section */}
-        <div className="space-y-8">
-          <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-black text-slate-800 dark:text-slate-800 flex items-center gap-3">
-              <Users className="w-8 h-8 text-[#1C7D5A]" />
-              Student List ({formData.students.length})
-            </h2>
-            <button
-              type="button"
-              onClick={addStudent}
-              className=" cursor-pointer flex items-center gap-2 px-6 py-2.5 bg-[#1C7D5A] text-white font-black rounded-lg hover:bg-[#1C7D5A] transition-all shadow-lg "
-            >
-              <Plus className="w-5 h-5" />
-              Add Another Student
-            </button>
           </div>
+        )}
 
-          {formData.students.map((student, index) => (
-            <div
-              key={student.id}
-              className="relative bg-white dark:bg-white rounded-[8px] p-4 sm:p-6 md:p-8 shadow-sm hover:shadow-md transition-shadow animate-in slide-in-from-bottom duration-500"
-            >
-              {formData.students.length > 1 && (
+        {/* Guardian Information */}
+        {activeTab === "parent" && (
+          <div className="bg-white dark:bg-white rounded-lg  p-4 sm:p-6 md:p-8 shadow-sm hover:shadow-md transition-shadow animate-in fade-in duration-300">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b-2 border-slate-200 dark:border-slate-200">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#1C7D5A18] flex items-center justify-center">
+                  <Users className="w-5 h-5 text-[#1C7D5A]" />
+                </div>
+                <h2 className="text-xl font-black text-[#1C7D5A]">
+                  অভিভাবকের তথ্য
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => removeStudent(student.id)}
-                  className="absolute -top-4 -right-4 p-3 bg-red-100 text-red-600 rounded-2xl hover:bg-red-200 transition-all shadow-sm border-2 border-red-200 group"
+                  onClick={() => setUseExistingGuardian(!useExistingGuardian)}
+                  className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-lg transition-all bg-[#1C7D5A] text-white shadow-lg cursor-pointer"
                 >
-                  <Trash2 className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                  {useExistingGuardian ? (
+                    <>
+                      <UserPlus className="w-4 h-4" />
+                      নতুন অভিভাবক যোগ করুন
+                    </>
+                  ) : (
+                    <>
+                      <Search className="w-4 h-4" />
+                      পূর্বের অভিভাবক নির্বাচন করুন
+                    </>
+                  )}
                 </button>
-              )}
-              <div className="flex items-center gap-3 mb-8 pb-4 border-b-2 border-slate-100 dark:border-slate-100">
-                <div className="w-12 h-12 rounded-[8px] bg-[#1C7D5A] flex items-center justify-center text-white font-black shadow-lg ">
-                  {index + 1}
-                </div>
-                <div>
-                  <h3 className="text-xl font-black text-[#1C7D5A]">
-                    Student {index + 1} Setup
-                  </h3>
-
-                </div>
+                {!useExistingGuardian && formData.guardian_id && (
+                  <button
+                    type="button"
+                    onClick={() => handleInputChange(null, "guardian_id", null)}
+                    className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-lg transition-all bg-red-100 text-red-600 hover:bg-red-200 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                    নির্বাচিত অভিভাবক বাতিল করুন
+                  </button>
+                )}
               </div>
-              {/* Student Bio */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-                <div>
-                  <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                    Full Name  <span className="text-red-500">*</span>
-                  </label>
+            </div>
+
+            {/* Existing Guardian Selection */}
+            {useExistingGuardian && (
+              <div className="mb-6 p-6 bg-white dark:bg-white rounded-2xl border-2 border-slate-200 dark:border-slate-200 shadow-sm">
+                <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-3 block">
+                  পূর্বের অভিভাবক খুঁজুন
+                </label>
+                <div className="relative mb-4">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="text"
-                    required
-                    value={student.firstName}
-                    onChange={(e) =>
-                      handleStudentChange(index, "firstName", e.target.value)
-                    }
-                    className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                    placeholder="Enter student name"
+                    value={guardianSearchTerm}
+                    onChange={(e) => setGuardianSearchTerm(e.target.value)}
+                    className="w-full pl-10 pr-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18]   dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-lg outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                    placeholder="পিতার নাম, মাতার নাম বা মোবাইল নম্বর দিয়ে খুঁজুন..."
                   />
                 </div>
 
-                <div>
-                  <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                    Gender  <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    required
-                    value={student.gender}
-                    onChange={(e) =>
-                      handleStudentChange(index, "gender", e.target.value)
-                    }
-                    className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                  >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                  </select>
+                <div className="space-y-3 max-h-96 overflow-y-auto pr-2 custom-scrollbar">
+                  {filteredGuardians.length > 0 ? (
+                    filteredGuardians.map((guardian) => (
+                      <div
+                        key={guardian._id}
+                        onClick={() => selectGuardian(guardian)}
+                        className="p-4 bg-slate-50 dark:bg-slate-50 rounded-lg border border-slate-200 dark:border-slate-200 hover:border-[#1C7D5A] hover:bg-[#1C7D5A18] cursor-pointer transition-all hover:shadow-md group relative overflow-hidden"
+                      >
+                        <div className="absolute top-0 right-0 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <UserCheck className="w-5 h-5 text-[#1C7D5A]" />
+                        </div>
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
+                              <div>
+                                <p className="text-[11px] font-black text-slate-400 mb-1">
+                                  পিতার নাম
+                                </p>
+                                <p className="font-bold text-slate-800">
+                                  {guardian.fatherName}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-[11px] font-black text-slate-400 mb-1">
+                                  মাতার নাম
+                                </p>
+                                <p className="font-bold text-slate-800">
+                                  {guardian.motherName}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap gap-4 pt-3 border-t border-slate-200">
+                              <div className="flex items-center gap-2">
+                                <div className="w-6 h-6 rounded-full bg-[#1C7D5A18] flex items-center justify-center">
+                                  <Phone className="w-3 h-3 text-[#1C7D5A]" />
+                                </div>
+                                <p className="text-xs font-bold text-slate-600">
+                                  {guardian.contact}
+                                </p>
+                              </div>
+                              {guardian.email && (
+                                <div className="flex items-center gap-2">
+                                  <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
+                                    <Mail className="w-3 h-3 text-blue-500" />
+                                  </div>
+                                  <p className="text-xs font-bold text-slate-600">
+                                    {guardian.email}
+                                  </p>
+                                </div>
+                              )}
+                              <div className="flex items-center gap-2">
+                                <div className="w-6 h-6 rounded-full bg-orange-100 flex items-center justify-center">
+                                  <MapPin className="w-3 h-3 text-orange-500" />
+                                </div>
+                                <p className="text-xs font-bold text-slate-600 truncate max-w-50">
+                                  {guardian.address}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-10 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
+                      <Users className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                      <p className="text-slate-500 font-bold">
+                        {guardianSearchTerm ? "মিলে যায় এমন কোনো অভিভাবক পাওয়া যায়নি" : "অভিভাবক খুঁজতে নাম বা নম্বর টাইপ করুন"}
+                      </p>
+                    </div>
+                  )}
                 </div>
-                <div>
-                  <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                    Date of Birth <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={student.dateOfBirth}
-                    onChange={(e) =>
-                      handleStudentChange(index, "dateOfBirth", e.target.value)
-                    }
-                    className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                  />
+              </div>
+            )}
+
+            {!useExistingGuardian && formData.guardian_id ? (
+              <div className="p-6 bg-[#1C7D5A18] rounded-3xl border-2 border-[#1C7D5A18] shadow-sm relative overflow-hidden">
+                {/* Read-only guardian template */}
+                <div className="absolute top-0 right-0 p-4 opacity-50">
+                  <UserCheck className="w-16 h-16 text-[#1C7D5A]" />
                 </div>
-                <div>
-                  <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                    Blood Group
-                  </label>
-                  <select
-                    value={student.bloodGroup}
-                    onChange={(e) =>
-                      handleStudentChange(index, "bloodGroup", e.target.value)
-                    }
-                    className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                  >
-                    <option value="">Select Blood Group</option>
-                    <option value="A+">A+</option>
-                    <option value="A-">A-</option>
-                    <option value="B+">B+</option>
-                    <option value="B-">B-</option>
-                    <option value="AB+">AB+</option>
-                    <option value="AB-">AB-</option>
-                    <option value="O+">O+</option>
-                    <option value="O-">O-</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                    Assigned Class <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    required
-                    value={student.class_id}
-                    onChange={(e) =>
-                      handleStudentChange(index, "class_id", e.target.value)
-                    }
-                    className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                  >
-                    <option value="">Select Class</option>
-                    {classes.map((cls) => (
-                      <option key={cls._id} value={cls._id}>{cls.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                    Section
-                  </label>
-                  <select
-                    value={student.section_id}
-                    onChange={(e) =>
-                      handleStudentChange(index, "section_id", e.target.value)
-                    }
-                    className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                  >
-                    <option value="">Select Section</option>
-                    {allSections
-                      .filter(sec =>
-                        (sec.class_id?._id === student.class_id || sec.class_id === student.class_id) ||
-                        (sec.classId?._id === student.class_id || sec.classId === student.class_id)
-                      )
-                      .map((sec) => (
-                        <option key={sec._id} value={sec._id}>{sec.name}</option>
-                      ))}
-                  </select>
+                <h3 className="text-lg font-black text-[#1C7D5A] mb-6 flex items-center gap-2">
+                  <UserCheck className="w-5 h-5" />
+                  নির্বাচিত অভিভাবক
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
+                  <div>
+                    <p className="text-[11px] font-black text-slate-400 mb-1">পিতার নাম</p>
+                    <p className="font-bold text-slate-800">{formData.guardian.fatherName || "পাওয়া যায়নি"}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-black text-slate-400 mb-1">মাতার নাম</p>
+                    <p className="font-bold text-slate-800">{formData.guardian.motherName || "পাওয়া যায়নি"}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-black text-slate-400 mb-1">মোবাইল নম্বর</p>
+                    <div className="flex items-center gap-2">
+                      <Phone className="w-4 h-4 text-[#1C7D5A]" />
+                      <p className="font-bold text-slate-800">{formData.guardian.contact || "পাওয়া যায়নি"}</p>
+                    </div>
+                  </div>
+                  {formData.guardian.email && (
+                    <div>
+                      <p className="text-[11px] font-black text-slate-400 mb-1">ইমেইল</p>
+                      <div className="flex items-center gap-2">
+                        <Mail className="w-4 h-4 text-[#1C7D5A]" />
+                        <p className="font-bold text-slate-800">{formData.guardian.email}</p>
+                      </div>
+                    </div>
+                  )}
+                  <div className="lg:col-span-2">
+                    <p className="text-[11px] font-black text-slate-400 mb-1">ঠিকানা</p>
+                    <div className="flex items-center gap-2">
+                      <MapPin className="w-4 h-4 text-[#1C7D5A]" />
+                      <p className="font-bold text-slate-800">{formData.guardian.address || "পাওয়া যায়নি"}</p>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Photo Upload for this student */}
-                <div className="col-span-full">
-                  <div className="flex items-center gap-6 p-4 bg-[#1C7D5A18] rounded-[6px] ">
+                {/* Photos */}
+                <div className="flex gap-4 pt-6 border-t border-[#1C7D5A18]">
+                  {formData.guardian.fatherPhoto && (
+                    <div className="flex items-center gap-3">
+                      <img src={formData.guardian.fatherPhoto} alt="পিতার ছবি" className="w-12 h-12 rounded-xl object-cover border-2 border-[#1C7D5A18]" />
+                      <div className="text-xs font-bold text-[#1C7D5A]">পিতার ছবি</div>
+                    </div>
+                  )}
+                  {formData.guardian.motherPhoto && (
+                    <div className="flex items-center gap-3">
+                      <img src={formData.guardian.motherPhoto} alt="মাতার ছবি" className="w-12 h-12 rounded-xl object-cover border-2 border-[#1C7D5A18]" />
+                      <div className="text-xs font-bold text-[#1C7D5A]">মাতার ছবি</div>
+                    </div>
+                  )}
+                  {formData.guardian.guardianNID && (
+                    <div className="flex items-center gap-3">
+                      <img src={formData.guardian.guardianNID} alt="এনআইডি" className="w-12 h-12 rounded-xl object-cover border-2 border-[#1C7D5A18]" />
+                      <div className="text-xs font-bold text-[#1C7D5A]">এনআইডি ডকুমেন্ট</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <InputField
+                    title={"পিতার নাম"}
+                    value={formData.guardian.fatherName}
+                    setValue={(val) => handleInputChange("guardian", "fatherName", val)}
+                    required={true}
+                    placeholder={"পিতার নাম লিখুন"}
+                  />
+                  <InputField
+                    title={"মাতার নাম"}
+                    value={formData.guardian.motherName}
+                    setValue={(val) => handleInputChange("guardian", "motherName", val)}
+                    required={true}
+                    placeholder={"মাতার নাম লিখুন"}
+                  />
+                  <InputField
+                    title={"পিতার পেশা"}
+                    value={formData.guardian.fatherOccupation}
+                    setValue={(val) => handleInputChange("guardian", "fatherOccupation", val)}
+                    placeholder={"পিতার পেশা লিখুন"}
+                  />
+                  <InputField
+                    title={"মাতার পেশা"}
+                    value={formData.guardian.motherOccupation}
+                    setValue={(val) => handleInputChange("guardian", "motherOccupation", val)}
+                    placeholder={"মাতার পেশা লিখুন"}
+                  />
+                  <InputField
+                    title={"মোবাইল নম্বর (পিতা)"}
+                    value={formData.guardian.contact}
+                    setValue={(val) => handleInputChange("guardian", "contact", val)}
+                    required={true}
+                    type={"number"}
+                    placeholder={"019XXXXXXXX"}
+                  />
+                  <InputField
+                    title={"মোবাইল নম্বর (মাতা)"}
+                    value={formData.guardian.motherContact || ""}
+                    setValue={(val) => handleInputChange("guardian", "motherContact", val)}
+                    type={"number"}
+                    placeholder={"019XXXXXXXX"}
+                  />
+
+                  <TextareaField
+                    title={"ঠিকানা"}
+                    value={formData.guardian.address}
+                    setValue={(val) => handleInputChange("guardian", "address", val)}
+                    required={true}
+                    placeholder={"ঠিকানা লিখুন"}
+                    className="bg-[#1C7D5A18] border-[#1C7D5A18] focus:ring-[#1C7D5A] focus:border-[#1C7D5A]"
+                  />
+                </div>
+
+                {/* Guardian Photos and NID */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6  ">
+                  {/* Father's Photo */}
+                  <div className="flex flex-col items-center gap-4 p-4 bg-white rounded-md border border-[#1C7D5A18] shadow-sm">
                     <div className="relative">
-                      {student.photo ? (
+                      {formData.guardian.fatherPhoto ? (
                         <img
-                          src={student.photo}
-                          alt="Student"
-                          className="w-20 h-20 rounded-[6px] object-cover border-2 border-[#1C7D5A18] shadow-sm"
+                          src={formData.guardian.fatherPhoto}
+                          alt="পিতার এনআইডি"
+                          className="w-24 h-24 rounded-2xl object-cover border-2 border-[#1C7D5A18] shadow-sm"
                         />
                       ) : (
-                        <div className="w-20 h-20 rounded-xl bg-[#1C7D5A18] flex items-center justify-center border-1 border-[#1C7D5A18] border-dashed">
-                          <ImageIcon className="w-8 h-8 text-[#1C7D5A]" />
+                        <div className="w-24 h-24 rounded-2xl bg-[#1C7D5A18] flex items-center justify-center border-2 border-[#1C7D5A18] border-dashed">
+                          <ImageIcon className="w-10 h-10 text-[#1C7D5A]" />
                         </div>
                       )}
-                      <label className="absolute -bottom-2 -right-2 p-1.5 bg-[#1C7D5A] text-white rounded-lg shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
-                        <Upload className="w-3.5 h-3.5" />
+                      <label className="absolute -bottom-2 -right-2 p-2 bg-[#1C7D5A] text-white rounded-xl shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
+                        <Upload className="w-4 h-4" />
                         <input
                           type="file"
                           className="hidden"
                           onChange={(e) =>
                             handleImageUpload(
                               e.target.files?.[0],
-                              "student",
-                              "photo",
-                              index,
+                              "guardian",
+                              "fatherPhoto"
                             )
                           }
                         />
                       </label>
                     </div>
-                    <div>
-                      <p className="font-bold text-[#1C7D5A] text-sm">
-                        Student Photo
-                      </p>
-                      <p className="text-xs text-[#1C7D5A] font-medium mt-0.5">
-                        High quality passport size photo recommended
-                      </p>
+                    <div className="text-center">
+                      <p className="font-bold text-slate-800 text-sm">পিতার এনআইডি কার্ড</p>
+                      <p className="text-[11px] text-slate-500 font-bold mt-1">পরিচয়পত্রের জন্য প্রয়োজন</p>
                     </div>
                   </div>
-                </div>
-              </div>
-              {/* Boarding & Residential Setup (আবাসিক ও বোর্ডিং সেটআপ) */}
-              <div className="mb-8 p-5 rounded-[8px] border border-emerald-200/80 bg-emerald-50/40">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                  <div className="flex items-center gap-2 text-[#1C7D5A]">
-                    <Utensils className="w-5 h-5" />
-                    <h4 className="font-black">আবাসিক ও বোর্ডিং সেটআপ (Boarding &amp; Meal)</h4>
-                  </div>
-                  {student.boarding?.enrolled && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#1C7D5A] text-white self-start sm:self-auto">
-                      অটো বোর্ডিং যুক্ত হবে • নিট: {formatCurrency(computeBoardingNetFee(student.boarding))}/মাস
-                    </span>
-                  )}
-                </div>
 
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4">
-                  {[
-                    {
-                      key: "none",
-                      label: "বোর্ডিং নয়",
-                      sub: "শুধু একাডেমিক",
-                      active: !student.boarding?.enrolled,
-                    },
-                    {
-                      key: "Residential",
-                      label: "আবাসিক",
-                      sub: "পূর্ণ বোর্ডিং (৩ বেলা)",
-                      active: student.boarding?.enrolled && student.boarding?.residential_type === "Residential",
-                    },
-                    {
-                      key: "Lillah",
-                      label: "লিল্লাহ / ফ্রি",
-                      sub: "০৳ ফি (১০০% ছাড়)",
-                      active: student.boarding?.enrolled && student.boarding?.residential_type === "Lillah",
-                    },
-                    {
-                      key: "Non-Residential",
-                      label: "অনাবাসিক মিল",
-                      sub: "ডে-কেয়ার / শুধু দুপুর",
-                      active: student.boarding?.enrolled && student.boarding?.residential_type === "Non-Residential",
-                    },
-                  ].map((opt) => (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => handleBoardingPreset(index, opt.key)}
-                      className={`p-3 rounded-[6px] border text-left transition-all cursor-pointer ${opt.active
-                          ? "bg-[#1C7D5A] text-white border-[#1C7D5A] shadow-sm"
-                          : "bg-white text-slate-700 border-slate-200 hover:border-[#1C7D5A]/50"
-                        }`}
-                    >
-                      <div className="text-xs font-black">{opt.label}</div>
-                      <div className={`text-[11px] mt-0.5 ${opt.active ? "text-white/80" : "text-slate-500"}`}>
-                        {opt.sub}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-
-                {student.boarding?.enrolled && (
-                  <div className="space-y-3 pt-3 border-t border-emerald-200/70">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 mb-1.5 block">
-                          মিল প্যাকেজ
-                        </label>
-                        <select
-                          value={student.boarding?.meal_plan_id || "full_3_meals"}
-                          onChange={(e) => handleBoardingPlanChange(index, e.target.value)}
-                          className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
-                        >
-                          {MEAL_PLANS.map((plan) => (
-                            <option key={plan.id} value={plan.id}>
-                              {plan.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 mb-1.5 block">
-                          মাসিক বোর্ডিং ফি (৳)
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          disabled={student.boarding?.residential_type === "Lillah"}
-                          value={student.boarding?.monthly_fee ?? 0}
-                          onChange={(e) =>
-                            handleStudentChange(index, "monthly_fee", Number(e.target.value) || 0, "boarding")
-                          }
-                          className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A] disabled:bg-slate-100"
+                  {/* Mother's Photo */}
+                  <div className="flex flex-col items-center gap-4 p-4 bg-white rounded-md border border-[#1C7D5A18] shadow-sm">
+                    <div className="relative">
+                      {formData.guardian.motherPhoto ? (
+                        <img
+                          src={formData.guardian.motherPhoto}
+                          alt="মাতার এনআইডি"
+                          className="w-24 h-24 rounded-2xl object-cover border-2 border-[#1C7D5A18] shadow-sm"
                         />
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 mb-1.5 block">
-                          ছাড় / Waiver (%)
-                        </label>
+                      ) : (
+                        <div className="w-24 h-24 rounded-2xl bg-[#1C7D5A18] flex items-center justify-center border-2 border-[#1C7D5A18] border-dashed">
+                          <ImageIcon className="w-10 h-10 text-[#1C7D5A]" />
+                        </div>
+                      )}
+                      <label className="absolute -bottom-2 -right-2 p-2 bg-[#1C7D5A] text-white rounded-xl shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
+                        <Upload className="w-4 h-4" />
                         <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          disabled={student.boarding?.residential_type === "Lillah"}
-                          value={student.boarding?.waiver_percent ?? 0}
+                          type="file"
+                          className="hidden"
                           onChange={(e) =>
-                            handleStudentChange(
-                              index,
-                              "waiver_percent",
-                              Math.min(100, Math.max(0, Number(e.target.value) || 0)),
-                              "boarding"
+                            handleImageUpload(
+                              e.target.files?.[0],
+                              "guardian",
+                              "motherPhoto"
                             )
                           }
-                          className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A] disabled:bg-slate-100"
                         />
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 mb-1.5 block">
-                          বিলিং মোড
-                        </label>
-                        <select
-                          value={student.boarding?.billing_mode || "Fixed"}
-                          onChange={(e) =>
-                            handleStudentChange(index, "billing_mode", e.target.value, "boarding")
-                          }
-                          className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
-                        >
-                          <option value="Fixed">ফিক্সড মাসিক ফি (Fixed)</option>
-                          <option value="MealRate">মিল-রেট অনুযায়ী (MealRate)</option>
-                        </select>
-                      </div>
+                      </label>
                     </div>
-
-                    <p className="text-[11px] font-medium text-emerald-800 bg-white/80 px-3 py-2 rounded-[6px] border border-emerald-200/60">
-                      অ্যাডমিশন সেভ করার সাথে সাথেই ছাত্রটি বোর্ডিং প্যানেলে (ছাত্র তালিকা, ডেইলি মিল রোস্টার ও মাসিক বিলিং) অটোমেটিক যুক্ত হয়ে যাবে। মাসিক বোর্ডিং ফি বোর্ডিং বিলিং থেকেই আদায় করা যাবে (নিচের Fee Setup-এ ডুপ্লিকেট করার প্রয়োজন নেই)।
-                    </p>
+                    <div className="text-center">
+                      <p className="font-bold text-slate-800 text-sm">মাতার এনআইডি কার্ড</p>
+                      <p className="text-[11px] text-slate-500 font-bold mt-1">পরিচয়পত্রের জন্য প্রয়োজন</p>
+                    </div>
                   </div>
-                )}
-              </div>
 
-              {/* Transport Setup (ট্রান্সপোর্ট / গাড়ি সেটআপ) */}
-              <div className="mb-8 p-5 rounded-[8px] border border-sky-200/80 bg-sky-50/40">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                  <div className="flex items-center gap-2 text-[#1C7D5A]">
-                    <Bus className="w-5 h-5" />
-                    <h4 className="font-black">ট্রান্সপোর্ট / গাড়ি সেটআপ (Transport)</h4>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {student.transport?.required && (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#1C7D5A] text-white">
-                        অটো ট্রান্সপোর্ট যুক্ত হবে • নিট: {formatCurrency(computeTransportNetFee(student.transport))}/মাস
-                      </span>
-                    )}
-                    <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(student.transport?.required)}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          const firstRoute = transportRoutes.find((r) => r.status === "Active") || transportRoutes[0];
-                          const firstStop = firstRoute?.stops?.[0];
-                          const updatedStudents = [...formData.students];
-                          updatedStudents[index].transport = checked
-                            ? {
-                              ...DEFAULT_TRANSPORT,
-                              required: true,
-                              route_id: student.transport?.route_id || firstRoute?._id || "",
-                              route: student.transport?.route || firstRoute?.route_name || "",
-                              stoppage: student.transport?.stoppage || firstStop?.stop_name || "",
-                              monthly_fee:
-                                student.transport?.monthly_fee ||
-                                firstStop?.monthly_fee ||
-                                firstRoute?.default_fee ||
-                                0,
-                            }
-                            : { ...DEFAULT_TRANSPORT, required: false };
-                          setFormData((prev) => ({ ...prev, students: updatedStudents }));
-                        }}
-                        className="w-4 h-4 accent-[#1C7D5A]"
-                      />
-                      পরিবহন সুবিধা প্রয়োজন
-                    </label>
+                  {/* Guardian NID */}
+                  <div className="flex flex-col items-center gap-4 p-4 bg-white rounded-md border border-[#1C7D5A18] shadow-sm">
+                    <div className="relative">
+                      {formData.guardian.guardianNID ? (
+                        <img
+                          src={formData.guardian.guardianNID}
+                          alt="এনআইডি"
+                          className="w-24 h-24 rounded-2xl object-cover border-2 border-[#1C7D5A18] shadow-sm"
+                        />
+                      ) : (
+                        <div className="w-24 h-24 rounded-2xl bg-[#1C7D5A18] flex items-center justify-center border-2 border-[#1C7D5A18] border-dashed">
+                          <UserCheck className="w-10 h-10 text-[#1C7D5A]" />
+                        </div>
+                      )}
+                      <label className="absolute -bottom-2 -right-2 p-2 bg-[#1C7D5A] text-white rounded-xl shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
+                        <Upload className="w-4 h-4" />
+                        <input
+                          type="file"
+                          className="hidden"
+                          onChange={(e) =>
+                            handleImageUpload(
+                              e.target.files?.[0],
+                              "guardian",
+                              "guardianNID"
+                            )
+                          }
+                        />
+                      </label>
+                    </div>
+                    <div className="text-center">
+                      <p className="font-bold text-slate-800 text-sm">অভিভাবকের এনআইডি কার্ড</p>
+                      <p className="text-[11px] text-slate-500 font-bold mt-1">অথবা জন্ম নিবন্ধন সনদ</p>
+                    </div>
                   </div>
                 </div>
+              </>
+            )}
+          </div>
+        )}
 
-                {student.transport?.required && (
-                  <div className="space-y-3 pt-3 border-t border-sky-200/70">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        {/* Students Section */}
+        {activeTab === "student" && (
+          <div className="space-y-8 animate-in fade-in duration-300">
+
+
+            {formData.students.map((student, index) => (
+              <div
+                key={student.id || student._id || student.student_id || index}
+                className="relative bg-white dark:bg-white rounded-[8px] p-4 sm:p-6 md:p-8 shadow-sm hover:shadow-md transition-shadow animate-in slide-in-from-bottom duration-500"
+              >
+                {formData.students.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeStudent(index)}
+                    title="শিক্ষার্থী মুছে ফেলুন"
+                    className="absolute -top-4 -right-4 p-3 bg-red-100 text-red-600 rounded-2xl hover:bg-red-200 transition-all shadow-sm border-2 border-red-200 group cursor-pointer"
+                  >
+                    <Trash2 className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                  </button>
+                )}
+                <div className="flex items-center justify-between gap-3 mb-8 pb-4 border-b-2 border-slate-100 dark:border-slate-100">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-[8px] bg-[#eab33c] flex items-center justify-center text-white font-black shadow-lg ">
+                      {index + 1}
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-black text-[#1C7D5A]">
+                        শিক্ষার্থী {index + 1}-এর তথ্য
+                      </h3>
+
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={addStudent}
+                    className="cursor-pointer flex items-center justify-center gap-2 px-6 py-2.5 bg-[#1C7D5A] text-white font-black rounded-lg hover:bg-[#166548] transition-all shadow-lg"
+                  >
+                    <Plus className="w-5 h-5" />
+                    আরও শিক্ষার্থী যোগ করুন
+                  </button>
+                </div>
+                {/* Student Bio */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                  <div>
+                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
+                      পূর্ণ নাম <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={student.firstName}
+                      onChange={(e) =>
+                        handleStudentChange(index, "firstName", e.target.value)
+                      }
+                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                      placeholder="শিক্ষার্থীর পূর্ণ নাম লিখুন"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
+                      লিঙ্গ <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      required
+                      value={student.gender}
+                      onChange={(e) =>
+                        handleStudentChange(index, "gender", e.target.value)
+                      }
+                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                    >
+                      <option value="Male">ছাত্র (পুরুষ)</option>
+                      <option value="Female">ছাত্রী (মহিলা)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
+                      জন্ম তারিখ <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={student.dateOfBirth}
+                      onChange={(e) =>
+                        handleStudentChange(index, "dateOfBirth", e.target.value)
+                      }
+                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
+                      রক্তের গ্রুপ
+                    </label>
+                    <select
+                      value={student.bloodGroup}
+                      onChange={(e) =>
+                        handleStudentChange(index, "bloodGroup", e.target.value)
+                      }
+                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                    >
+                      <option value="">রক্তের গ্রুপ নির্বাচন করুন</option>
+                      <option value="A+">A+</option>
+                      <option value="A-">A-</option>
+                      <option value="B+">B+</option>
+                      <option value="B-">B-</option>
+                      <option value="AB+">AB+</option>
+                      <option value="AB-">AB-</option>
+                      <option value="O+">O+</option>
+                      <option value="O-">O-</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
+                      ভর্তিকৃত শ্রেণি <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      required
+                      value={student.class_id}
+                      onChange={(e) =>
+                        handleStudentChange(index, "class_id", e.target.value)
+                      }
+                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                    >
+                      <option value="">শ্রেণি নির্বাচন করুন</option>
+                      {classes.map((cls) => (
+                        <option key={cls._id} value={cls._id}>{cls.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
+                      শাখা / সেকশন
+                    </label>
+                    <select
+                      value={student.section_id}
+                      onChange={(e) =>
+                        handleStudentChange(index, "section_id", e.target.value)
+                      }
+                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                    >
+                      <option value="">শাখা নির্বাচন করুন</option>
+                      {allSections
+                        .filter(sec =>
+                          (sec.class_id?._id === student.class_id || sec.class_id === student.class_id) ||
+                          (sec.classId?._id === student.class_id || sec.classId === student.class_id)
+                        )
+                        .map((sec) => (
+                          <option key={sec._id} value={sec._id}>{sec.name}</option>
+                        ))}
+                    </select>
+                  </div>
+
+                  {/* Photo Upload for this student */}
+                  <div className="col-span-full">
+                    <div className="flex items-center gap-6 p-4 bg-[#1C7D5A18] rounded-[6px] ">
+                      <div className="relative">
+                        {student.photo ? (
+                          <img
+                            src={student.photo}
+                            alt="শিক্ষার্থীর ছবি"
+                            className="w-20 h-20 rounded-[6px] object-cover border-2 border-[#1C7D5A18] shadow-sm"
+                          />
+                        ) : (
+                          <div className="w-20 h-20 rounded-xl bg-[#1C7D5A18] flex items-center justify-center border-1 border-[#1C7D5A18] border-dashed">
+                            <ImageIcon className="w-8 h-8 text-[#1C7D5A]" />
+                          </div>
+                        )}
+                        <label className="absolute -bottom-2 -right-2 p-1.5 bg-[#1C7D5A] text-white rounded-lg shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
+                          <Upload className="w-3.5 h-3.5" />
+                          <input
+                            type="file"
+                            className="hidden"
+                            onChange={(e) =>
+                              handleImageUpload(
+                                e.target.files?.[0],
+                                "student",
+                                "photo",
+                                index,
+                              )
+                            }
+                          />
+                        </label>
+                      </div>
                       <div>
-                        <label className="text-xs font-bold text-slate-700 mb-1.5 block">রুট নির্বাচন</label>
-                        {transportRoutes.length > 0 ? (
+                        <p className="font-bold text-[#1C7D5A] text-sm">
+                          শিক্ষার্থীর ছবি
+                        </p>
+                        <p className="text-xs text-[#1C7D5A] font-medium mt-0.5">
+                          পাসপোর্ট সাইজের পরিষ্কার ছবি ব্যবহার করুন
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                {/* Boarding & Residential Setup (আবাসিক ও বোর্ডিং সেটআপ) */}
+                <div className="mb-8 p-5 rounded-[8px] border border-emerald-200/80 bg-emerald-50/40">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div className="flex items-center gap-2 text-[#1C7D5A]">
+                      <Utensils className="w-5 h-5" />
+                      <h4 className="font-black">আবাসিক ও বোর্ডিং সেটআপ</h4>
+                    </div>
+                    {student.boarding?.enrolled && (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#1C7D5A] text-white self-start sm:self-auto">
+                        অটো বোর্ডিং যুক্ত হবে • নিট: {formatCurrency(computeBoardingNetFee(student.boarding))}/মাস
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4">
+                    {[
+                      {
+                        key: "none",
+                        label: "বোর্ডিং নয়",
+                        sub: "শুধু একাডেমিক",
+                        active: !student.boarding?.enrolled,
+                      },
+                      {
+                        key: "Residential",
+                        label: "আবাসিক",
+                        sub: "পূর্ণ বোর্ডিং (৩ বেলা)",
+                        active: student.boarding?.enrolled && student.boarding?.residential_type === "Residential",
+                      },
+                      {
+                        key: "Lillah",
+                        label: "লিল্লাহ / ফ্রি",
+                        sub: "০৳ ফি (১০০% ছাড়)",
+                        active: student.boarding?.enrolled && student.boarding?.residential_type === "Lillah",
+                      },
+                      {
+                        key: "Non-Residential",
+                        label: "অনাবাসিক মিল",
+                        sub: "ডে-কেয়ার / শুধু দুপুর",
+                        active: student.boarding?.enrolled && student.boarding?.residential_type === "Non-Residential",
+                      },
+                    ].map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => handleBoardingPreset(index, opt.key)}
+                        className={`p-3 rounded-[6px] border text-left transition-all cursor-pointer ${opt.active
+                          ? "bg-[#1C7D5A] text-white border-[#1C7D5A] shadow-sm"
+                          : "bg-white text-slate-700 border-slate-200 hover:border-[#1C7D5A]/50"
+                          }`}
+                      >
+                        <div className="text-xs font-black">{opt.label}</div>
+                        <div className={`text-[11px] mt-0.5 ${opt.active ? "text-white/80" : "text-slate-500"}`}>
+                          {opt.sub}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+
+                  {student.boarding?.enrolled && (
+                    <div className="space-y-3 pt-3 border-t border-emerald-200/70">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">
+                            মিল প্যাকেজ
+                          </label>
                           <select
-                            value={student.transport?.route_id || ""}
-                            onChange={(e) => {
-                              const r = transportRoutes.find((rt) => rt._id === e.target.value);
-                              const firstStop = r?.stops?.[0];
-                              const updatedStudents = [...formData.students];
-                              updatedStudents[index].transport = {
-                                ...updatedStudents[index].transport,
-                                route_id: e.target.value,
-                                route: r?.route_name || "",
-                                stoppage: firstStop?.stop_name || "",
-                                monthly_fee: firstStop?.monthly_fee ?? r?.default_fee ?? 0,
-                              };
-                              setFormData((prev) => ({ ...prev, students: updatedStudents }));
-                            }}
+                            value={student.boarding?.meal_plan_id || "full_3_meals"}
+                            onChange={(e) => handleBoardingPlanChange(index, e.target.value)}
                             className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
                           >
-                            <option value="">রুট বেছে নিন</option>
-                            {transportRoutes.map((r) => (
-                              <option key={r._id} value={r._id}>
-                                {r.route_name}
+                            {MEAL_PLANS.map((plan) => (
+                              <option key={plan.id} value={plan.id}>
+                                {plan.name}
                               </option>
                             ))}
                           </select>
-                        ) : (
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">
+                            মাসিক বোর্ডিং ফি (৳)
+                          </label>
                           <input
-                            value={student.transport?.route || ""}
-                            onChange={(e) => handleStudentChange(index, "route", e.target.value, "transport")}
-                            placeholder="রুটের নাম লিখুন"
-                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm outline-none focus:border-[#1C7D5A]"
+                            type="number"
+                            min={0}
+                            disabled={student.boarding?.residential_type === "Lillah"}
+                            value={student.boarding?.monthly_fee ?? 0}
+                            onChange={(e) =>
+                              handleStudentChange(index, "monthly_fee", Number(e.target.value) || 0, "boarding")
+                            }
+                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A] disabled:bg-slate-100"
                           />
-                        )}
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">
+                            ছাড় (%)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            disabled={student.boarding?.residential_type === "Lillah"}
+                            value={student.boarding?.waiver_percent ?? 0}
+                            onChange={(e) =>
+                              handleStudentChange(
+                                index,
+                                "waiver_percent",
+                                Math.min(100, Math.max(0, Number(e.target.value) || 0)),
+                                "boarding"
+                              )
+                            }
+                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A] disabled:bg-slate-100"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">
+                            বিলিং মোড
+                          </label>
+                          <select
+                            value={student.boarding?.billing_mode || "Fixed"}
+                            onChange={(e) =>
+                              handleStudentChange(index, "billing_mode", e.target.value, "boarding")
+                            }
+                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
+                          >
+                            <option value="Fixed">ফিক্সড মাসিক ফি</option>
+                            <option value="MealRate">মিল-রেট অনুযায়ী</option>
+                          </select>
+                        </div>
                       </div>
 
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 mb-1.5 block">স্টপেজ</label>
-                        {(() => {
-                          const matchedRoute = transportRoutes.find((r) => r._id === student.transport?.route_id);
-                          if (matchedRoute?.stops?.length > 0) {
-                            return (
-                              <select
-                                value={student.transport?.stoppage || ""}
-                                onChange={(e) => {
-                                  const st = matchedRoute.stops.find((s) => s.stop_name === e.target.value);
-                                  const updatedStudents = [...formData.students];
-                                  updatedStudents[index].transport = {
-                                    ...updatedStudents[index].transport,
-                                    stoppage: e.target.value,
-                                    monthly_fee: st?.monthly_fee ?? matchedRoute.default_fee ?? 0,
-                                  };
-                                  setFormData((prev) => ({ ...prev, students: updatedStudents }));
-                                }}
-                                className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
-                              >
-                                <option value="">স্টপেজ বেছে নিন</option>
-                                {matchedRoute.stops.map((s, sIdx) => (
-                                  <option key={sIdx} value={s.stop_name}>
-                                    {s.stop_name} ({formatCurrency(s.monthly_fee)})
-                                  </option>
-                                ))}
-                              </select>
-                            );
-                          }
-                          return (
-                            <input
-                              value={student.transport?.stoppage || ""}
-                              onChange={(e) => handleStudentChange(index, "stoppage", e.target.value, "transport")}
-                              placeholder="স্টপেজের নাম"
-                              className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm outline-none focus:border-[#1C7D5A]"
-                            />
-                          );
-                        })()}
-                      </div>
+                      <p className="text-[11px] font-medium text-emerald-800 bg-white/80 px-3 py-2 rounded-[6px] border border-emerald-200/60">
+                        অ্যাডমিশন সেভ করার সাথে সাথেই ছাত্রটি বোর্ডিং প্যানেলে (ছাত্র তালিকা, ডেইলি মিল রোস্টার ও মাসিক বিলিং) অটোমেটিক যুক্ত হয়ে যাবে। মাসিক বোর্ডিং ফি বোর্ডিং বিলিং থেকেই আদায় করা যাবে (নিচের ফি সেটআপে ডুপ্লিকেট করার প্রয়োজন নেই)।
+                      </p>
+                    </div>
+                  )}
+                </div>
 
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 mb-1.5 block">ট্রিপ ধরন</label>
-                        <select
-                          value={student.transport?.trip_type || "Both"}
-                          onChange={(e) => handleStudentChange(index, "trip_type", e.target.value, "transport")}
-                          className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
-                        >
-                          <option value="Both">আসা + যাওয়া (Both)</option>
-                          <option value="Pickup">শুধু আসা (Pickup)</option>
-                          <option value="Drop">শুধু যাওয়া (Drop)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 mb-1.5 block">মাসিক পরিবহন ফি (৳)</label>
+                {/* Transport Setup (ট্রান্সপোর্ট / গাড়ি সেটআপ) */}
+                <div className="mb-8 p-5 rounded-[8px] border border-sky-200/80 bg-sky-50/40">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div className="flex items-center gap-2 text-[#1C7D5A]">
+                      <Bus className="w-5 h-5" />
+                      <h4 className="font-black">ট্রান্সপোর্ট / গাড়ি সেটআপ</h4>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {student.transport?.required && (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#1C7D5A] text-white">
+                          অটো ট্রান্সপোর্ট যুক্ত হবে • নিট: {formatCurrency(computeTransportNetFee(student.transport))}/মাস
+                        </span>
+                      )}
+                      <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
                         <input
-                          type="number"
-                          min={0}
-                          value={student.transport?.monthly_fee ?? 0}
-                          onChange={(e) =>
-                            handleStudentChange(index, "monthly_fee", Number(e.target.value) || 0, "transport")
-                          }
-                          className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A]"
+                          type="checkbox"
+                          checked={Boolean(student.transport?.required)}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            const firstRoute = transportRoutes.find((r) => r.status === "Active") || transportRoutes[0];
+                            const firstStop = firstRoute?.stops?.[0];
+                            const updatedStudents = [...formData.students];
+                            updatedStudents[index].transport = checked
+                              ? {
+                                ...DEFAULT_TRANSPORT,
+                                required: true,
+                                route_id: student.transport?.route_id || firstRoute?._id || "",
+                                route: student.transport?.route || firstRoute?.route_name || "",
+                                stoppage: student.transport?.stoppage || firstStop?.stop_name || "",
+                                monthly_fee:
+                                  student.transport?.monthly_fee ||
+                                  firstStop?.monthly_fee ||
+                                  firstRoute?.default_fee ||
+                                  0,
+                              }
+                              : { ...DEFAULT_TRANSPORT, required: false };
+                            setFormData((prev) => ({ ...prev, students: updatedStudents }));
+                          }}
+                          className="w-4 h-4 accent-[#1C7D5A]"
                         />
-                      </div>
-
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 mb-1.5 block">ছাড় / Waiver (%)</label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          value={student.transport?.waiver_percent ?? 0}
-                          onChange={(e) =>
-                            handleStudentChange(
-                              index,
-                              "waiver_percent",
-                              Math.min(100, Math.max(0, Number(e.target.value) || 0)),
-                              "transport"
-                            )
-                          }
-                          className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A]"
-                        />
-                      </div>
+                        পরিবহন সুবিধা প্রয়োজন
+                      </label>
                     </div>
                   </div>
-                )}
-              </div>
 
-              {/* Fee Setup (ফি সেটআপ) */}
-
-              {feeTypes?.length > 0 && (<div><div className="flex items-center gap-2 mb-6 text-[#1C7D5A]">
-                <Calculator className="w-5 h-5" />
-                <h4 className="font-black">Fee Setup (ফি সেটআপ)</h4>
-              </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  {feeTypes?.map((type, i) => (
-                    <div key={i} className="p-5 rounded-[6px]  bg-[#f2f2f3] shadow-sm hover:shadow-md transition-all duration-300">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center gap-3 text-[#1C7D5A]">
-                          <div className="w-8 h-8 rounded-[8px] bg-[#1C7D5A18] flex items-center justify-center">
-                            <Home className="w-4 h-4 text-[#1C7D5A]" />
-                          </div>
-                          <span className="font-bold text-slate-700">{type?.name}</span>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            className="sr-only peer"
-                            checked={student.fees?.[type.name] !== undefined}
-                            onChange={(e) => {
-                              const currentFees = { ...(student.fees || {}) };
-                              if (e.target.checked) {
-                                currentFees[type.name] = "0";
-                                if (isBoardingFeeName(type.name) && !student.boarding?.enrolled) {
-                                  handleBoardingPreset(index, "Residential");
-                                }
-                              } else {
-                                delete currentFees[type.name];
-                              }
-                              handleStudentChange(index, "fees", currentFees);
-                            }}
-                          />
-                          <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C7D5A]"></div>
-                        </label>
-                      </div>
-
-                      {/* Dynamic Amount Input */}
-                      {student.fees?.[type.name] !== undefined && (
-                        <div className="animate-in slide-in-from-top-2 duration-300">
-                          <div className="relative group">
-                            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold group-focus-within:text-[#1C7D5A] transition-colors">৳</div>
-                            <input
-                              type="number"
-                              value={student.fees[type.name]}
+                  {student.transport?.required && (
+                    <div className="space-y-3 pt-3 border-t border-sky-200/70">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div>
+                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">রুট নির্বাচন</label>
+                          {transportRoutes.length > 0 ? (
+                            <select
+                              value={student.transport?.route_id || ""}
                               onChange={(e) => {
-                                const val = e.target.value;
-                                const currentFees = { ...(student.fees || {}) };
-                                currentFees[type.name] = val;
-                                handleStudentChange(index, "fees", currentFees);
-                                if (
-                                  isBoardingFeeName(type.name) &&
-                                  student.boarding?.enrolled &&
-                                  student.boarding?.residential_type !== "Lillah"
-                                ) {
-                                  handleStudentChange(index, "monthly_fee", Number(val) || 0, "boarding");
-                                }
+                                const r = transportRoutes.find((rt) => rt._id === e.target.value);
+                                const firstStop = r?.stops?.[0];
+                                const updatedStudents = [...formData.students];
+                                updatedStudents[index].transport = {
+                                  ...updatedStudents[index].transport,
+                                  route_id: e.target.value,
+                                  route: r?.route_name || "",
+                                  stoppage: firstStop?.stop_name || "",
+                                  monthly_fee: firstStop?.monthly_fee ?? r?.default_fee ?? 0,
+                                };
+                                setFormData((prev) => ({ ...prev, students: updatedStudents }));
                               }}
-                              placeholder="Enter amount"
-                              className="w-full pl-8 pr-4 py-2.5 bg-[#1C7D5A18] border-2 border-slate-100 rounded-[6px] outline-none focus:border-[#1C7D5A] focus:bg-white text-sm font-bold text-slate-700 transition-all placeholder:text-slate-300"
+                              className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
+                            >
+                              <option value="">রুট বেছে নিন</option>
+                              {transportRoutes.map((r) => (
+                                <option key={r._id} value={r._id}>
+                                  {r.route_name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              value={student.transport?.route || ""}
+                              onChange={(e) => handleStudentChange(index, "route", e.target.value, "transport")}
+                              placeholder="রুটের নাম লিখুন"
+                              className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm outline-none focus:border-[#1C7D5A]"
                             />
-                          </div>
+                          )}
                         </div>
-                      )}
+
+                        <div>
+                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">স্টপেজ</label>
+                          {(() => {
+                            const matchedRoute = transportRoutes.find((r) => r._id === student.transport?.route_id);
+                            if (matchedRoute?.stops?.length > 0) {
+                              return (
+                                <select
+                                  value={student.transport?.stoppage || ""}
+                                  onChange={(e) => {
+                                    const st = matchedRoute.stops.find((s) => s.stop_name === e.target.value);
+                                    const updatedStudents = [...formData.students];
+                                    updatedStudents[index].transport = {
+                                      ...updatedStudents[index].transport,
+                                      stoppage: e.target.value,
+                                      monthly_fee: st?.monthly_fee ?? matchedRoute.default_fee ?? 0,
+                                    };
+                                    setFormData((prev) => ({ ...prev, students: updatedStudents }));
+                                  }}
+                                  className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
+                                >
+                                  <option value="">স্টপেজ বেছে নিন</option>
+                                  {matchedRoute.stops.map((s, sIdx) => (
+                                    <option key={sIdx} value={s.stop_name}>
+                                      {s.stop_name} ({formatCurrency(s.monthly_fee)})
+                                    </option>
+                                  ))}
+                                </select>
+                              );
+                            }
+                            return (
+                              <input
+                                value={student.transport?.stoppage || ""}
+                                onChange={(e) => handleStudentChange(index, "stoppage", e.target.value, "transport")}
+                                placeholder="স্টপেজের নাম"
+                                className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm outline-none focus:border-[#1C7D5A]"
+                              />
+                            );
+                          })()}
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">ট্রিপের ধরন</label>
+                          <select
+                            value={student.transport?.trip_type || "Both"}
+                            onChange={(e) => handleStudentChange(index, "trip_type", e.target.value, "transport")}
+                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
+                          >
+                            <option value="Both">আসা + যাওয়া</option>
+                            <option value="Pickup">শুধু আসা</option>
+                            <option value="Drop">শুধু যাওয়া</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">মাসিক পরিবহন ফি (৳)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={student.transport?.monthly_fee ?? 0}
+                            onChange={(e) =>
+                              handleStudentChange(index, "monthly_fee", Number(e.target.value) || 0, "transport")
+                            }
+                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">ছাড় (%)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={student.transport?.waiver_percent ?? 0}
+                            onChange={(e) =>
+                              handleStudentChange(
+                                index,
+                                "waiver_percent",
+                                Math.min(100, Math.max(0, Number(e.target.value) || 0)),
+                                "transport"
+                              )
+                            }
+                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A]"
+                          />
+                        </div>
+                      </div>
                     </div>
-                  ))}
-                </div></div>)}
+                  )}
+                </div>
+
+                {/* Fee Setup (ফি সেটআপ) */}
+
+                {feeTypes?.length > 0 && (<div><div className="flex items-center gap-2 mb-6 text-[#1C7D5A]">
+                  <Calculator className="w-5 h-5" />
+                  <h4 className="font-black">ফি সেটআপ</h4>
+                </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {feeTypes?.map((type, i) => (
+                      <div key={i} className="p-5 rounded-[6px]  bg-[#f2f2f3] shadow-sm hover:shadow-md transition-all duration-300">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center gap-3 text-[#1C7D5A]">
+                            <div className="w-8 h-8 rounded-[8px] bg-[#1C7D5A18] flex items-center justify-center">
+                              <Home className="w-4 h-4 text-[#1C7D5A]" />
+                            </div>
+                            <span className="font-bold text-slate-700">{type?.name}</span>
+                          </div>
+                          <label className="relative inline-flex items-center cursor-pointer">
+                            <input
+                              type="checkbox"
+                              className="sr-only peer"
+                              checked={student.fees?.[type.name] !== undefined}
+                              onChange={(e) => {
+                                const currentFees = { ...(student.fees || {}) };
+                                if (e.target.checked) {
+                                  currentFees[type.name] = "0";
+                                  if (isBoardingFeeName(type.name) && !student.boarding?.enrolled) {
+                                    handleBoardingPreset(index, "Residential");
+                                  }
+                                } else {
+                                  delete currentFees[type.name];
+                                }
+                                handleStudentChange(index, "fees", currentFees);
+                              }}
+                            />
+                            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C7D5A]"></div>
+                          </label>
+                        </div>
+
+                        {/* Dynamic Amount Input */}
+                        {student.fees?.[type.name] !== undefined && (
+                          <div className="animate-in slide-in-from-top-2 duration-300">
+                            <div className="relative group">
+                              <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold group-focus-within:text-[#1C7D5A] transition-colors">৳</div>
+                              <input
+                                type="number"
+                                value={student.fees[type.name]}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  const currentFees = { ...(student.fees || {}) };
+                                  currentFees[type.name] = val;
+                                  handleStudentChange(index, "fees", currentFees);
+                                  if (
+                                    isBoardingFeeName(type.name) &&
+                                    student.boarding?.enrolled &&
+                                    student.boarding?.residential_type !== "Lillah"
+                                  ) {
+                                    handleStudentChange(index, "monthly_fee", Number(val) || 0, "boarding");
+                                  }
+                                }}
+                                placeholder="টাকার পরিমাণ লিখুন"
+                                className="w-full pl-8 pr-4 py-2.5 bg-[#1C7D5A18] border-2 border-slate-100 rounded-[6px] outline-none focus:border-[#1C7D5A] focus:bg-white text-sm font-bold text-slate-700 transition-all placeholder:text-slate-300"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div></div>)}
 
 
 
-              <div className="grid-cols-1 sm:col-span-2 lg:col-span-3 mt-[20px]">
-                <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                  Note
-                </label>
-                <textarea
+                <div className="grid-cols-1 sm:col-span-2 lg:col-span-3 mt-[20px]">
+                  <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
+                    মন্তব্য / নোট
+                  </label>
+                  <textarea
 
-                  rows="3"
-                  value={student.note}
-                  onChange={(e) => handleStudentChange(index, "note", e.target.value)}
-                  className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border-1 border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-0.5 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                  placeholder="Enter full Detals in Student"
-                />
+                    rows="3"
+                    value={student.note}
+                    onChange={(e) => handleStudentChange(index, "note", e.target.value)}
+                    className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border-1 border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-0.5 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                    placeholder="শিক্ষার্থী সম্পর্কে বিস্তারিত তথ্য লিখুন..."
+                  />
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
-        {/* Submit Button */}
-        <div className="flex flex-col sm:flex-row items-center justify-end gap-4  border-t-2 border-slate-100">
-          <button
-            type="button"
-            onClick={handleReset}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold bg-red-500 text-white rounded-[8px] hover:bg-red-700 transition-all shadow-sm cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-            Reset Form
-          </button>
-          <button
-            type="submit"
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold bg-[#1C7D5A] text-white rounded-[8px] hover:bg-[#1C7D5A] transition-all shadow-sm cursor-pointer"
-          >
-            <CheckCircle2 className="w-5 h-5" />
-            Save
-          </button>
+        {/* Navigation & Submit Bar */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t-2 border-slate-100">
+          <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={handleReset}
+              className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold bg-red-500 text-white rounded-[8px] hover:bg-red-700 transition-all shadow-sm cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+              ফর্ম রিসেট
+            </button>
+            {activeTab !== "academic" && (
+              <button
+                type="button"
+                onClick={handlePrevTab}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold bg-slate-100 text-slate-700 rounded-[8px] hover:bg-slate-200 transition-all shadow-sm cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                পূর্ববর্তী
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+            {isEdit && activeTab !== "parent" && (
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold bg-emerald-50 text-[#1C7D5A] border border-[#1C7D5A]/30 rounded-[8px] hover:bg-emerald-100 transition-all shadow-sm cursor-pointer disabled:opacity-60"
+              >
+                <CheckCircle2 className="w-5 h-5" />
+                {loading ? "সংরক্ষণ হচ্ছে..." : "সংরক্ষণ করুন"}
+              </button>
+            )}
+
+            {activeTab !== "parent" ? (
+              <button
+                type="button"
+                onClick={handleNextTab}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-bold bg-[#1C7D5A] text-white rounded-[8px] hover:bg-[#166548] transition-all shadow-sm cursor-pointer"
+              >
+                {activeTab === "academic" ? "পরবর্তী: শিক্ষার্থীর তথ্য" : "পরবর্তী: অভিভাবকের তথ্য"}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-bold bg-[#1C7D5A] text-white rounded-[8px] hover:bg-[#166548] transition-all shadow-sm cursor-pointer disabled:opacity-60"
+              >
+                <CheckCircle2 className="w-5 h-5" />
+                {loading ? "সংরক্ষণ হচ্ছে..." : "সংরক্ষণ করুন"}
+              </button>
+            )}
+          </div>
         </div>
       </form>
 

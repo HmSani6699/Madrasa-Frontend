@@ -269,14 +269,10 @@ const Sidebar = ({ isMobileOpen, closeMobile }) => {
       )} */}
 
       {/* Navigation */}
-      <nav className={`flex-1 overflow-y-auto px-4 py-6 custom-scrollbar space-y-6 ${user?.role === "teacher" ? "mt-2" : ""}`}>
+      <nav className={`flex-1 overflow-y-auto px-4 py-6 custom-scrollbar ${user?.role === "teacher" ? "mt-2" : ""}`}>
         {sections.map((section, sIndex) => (
           <div key={sIndex}>
-            <div className="flex items-center gap-3 px-3 mb-2.5">
-              <span className="text-[11px] font-bold text-[#EAB33C] uppercase tracking-wider">{t(`sidebar.${section.title.toLowerCase().replace(/ /g, '_')}`, section.title)}</span>
-              <div className="h-[1px] flex-1 bg-white/15" />
-            </div>
-            <div className="space-y-1">
+            <div>
               {section.links.map((link, index) => (
                 <div key={index} onClick={() => window.innerWidth < 768 && !link.children && closeMobile()}>
                   <SidebarItem item={link} />

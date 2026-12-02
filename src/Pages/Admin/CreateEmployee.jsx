@@ -33,6 +33,7 @@ import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
 import SelectInputField from "../../components/SelectInputField";
 import InputField from "../../components/InputField";
+import { useAuth } from "../../context/AuthContext";
 
 /**
  * CreateEmployee Component
@@ -41,6 +42,7 @@ import InputField from "../../components/InputField";
  */
 const CreateEmployee = () => {
   const navigate = useNavigate();
+  const { user, refreshUserSession } = useAuth();
   const [loading, setLoading] = useState(false);
   const [departments, setDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
@@ -248,6 +250,9 @@ const CreateEmployee = () => {
       }
 
       if (response.data.success) {
+        if (editId && String(user?.staff_id || "") === String(editId)) {
+          await refreshUserSession?.();
+        }
         toast.success(editId ? "Employee updated successfully!" : "Employee created successfully!");
         navigate("/admin/employee/list");
       }

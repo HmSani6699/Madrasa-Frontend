@@ -13,6 +13,8 @@ import {
   RotateCcw,
   ExternalLink,
   CheckCircle2,
+  Upload,
+  X,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { usePortalSettings } from "../../../context/PortalSettingsContext";
@@ -21,7 +23,7 @@ import SettingsPageHeader from "./SettingsPageHeader";
 
 const InstitutionProfilePage = () => {
   const { settings, updateSettings } = usePortalSettings();
-  const { currentMadrasa, user } = useAuth();
+  const { currentMadrasa, user, refreshUserSession } = useAuth();
   const { t } = useTranslation();
 
   const buildInitialForm = () => ({
@@ -32,6 +34,7 @@ const InstitutionProfilePage = () => {
     email: settings?.profile?.email || currentMadrasa?.email || "",
     phone: settings?.profile?.phone || currentMadrasa?.phone || "",
     adminName: settings?.profile?.adminName || user?.name || "",
+    adminPhoto: settings?.profile?.adminPhoto || user?.avatar || user?.photo || "",
     designation: settings?.profile?.designation || "Muhtamim / Principal",
   });
 
@@ -41,11 +44,25 @@ const InstitutionProfilePage = () => {
   useEffect(() => {
     setFormData(buildInitialForm());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings?.profile, currentMadrasa?.name]);
+  }, [settings?.profile, currentMadrasa?.name, user?.name, user?.avatar, user?.photo]);
 
   const handleChange = (key, value) => {
     setSavedNotice(false);
     setFormData((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleAdminPhotoUpload = (file) => {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("ছবির সাইজ ২ মেগাবাইটের কম হতে হবে");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setSavedNotice(false);
+      setFormData((prev) => ({ ...prev, adminPhoto: reader.result }));
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSave = async (e) => {
@@ -65,6 +82,7 @@ const InstitutionProfilePage = () => {
       toast.error(res.message || "প্রতিষ্ঠানের প্রোফাইল সংরক্ষণ করা যায়নি");
       return;
     }
+    await refreshUserSession?.();
     setSavedNotice(true);
     toast.success("প্রতিষ্ঠানের প্রোফাইল সংরক্ষণ করা হয়েছে");
   };
@@ -152,8 +170,16 @@ const InstitutionProfilePage = () => {
           </div>
 
           <div className="p-5 space-y-3.5 text-sm">
-            <div className="flex items-start gap-3">
-              <User className="w-4 h-4 text-[#1C7D5A] mt-0.5 shrink-0" />
+            <div className="flex items-center gap-3">
+              {formData.adminPhoto ? (
+                <img
+                  src={formData.adminPhoto}
+                  alt={formData.adminName || "Admin"}
+                  className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0"
+                />
+              ) : (
+                <User className="w-4 h-4 text-[#1C7D5A] mt-0.5 shrink-0" />
+              )}
               <div className="min-w-0">
                 <p className="text-[11px] font-semibold text-slate-400 uppercase">
                   প্রশাসক
@@ -319,6 +345,52 @@ const InstitutionProfilePage = () => {
                 <p className="text-xs text-slate-500">
                   প্রতিষ্ঠান প্রধান বা পরিচালকের নাম, পদবী ও ফোন নম্বর
                 </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 p-4 rounded-xl bg-slate-50/70 border border-slate-200/80">
+              <div className="w-16 h-16 rounded-2xl overflow-hidden border border-slate-200 bg-white flex items-center justify-center shrink-0">
+                {formData.adminPhoto ? (
+                  <img
+                    src={formData.adminPhoto}
+                    alt={formData.adminName || "Admin"}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-lg font-bold text-[#1C7D5A]">
+                    {(formData.adminName || user?.name || "A").charAt(0).toUpperCase()}
+                  </span>
+                )}
+              </div>
+              <div className="flex-1 min-w-[200px]">
+                <p className="text-xs font-semibold text-slate-700">
+                  প্রশাসক / প্রোফাইল ছবি
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  নেভবার ও পোর্টালে প্রদর্শিত হবে (সর্বোচ্চ ২ মেগাবাইট)
+                </p>
+                <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-emerald-50 text-[#1C7D5A] border border-[#1C7D5A]/30 rounded-lg text-xs font-semibold cursor-pointer transition-colors">
+                    <Upload className="w-3.5 h-3.5" />
+                    ছবি আপলোড করুন
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleAdminPhotoUpload(e.target.files?.[0])}
+                    />
+                  </label>
+                  {formData.adminPhoto && (
+                    <button
+                      type="button"
+                      onClick={() => handleChange("adminPhoto", "")}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      সরান
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 

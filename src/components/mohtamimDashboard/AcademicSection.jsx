@@ -34,7 +34,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
     { name: "ছাত্র", value: Number(ratio.gender?.male || 0), color: "#1C7D5A" },
     { name: "ছাত্রী", value: Number(ratio.gender?.female || 0), color: "#EAB33C" },
     ...(Number(ratio.gender?.other || 0) > 0
-      ? [{ name: "অন্যান্য", value: Number(ratio.gender?.other || 0), color: "#0EA5E9" }]
+      ? [{ name: "অন্যান্য", value: Number(ratio.gender?.other || 0), color: "#123628" }]
       : []),
   ];
 
@@ -42,7 +42,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
     { name: "আবাসিক", value: Number(ratio.residential?.residential || 0), color: "#1C7D5A" },
     { name: "অনাবাসিক", value: Number(ratio.residential?.nonResidential || 0), color: "#EAB33C" },
     ...(Number(ratio.residential?.lillah || 0) > 0
-      ? [{ name: "লিল্লাহ", value: Number(ratio.residential?.lillah || 0), color: "#0EA5E9" }]
+      ? [{ name: "লিল্লাহ", value: Number(ratio.residential?.lillah || 0), color: "#123628" }]
       : []),
   ];
 
@@ -104,7 +104,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
         <KpiCard
           title="শিক্ষক ও স্টাফ"
           value={formatBnNumber(kpis.totalStaff ?? 0)}
-          subtitle={`মোট নিবন্ধিত ও সক্রিয় কর্মী`}
+          subtitle="মোট নিবন্ধিত ও সক্রিয় কর্মী"
           badgeText="স্টাফ"
           icon={GraduationCap}
           tone="amber"
@@ -119,23 +119,41 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
       {/* Row 2: Class-wise Attendance (8 cols) + Student Ratio Donut (4 cols) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         <div className="xl:col-span-8 bg-surface border border-border rounded-2xl shadow-xs p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
             <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] flex items-center justify-center shrink-0">
                 <CalendarCheck className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-fg-main">শ্রেণি ভিত্তিক হাজিরা ও শিক্ষার্থী</h3>
+                <h3 className="text-base font-bold text-[#123628] dark:text-fg-main">
+                  শ্রেণি ভিত্তিক হাজিরা ও শিক্ষার্থী
+                </h3>
                 <p className="text-xs text-fg-muted">সকল শ্রেণির মোট শিক্ষার্থী ও আজকের উপস্থিতি</p>
               </div>
             </div>
 
             <Link
               to="/admin/attendance/student"
-              className="px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 text-xs font-bold text-[#1C7D5A] hover:bg-emerald-100 transition-colors self-start sm:self-center"
+              className="px-3.5 py-1.5 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 border border-[#1C7D5A]/25 text-xs font-bold text-[#1C7D5A] dark:text-[#6ee7b7] hover:bg-[#1C7D5A] hover:text-white transition-colors self-start sm:self-center"
             >
               আজকের হাজিরা নিন
             </Link>
+          </div>
+
+          {/* Inline Legend */}
+          <div className="flex flex-wrap items-center gap-4 mb-3 text-[11px] font-semibold text-fg-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#123628] dark:bg-[#94a3b8]" />
+              মোট শিক্ষার্থী
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#1C7D5A]" />
+              আজ উপস্থিত
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#E11D48]" />
+              অনুপস্থিত
+            </span>
           </div>
 
           {loading ? (
@@ -166,7 +184,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
                   <Bar
                     dataKey="totalStudents"
                     name="মোট শিক্ষার্থী"
-                    fill="#94a3b8"
+                    fill="#123628"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={22}
                   />
@@ -195,21 +213,23 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#fef8eb] dark:bg-[#EAB33C]/15 text-[#c99327] dark:text-[#EAB33C] flex items-center justify-center shrink-0">
                   <PieChartIcon className="w-4.5 h-4.5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-fg-main">শিক্ষার্থী অনুপাত</h3>
+                  <h3 className="text-base font-bold text-[#123628] dark:text-fg-main">
+                    শিক্ষার্থী অনুপাত
+                  </h3>
                   <p className="text-xs text-fg-muted">মোট শিক্ষার্থীর শ্রেণিবিন্যাস</p>
                 </div>
               </div>
 
-              <div className="inline-flex p-0.5 rounded-lg bg-background border border-border">
+              <div className="inline-flex p-0.5 rounded-lg bg-[#f8faf9] dark:bg-background border border-border">
                 <button
                   type="button"
                   onClick={() => setRatioMode("gender")}
-                  className={`px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer ${
-                    ratioMode === "gender" ? "bg-[#1C7D5A] text-white" : "text-fg-muted"
+                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                    ratioMode === "gender" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-[#123628]"
                   }`}
                 >
                   লিঙ্গ
@@ -217,8 +237,8 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
                 <button
                   type="button"
                   onClick={() => setRatioMode("residential")}
-                  className={`px-2 py-1 rounded-md text-[10px] font-bold cursor-pointer ${
-                    ratioMode === "residential" ? "bg-[#1C7D5A] text-white" : "text-fg-muted"
+                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                    ratioMode === "residential" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-[#123628]"
                   }`}
                 >
                   আবাসিক
@@ -260,7 +280,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
                 </ResponsiveContainer>
 
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-2xl font-extrabold text-fg-main leading-none">
+                  <span className="text-2xl font-extrabold text-[#123628] dark:text-fg-main leading-none">
                     {formatBnNumber(ratioTotal)}
                   </span>
                   <span className="text-[11px] text-fg-muted font-semibold mt-1">মোট জন</span>
@@ -269,22 +289,24 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 mt-2">
-            {activeSlices.slice(0, 2).map((slice, i) => {
+          <div className={`grid gap-2.5 mt-2 ${activeSlices.length >= 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+            {activeSlices.slice(0, 3).map((slice, i) => {
               const pct = ratioTotal > 0 ? Math.round((slice.value / ratioTotal) * 100) : 0;
               return (
                 <div
                   key={i}
-                  className="rounded-xl bg-background border border-border p-3 text-center"
+                  className="rounded-xl bg-[#f8faf9] dark:bg-background border border-border p-3 text-center"
                 >
                   <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-fg-muted">
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: slice.color }} />
-                    {slice.name}
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: slice.color }} />
+                    <span className="truncate">{slice.name}</span>
                   </div>
-                  <p className="text-lg font-extrabold text-fg-main mt-0.5">
+                  <p className="text-lg font-extrabold text-[#123628] dark:text-fg-main mt-0.5">
                     {formatBnNumber(slice.value)}
                   </p>
-                  <p className="text-[10px] font-bold text-fg-muted">{formatBnNumber(pct)}%</p>
+                  <p className="text-[10px] font-bold text-[#1C7D5A] dark:text-[#EAB33C]">
+                    {formatBnNumber(pct)}%
+                  </p>
                 </div>
               );
             })}

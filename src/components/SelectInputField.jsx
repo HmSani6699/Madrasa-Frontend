@@ -7,7 +7,8 @@ const SelectInputField = ({
   options,
   required,
   type,
-  bgColor
+  bgColor,
+  placeholder,
 }) => {
   return (
     <div className="w-full">
@@ -21,7 +22,7 @@ const SelectInputField = ({
         onChange={(e) => setValue(e.target.value)}
         className={`w-full px-4 py-2 ${bgColor || "bg-[#fff] dark:bg-[#fff]"} border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all`}
       >
-        <option value="">--Select--</option>
+        <option value="">{placeholder || "--Select--"}</option>
 
         {options?.map((item, i) => (
           <option key={i} value={item?.value}>{item?.label || item?.value}</option>

@@ -121,7 +121,7 @@ const MainLayout = () => {
         closeMobile={() => setIsMobileSidebarOpen(false)}
       />
 
-      <div className="flex-1 md:ml-72 flex flex-col min-h-screen transition-all duration-300 w-full overflow-x-hidden pt-[73px]">
+      <div className="flex-1 md:ml-72 flex flex-col min-h-screen transition-all duration-300 w-full overflow-x-hidden pt-[60px]">
         {/* Top Navbar */}
         <Navbar onMenuClick={() => setIsMobileSidebarOpen(true)} />
 
