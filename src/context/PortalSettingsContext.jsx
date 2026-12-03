@@ -1,5 +1,80 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import axiosInstance from "../api/axiosInstance";
+import { compressImageDataUrl, estimateByteSize } from "../utils/imageUpload";
+
+const NON_PERSISTED_SETTING_KEYS = new Set([
+  "_id",
+  "madrasa_id",
+  "madrasa",
+  "stats",
+  "students",
+  "teachers",
+  "curriculum",
+  "admissionFees",
+  "admission_form",
+]);
+
+const MAX_SAFE_PAYLOAD_BYTES = 3.8 * 1024 * 1024; // Stay safely under Vercel's 4.5 MB serverless payload limit
+const INLINE_IMAGE_COMPRESS_THRESHOLD = 350 * 1024;
+
+const optimizePayloadImages = async (value) => {
+  if (typeof value === "string") {
+    if (
+      value.startsWith("data:image/") &&
+      value.length > INLINE_IMAGE_COMPRESS_THRESHOLD
+    ) {
+      try {
+        return await compressImageDataUrl(value, {
+          maxWidth: 1400,
+          maxHeight: 1400,
+          quality: 0.78,
+          maxBytes: 350 * 1024,
+        });
+      } catch {
+        return value;
+      }
+    }
+    return value;
+  }
+
+  if (Array.isArray(value)) {
+    return Promise.all(value.map((item) => optimizePayloadImages(item)));
+  }
+
+  if (value && typeof value === "object") {
+    const entries = await Promise.all(
+      Object.entries(value).map(async ([k, v]) => [k, await optimizePayloadImages(v)])
+    );
+    return Object.fromEntries(entries);
+  }
+
+  return value;
+};
+
+const sanitizePortalPayload = (rawSettings = {}) => {
+  const sanitized = {};
+  Object.entries(rawSettings).forEach(([key, value]) => {
+    if (!NON_PERSISTED_SETTING_KEYS.has(key) && value !== undefined) {
+      sanitized[key] = value;
+    }
+  });
+
+  // Avoid duplicating large base64 logo in footerLogo; backend/client automatically falls back to branding.logo
+  if (
+    sanitized.branding &&
+    typeof sanitized.branding === "object" &&
+    sanitized.branding.footerLogo &&
+    sanitized.branding.footerLogo === sanitized.branding.logo &&
+    sanitized.branding.footerLogo.startsWith("data:")
+  ) {
+    sanitized.branding = {
+      ...sanitized.branding,
+      footerLogo: "",
+    };
+  }
+
+  return sanitized;
+};
 
 const PortalSettingsContext = createContext();
 
@@ -357,7 +432,8 @@ export const PortalSettingsProvider = ({ children }) => {
   }, [loadPortalBySlug, loadManagedSettings]);
 
   const updateSettings = async (newSettings) => {
-    setSettings(newSettings);
+    const previousSettings = settings;
+    setSettings((prev) => ({ ...prev, ...newSettings }));
     try {
       // Remove any legacy oversized cache so base64 portal images never exhaust localStorage quota
       localStorage.removeItem("portal_settings");
@@ -370,7 +446,20 @@ export const PortalSettingsProvider = ({ children }) => {
 
     setSaving(true);
     try {
-      const response = await axiosInstance.put("/portal/v1/manage/settings", newSettings);
+      const sanitizedPayload = sanitizePortalPayload(newSettings);
+      const optimizedPayload = await optimizePayloadImages(sanitizedPayload);
+      const payloadBytes = estimateByteSize(optimizedPayload);
+
+      if (payloadBytes > MAX_SAFE_PAYLOAD_BYTES) {
+        setSettings(previousSettings);
+        const sizeMb = (payloadBytes / (1024 * 1024)).toFixed(2);
+        return {
+          success: false,
+          message: `মোট ডেটার সাইজ (${sizeMb} MB) সীমা অতিক্রম করেছে (সর্বোচ্চ ৩.৮ MB)। অনুগ্রহ করে কিছু ছবি কমিয়ে বা ছোট ছবি ব্যবহার করে আবার চেষ্টা করুন।`,
+        };
+      }
+
+      const response = await axiosInstance.put("/portal/v1/manage/settings", optimizedPayload);
       if (response.data?.success && response.data?.data) {
         const merged = mergePortalData(
           response.data.data.settings,
@@ -381,10 +470,14 @@ export const PortalSettingsProvider = ({ children }) => {
       }
       return { success: true };
     } catch (err) {
+      setSettings(previousSettings);
       console.error("Failed to save portal settings:", err);
+      const isTooLarge = err?.response?.status === 413;
       return {
         success: false,
-        message: err?.response?.data?.message || "সেটিংস সংরক্ষণ করতে সমস্যা হয়েছে",
+        message: isTooLarge
+          ? "আপলোড করা ছবির মোট সাইজ অনেক বড়। অনুগ্রহ করে ছোট সাইজের ছবি ব্যবহার করুন।"
+          : err?.response?.data?.message || "সেটিংস সংরক্ষণ করতে সমস্যা হয়েছে",
       };
     } finally {
       setSaving(false);

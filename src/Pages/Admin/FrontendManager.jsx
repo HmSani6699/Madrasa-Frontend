@@ -14,6 +14,17 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { usePortalSettings } from "../../context/PortalSettingsContext";
+import { compressImageFile } from "../../utils/imageUpload";
+
+const EDITABLE_PORTAL_SECTIONS = [
+  "theme",
+  "branding",
+  "contact",
+  "hero",
+  "about",
+  "gallery",
+  "footer",
+];
 
 const FrontendManager = () => {
   const { settings, updateSettings, saving } = usePortalSettings();
@@ -41,7 +52,21 @@ const FrontendManager = () => {
   };
 
   const handleSave = async () => {
-    const res = await updateSettings(localSettings);
+    const changedPayload = {};
+    EDITABLE_PORTAL_SECTIONS.forEach((section) => {
+      const nextVal = localSettings?.[section];
+      const prevVal = settings?.[section];
+      if (nextVal !== undefined && JSON.stringify(nextVal) !== JSON.stringify(prevVal)) {
+        changedPayload[section] = nextVal;
+      }
+    });
+
+    if (Object.keys(changedPayload).length === 0) {
+      toast.success("পোর্টালের তথ্য সফলভাবে সংরক্ষণ করা হয়েছে!");
+      return;
+    }
+
+    const res = await updateSettings(changedPayload);
     if (res?.success === false) {
       toast.error(res.message || "পরিবর্তন সংরক্ষণ করতে সমস্যা হয়েছে!");
     } else {
@@ -58,11 +83,16 @@ const FrontendManager = () => {
     { id: "footer", name: "Footer Info", icon: Type },
   ];
 
-  const handleImageUpload = (file, cb) => {
+  const handleImageUpload = async (file, cb, options = {}) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => cb(reader.result);
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file, options);
+      if (compressed) {
+        cb(compressed);
+      }
+    } catch (err) {
+      toast.error(err?.message || "ছবি প্রসেস করতে সমস্যা হয়েছে!");
+    }
   };
 
   return (
@@ -279,10 +309,14 @@ const FrontendManager = () => {
                             accept="image/*"
                             className="hidden"
                             onChange={(e) =>
-                              handleImageUpload(e.target.files?.[0], (res) => {
-                                handleUpdate("branding.logo", res);
-                                handleUpdate("branding.footerLogo", res);
-                              })
+                              handleImageUpload(
+                                e.target.files?.[0],
+                                (res) => {
+                                  handleUpdate("branding.logo", res);
+                                  handleUpdate("branding.footerLogo", res);
+                                },
+                                { maxWidth: 512, maxHeight: 512, maxBytes: 200 * 1024 }
+                              )
                             }
                           />
                         </label>
@@ -327,8 +361,10 @@ const FrontendManager = () => {
                               className="hidden"
                               onChange={(e) => {
                                 const file = e.target.files?.[0];
-                                handleImageUpload(file, (res) =>
-                                  handleUpdate("branding.headerBanner", res)
+                                handleImageUpload(
+                                  file,
+                                  (res) => handleUpdate("branding.headerBanner", res),
+                                  { maxWidth: 1600, maxHeight: 600, maxBytes: 350 * 1024 }
                                 );
                                 e.target.value = "";
                               }}
@@ -501,8 +537,10 @@ const FrontendManager = () => {
                             accept="image/*"
                             className="hidden"
                             onChange={(e) =>
-                              handleImageUpload(e.target.files?.[0], (res) =>
-                                handleUpdate("about.principalImage", res)
+                              handleImageUpload(
+                                e.target.files?.[0],
+                                (res) => handleUpdate("about.principalImage", res),
+                                { maxWidth: 800, maxHeight: 800, maxBytes: 250 * 1024 }
                               )
                             }
                           />

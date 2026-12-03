@@ -124,7 +124,6 @@ const SettingsPage = () => {
       });
       if (res?.success) {
         updateSettings({
-          ...settings,
           sms: {
             admission: nextConfig.admission,
             fees: nextConfig.fees,
@@ -187,9 +186,8 @@ const SettingsPage = () => {
 
   const handleProfileUpdate = (key, value) => {
     updateSettings({
-      ...settings,
       profile: {
-        ...settings.profile,
+        ...settings?.profile,
         [key]: value
       }
     });

@@ -109,7 +109,6 @@ const SmsSettingsPage = () => {
       });
       if (res?.success) {
         updateSettings({
-          ...settings,
           sms: {
             admission: nextConfig.admission,
             fees: nextConfig.fees,

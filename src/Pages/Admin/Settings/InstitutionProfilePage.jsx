@@ -20,6 +20,7 @@ import { toast } from "react-hot-toast";
 import { usePortalSettings } from "../../../context/PortalSettingsContext";
 import { useAuth } from "../../../context/AuthContext";
 import SettingsPageHeader from "./SettingsPageHeader";
+import { compressImageFile } from "../../../utils/imageUpload";
 
 const InstitutionProfilePage = () => {
   const { settings, updateSettings } = usePortalSettings();
@@ -51,18 +52,25 @@ const InstitutionProfilePage = () => {
     setFormData((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleAdminPhotoUpload = (file) => {
+  const handleAdminPhotoUpload = async (file) => {
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("ছবির সাইজ ২ মেগাবাইটের কম হতে হবে");
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("ছবির সাইজ ১০ মেগাবাইটের কম হতে হবে");
       return;
     }
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setSavedNotice(false);
-      setFormData((prev) => ({ ...prev, adminPhoto: reader.result }));
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file, {
+        maxWidth: 600,
+        maxHeight: 600,
+        maxBytes: 250 * 1024,
+      });
+      if (compressed) {
+        setSavedNotice(false);
+        setFormData((prev) => ({ ...prev, adminPhoto: compressed }));
+      }
+    } catch (err) {
+      toast.error(err?.message || "ছবি প্রসেস করতে সমস্যা হয়েছে");
+    }
   };
 
   const handleSave = async (e) => {
@@ -72,7 +80,6 @@ const InstitutionProfilePage = () => {
       return;
     }
     const res = await updateSettings({
-      ...settings,
       profile: {
         ...settings?.profile,
         ...formData,
