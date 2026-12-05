@@ -8,6 +8,8 @@ import {
   Calendar,
   CreditCard,
   Users,
+  GraduationCap,
+  UserCheck,
   CheckCircle2,
   AlertTriangle,
   Mail,
@@ -16,6 +18,7 @@ import {
 import { useAuth } from "../../../context/AuthContext";
 import portalService from "../../../services/portalService";
 import SettingsPageHeader from "./SettingsPageHeader";
+import { formatLimitLabel, isUnlimitedLimit } from "../../../utils/planUtils";
 
 const SubscriptionPage = () => {
   const { currentMadrasa } = useAuth();
@@ -38,15 +41,28 @@ const SubscriptionPage = () => {
   }, []);
 
   const sub = currentMadrasa?.subscription || {};
-  const planName = sub.plan || "Basic";
-  const price = sub.price || 999;
-  const billingCycle = sub.billingCycle || "monthly";
-  const studentLimit = sub.studentLimit || 150;
+  const entitlements = studentStats?.entitlements || null;
+  const planName = entitlements?.planName || sub.plan || currentMadrasa?.plan || "Basic";
+  const price = entitlements?.price ?? sub.price ?? 999;
+  const billingCycle = entitlements?.billingCycle || sub.billingCycle || "monthly";
+
+  const studentLimit = entitlements?.limits?.students ?? sub.studentLimit ?? 150;
+  const teacherLimit = entitlements?.limits?.teachers ?? sub.teacherLimit ?? 15;
+  const staffLimit = entitlements?.limits?.staff ?? sub.staffLimit ?? 10;
+
+  const baseLimits = entitlements?.baseLimits || sub.baseLimits || {};
+  const addons = entitlements?.addons || sub.addons || {};
+
   const currentStudents = studentStats?.totalStudents || 0;
-  const remainingSlots = Math.max(studentLimit - currentStudents, 0);
-  const utilizationPercentage = studentLimit
-    ? Math.min(Math.round((currentStudents / studentLimit) * 100), 100)
-    : 0;
+  const currentTeachers = studentStats?.totalTeachers || 0;
+  const currentStaff = studentStats?.totalNonTeacherStaff || 0;
+
+  const studentsUnlimited = isUnlimitedLimit(studentLimit);
+  const utilizationPercentage = studentsUnlimited
+    ? 0
+    : studentLimit
+      ? Math.min(Math.round((currentStudents / studentLimit) * 100), 100)
+      : 0;
 
   const renewalDateObj = sub.nextBillingDate ? new Date(sub.nextBillingDate) : null;
   const isValidDate = renewalDateObj && !Number.isNaN(renewalDateObj.getTime());
@@ -91,11 +107,11 @@ const SubscriptionPage = () => {
     },
     {
       label: "শিক্ষার্থী ধারণক্ষমতা",
-      value: statsLoading ? "..." : `${currentStudents} / ${studentLimit}`,
-      sub: `${utilizationPercentage}% ব্যবহৃত`,
+      value: statsLoading ? "..." : `${currentStudents} / ${formatLimitLabel(studentLimit)}`,
+      sub: studentsUnlimited ? "আনলিমিটেড" : `${utilizationPercentage}% ব্যবহৃত`,
       icon: Users,
       accent:
-        utilizationPercentage >= 90
+        !studentsUnlimited && utilizationPercentage >= 90
           ? "bg-rose-50 text-rose-600"
           : "bg-emerald-50 text-[#1C7D5A]",
     },
@@ -247,29 +263,86 @@ const SubscriptionPage = () => {
                 {statsLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 {statsLoading
                   ? "লোড হচ্ছে..."
-                  : `${currentStudents} / ${studentLimit} জন`}
+                  : `${currentStudents} / ${formatLimitLabel(studentLimit)} জন`}
               </span>
             </div>
 
-            <div className="space-y-2.5">
-              <div className="w-full bg-slate-100 h-3.5 rounded-full overflow-hidden p-0.5 border border-slate-200/70">
-                <div
-                  className={`h-full rounded-full transition-all duration-700 ${
-                    utilizationPercentage >= 90
-                      ? "bg-gradient-to-r from-amber-500 to-rose-500"
-                      : "bg-gradient-to-r from-[#1C7D5A] to-emerald-400"
-                  }`}
-                  style={{ width: `${utilizationPercentage}%` }}
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                <span>ব্যবহৃত: {utilizationPercentage}%</span>
-                <span>অবশিষ্ট আসন: {statsLoading ? "—" : `${remainingSlots} জন`}</span>
-              </div>
+            <div className="space-y-4">
+              {[
+                {
+                  key: "students",
+                  label: "শিক্ষার্থী (Students)",
+                  Icon: Users,
+                  current: currentStudents,
+                  limit: studentLimit,
+                  base: baseLimits.students ?? studentLimit,
+                  addon: addons.students || 0,
+                },
+                {
+                  key: "teachers",
+                  label: "শিক্ষক (Teachers)",
+                  Icon: GraduationCap,
+                  current: currentTeachers,
+                  limit: teacherLimit,
+                  base: baseLimits.teachers ?? teacherLimit,
+                  addon: addons.teachers || 0,
+                },
+                {
+                  key: "staff",
+                  label: "স্টাফ ও কর্মকর্তা (Staff)",
+                  Icon: UserCheck,
+                  current: currentStaff,
+                  limit: staffLimit,
+                  base: baseLimits.staff ?? staffLimit,
+                  addon: addons.staff || 0,
+                },
+              ].map((row) => {
+                const unlimited = isUnlimitedLimit(row.limit);
+                const pct = unlimited
+                  ? 0
+                  : row.limit
+                    ? Math.min(Math.round((row.current / row.limit) * 100), 100)
+                    : 0;
+                const rem = unlimited ? "আনলিমিটেড" : `${Math.max(row.limit - row.current, 0)} জন`;
+                const RowIcon = row.Icon;
+                return (
+                  <div key={row.key} className="space-y-1.5 p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-slate-700 flex items-center gap-1.5">
+                        <RowIcon className="w-3.5 h-3.5 text-[#1C7D5A]" />
+                        {row.label}
+                        {Number(row.addon) > 0 && !unlimited && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-[#1C7D5A] text-[10px] font-bold">
+                            +{row.addon} Add-on
+                          </span>
+                        )}
+                      </span>
+                      <span className="font-bold text-slate-800">
+                        {statsLoading ? "..." : `${row.current} / ${formatLimitLabel(row.limit)}`}
+                      </span>
+                    </div>
+                    <div className="w-full bg-slate-200/70 h-2.5 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-700 ${
+                          unlimited
+                            ? "bg-emerald-500 w-full opacity-35"
+                            : pct >= 90
+                              ? "bg-gradient-to-r from-amber-500 to-rose-500"
+                              : "bg-gradient-to-r from-[#1C7D5A] to-emerald-400"
+                        }`}
+                        style={unlimited ? undefined : { width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>{unlimited ? "সীমাহীন" : `ব্যবহৃত: ${pct}%`}</span>
+                      <span>অবশিষ্ট: {statsLoading ? "—" : rem}</span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
-            {!statsLoading && utilizationPercentage >= 85 && (
+            {!statsLoading && !studentsUnlimited && utilizationPercentage >= 85 && (
               <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <span>

@@ -80,9 +80,9 @@ const computeBoardingNetFee = (boarding) => {
 };
 
 const ADMISSION_TABS = [
-  { id: "academic", step: 1, label: "একাডেমিক তথ্য", subLabel: "শিক্ষাবর্ষ ও তারিখ" },
-  { id: "student", step: 2, label: "শিক্ষার্থীর তথ্য", subLabel: "তথ্য, বোর্ডিং ও ফি" },
-  { id: "parent", step: 3, label: "অভিভাবকের তথ্য", subLabel: "পিতা-মাতা ও এনআইডি" },
+  { id: "student", step: 1, label: "শিক্ষার্থীর তথ্য", subLabel: "তথ্য, বোর্ডিং ও ফি" },
+  { id: "parent", step: 2, label: "অভিভাবকের তথ্য", subLabel: "পিতা-মাতা ও এনআইডি" },
+  { id: "academic", step: 3, label: "একাডেমিক তথ্য", subLabel: "শিক্ষাবর্ষ ও তারিখ" },
 ];
 
 const CreateAdmission = () => {
@@ -93,7 +93,7 @@ const CreateAdmission = () => {
   const editId = searchParams.get("id");
   const guardianIdParam = searchParams.get("guardianId");
 
-  const [activeTab, setActiveTab] = useState("academic");
+  const [activeTab, setActiveTab] = useState("student");
   const [useExistingGuardian, setUseExistingGuardian] = useState(false);
   const [guardianSearchTerm, setGuardianSearchTerm] = useState("");
 
@@ -638,7 +638,7 @@ const CreateAdmission = () => {
       });
       setUseExistingGuardian(false);
       setGuardianSearchTerm("");
-      setActiveTab("academic");
+      setActiveTab("student");
     }
   };
 
@@ -812,7 +812,7 @@ const CreateAdmission = () => {
                     : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                   }`}
               >
-                <span
+                {/* <span
                   className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-black shrink-0 ${isActive
                     ? "bg-white/20 text-white"
                     : isDone
@@ -825,10 +825,10 @@ const CreateAdmission = () => {
                   ) : (
                     tab.step
                   )}
-                </span>
+                </span> */}
                 <TabIcon className="w-3.5 h-3.5 shrink-0" />
                 <span>{tab.label}</span>
-                {tab.id === "student" && (
+                {/* {tab.id === "student" && (
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[11px] font-black leading-none shrink-0 ${isActive
                       ? "bg-white/20 text-white"
@@ -837,7 +837,7 @@ const CreateAdmission = () => {
                   >
                     {formData.students.length}
                   </span>
-                )}
+                )} */}
               </button>
             );
           })}
@@ -1870,7 +1870,7 @@ const CreateAdmission = () => {
               <X className="w-5 h-5" />
               ফর্ম রিসেট
             </button>
-            {activeTab !== "academic" && (
+            {activeTab !== "student" && (
               <button
                 type="button"
                 onClick={handlePrevTab}
@@ -1883,7 +1883,7 @@ const CreateAdmission = () => {
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-            {isEdit && activeTab !== "parent" && (
+            {isEdit && activeTab !== "academic" && (
               <button
                 type="submit"
                 disabled={loading}
@@ -1894,13 +1894,13 @@ const CreateAdmission = () => {
               </button>
             )}
 
-            {activeTab !== "parent" ? (
+            {activeTab !== "academic" ? (
               <button
                 type="button"
                 onClick={handleNextTab}
                 className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-bold bg-[#1C7D5A] text-white rounded-[8px] hover:bg-[#166548] transition-all shadow-sm cursor-pointer"
               >
-                {activeTab === "academic" ? "পরবর্তী: শিক্ষার্থীর তথ্য" : "পরবর্তী: অভিভাবকের তথ্য"}
+                {activeTab === "student" ? "পরবর্তী: অভিভাবকের তথ্য" : "পরবর্তী: একাডেমিক তথ্য"}
                 <ArrowRight className="w-4 h-4" />
               </button>
             ) : (

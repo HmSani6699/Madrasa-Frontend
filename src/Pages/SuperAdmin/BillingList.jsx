@@ -4,9 +4,11 @@ import { Search, Loader2, Wallet, DollarSign, Calendar, Clock, CheckCircle2, Ale
 import adminService from "../../services/adminService";
 import CopyableMadrasaId from "../../components/CopyableMadrasaId";
 import toast from "react-hot-toast";
+import { matchPlanFromList } from "../../utils/planUtils";
 
 const BillingList = () => {
   const [madrasas, setMadrasas] = useState([]);
+  const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -35,8 +37,12 @@ const BillingList = () => {
   const fetchMadrasas = async () => {
     try {
       setLoading(true);
-      const res = await adminService.getMadrasas();
-      setMadrasas(res.data || []);
+      const [madrasasRes, plansRes] = await Promise.all([
+        adminService.getMadrasas(),
+        adminService.getPlans().catch(() => ({ data: [] }))
+      ]);
+      setMadrasas(madrasasRes.data || []);
+      setPlans(plansRes.data || []);
     } catch (err) {
       console.error("Failed to fetch madrasas for billing list", err);
       toast.error("Failed to load SaaS billing profiles.");
@@ -93,16 +99,24 @@ const BillingList = () => {
       const extensionDays = recordCycle === 'yearly' ? 365 : 30;
       const newNextBillingDate = new Date(baseDate.getTime() + extensionDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
-      // Determine renewal price
-      const planName = sub.plan || "basic";
-      let renewalPrice = sub.price || 999;
-      if (planName === 'basic') renewalPrice = recordCycle === 'monthly' ? 999 : 9990;
-      else if (planName === 'standard') renewalPrice = recordCycle === 'monthly' ? 1499 : 14990;
-      else if (planName === 'premium') renewalPrice = recordCycle === 'monthly' ? 1999 : 19990;
+      // Determine renewal price dynamically from plans collection + existing add-on fee
+      const matchedPlan = matchPlanFromList(plans, {
+        planId: sub.planId,
+        plan: sub.plan || selectedMadrasa.plan
+      });
+      const baseRenewalPrice = matchedPlan
+        ? recordCycle === "yearly"
+          ? Number(matchedPlan.priceYearly ?? 0)
+          : Number(matchedPlan.priceMonthly ?? 0)
+        : Number(sub.basePrice ?? sub.price ?? 999);
+      const addonPrice = Number(sub.addonPrice || 0);
+      const renewalPrice = baseRenewalPrice + addonPrice;
 
       const payload = {
-        plan: planName,
+        planId: matchedPlan?._id || sub.planId,
+        plan: matchedPlan?.name || sub.plan || selectedMadrasa.plan || "Basic",
         billingCycle: recordCycle,
+        addonPrice,
         price: renewalPrice,
         status: "Active", // Resets to active
         nextBillingDate: newNextBillingDate

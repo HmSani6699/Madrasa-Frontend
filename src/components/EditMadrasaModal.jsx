@@ -1,35 +1,56 @@
 import { useState, useEffect } from "react";
 import Modal from "./Modal";
-import { Loader2, Save, Calendar, DollarSign, Activity } from "lucide-react";
+import { Loader2, Save } from "lucide-react";
 import CopyableMadrasaId from "./CopyableMadrasaId";
 import adminService from "../services/adminService";
 import toast from "react-hot-toast";
+import SubscriptionConfigSection from "./SubscriptionConfigSection";
+import { computeEffectiveLimit, matchPlanFromList } from "../utils/planUtils";
+
+const getFutureDueDate = (cycle = "monthly") => {
+  const days = String(cycle).toLowerCase() === "yearly" ? 365 : 30;
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .split("T")[0];
+};
 
 const EditMadrasaModal = ({ isOpen, onClose, madrasa }) => {
   const [plans, setPlans] = useState([]);
+  const [plansLoading, setPlansLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     address: "",
     admin: "",
     email: "",
     phone: "",
-    plan: "basic",
+    planId: "",
+    plan: "Basic",
     billingCycle: "monthly",
-    price: 999,
-    studentLimit: 150,
+    basePrice: 950,
+    addonPrice: 0,
+    price: 950,
+    baseStudentLimit: 150,
+    baseTeacherLimit: 15,
+    baseStaffLimit: 10,
+    extraStudents: 0,
+    extraTeachers: 0,
+    extraStaff: 0,
     status: "Active",
     statusMessage: "",
-    nextBillingDate: ""
+    nextBillingDate: "",
   });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const fetchPlans = async () => {
       try {
+        setPlansLoading(true);
         const res = await adminService.getPlans();
         setPlans(res.data || []);
       } catch (err) {
         console.error("Failed to load plans", err);
+      } finally {
+        setPlansLoading(false);
       }
     };
     if (isOpen) {
@@ -38,56 +59,127 @@ const EditMadrasaModal = ({ isOpen, onClose, madrasa }) => {
   }, [isOpen]);
 
   useEffect(() => {
-    if (madrasa) {
-      const sub = madrasa.subscription || {};
-      const nextDate = sub.nextBillingDate 
-        ? new Date(sub.nextBillingDate).toISOString().split('T')[0]
-        : "";
+    if (!madrasa) return;
+    const sub = madrasa.subscription || {};
+    const nextDate = sub.nextBillingDate
+      ? new Date(sub.nextBillingDate).toISOString().split("T")[0]
+      : "";
 
-      const currentPlan = sub.plan || madrasa.plan?.toLowerCase() || "basic";
-      const matchedPlan = plans.find(pl => pl.name.toLowerCase() === currentPlan);
-      const limit = sub.studentLimit !== undefined ? sub.studentLimit : (matchedPlan ? matchedPlan.studentLimit : 150);
+    const cycle = String(sub.billingCycle || "monthly").toLowerCase();
+    const matchedPlan = matchPlanFromList(plans, {
+      planId: sub.planId,
+      plan: sub.plan || madrasa.plan,
+    });
 
-      setFormData({
-        name: madrasa.name || "",
-        address: madrasa.address || "",
-        admin: madrasa.admin || "",
-        email: madrasa.email || "",
-        phone: madrasa.phone || "",
-        plan: currentPlan,
-        billingCycle: sub.billingCycle || "monthly",
-        price: sub.price !== undefined ? sub.price : 999,
-        studentLimit: limit,
-        status: madrasa.status || "Active",
-        statusMessage: madrasa.statusMessage || "",
-        nextBillingDate: nextDate
-      });
-    }
+    const baseLimits = sub.baseLimits || {
+      students: matchedPlan
+        ? Number(matchedPlan.studentLimit ?? 150)
+        : Number(sub.studentLimit ?? 150),
+      teachers: matchedPlan
+        ? Number(matchedPlan.teacherLimit ?? 15)
+        : Number(sub.teacherLimit ?? 15),
+      staff: matchedPlan
+        ? Number(matchedPlan.staffLimit ?? 10)
+        : Number(sub.staffLimit ?? 10),
+    };
+
+    const addons = sub.addons || {
+      students: 0,
+      teachers: 0,
+      staff: 0,
+    };
+
+    const defaultCyclePrice = matchedPlan
+      ? cycle === "yearly"
+        ? Number(matchedPlan.priceYearly ?? 0)
+        : Number(matchedPlan.priceMonthly ?? 0)
+      : Number(sub.price ?? 999);
+
+    const basePrice =
+      sub.basePrice !== undefined ? Number(sub.basePrice) : defaultCyclePrice;
+    const addonPrice = Number(sub.addonPrice || 0);
+    const totalPrice =
+      sub.price !== undefined ? Number(sub.price) : basePrice + addonPrice;
+
+    setFormData({
+      name: madrasa.name || "",
+      address: madrasa.address || "",
+      admin: madrasa.admin || "",
+      email: madrasa.email || "",
+      phone: madrasa.phone || "",
+      planId: matchedPlan?._id || sub.planId || "",
+      plan: matchedPlan?.name || sub.plan || madrasa.plan || "Basic",
+      billingCycle: cycle,
+      basePrice,
+      addonPrice,
+      price: totalPrice,
+      baseStudentLimit: Number(baseLimits.students ?? 150),
+      baseTeacherLimit: Number(baseLimits.teachers ?? 15),
+      baseStaffLimit: Number(baseLimits.staff ?? 10),
+      extraStudents: Number(addons.students || 0),
+      extraTeachers: Number(addons.teachers || 0),
+      extraStaff: Number(addons.staff || 0),
+      status: madrasa.status || "Active",
+      statusMessage: madrasa.statusMessage || "",
+      nextBillingDate: nextDate,
+    });
   }, [madrasa, plans]);
 
   const handlePlanOrCycleChange = (updatedField, value) => {
-    const updatedForm = { ...formData, [updatedField]: value };
-    const pName = updatedForm.plan.toLowerCase();
-    const cycle = updatedForm.billingCycle.toLowerCase();
-    
-    const matchedPlan = plans.find(pl => pl.name.toLowerCase() === pName) || plans[0];
-    
-    let basePrice = 999;
-    let limit = 150;
-    if (matchedPlan) {
-      basePrice = cycle === 'monthly' ? matchedPlan.priceMonthly : matchedPlan.priceYearly;
-      limit = matchedPlan.studentLimit;
-    }
+    setFormData((prev) => {
+      const nextPlanId = updatedField === "planId" ? value : prev.planId;
+      const nextCycle = updatedField === "billingCycle" ? value : prev.billingCycle;
 
-    const days = cycle === 'yearly' ? 365 : 30;
-    const futureDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const matchedPlan =
+        plans.find((pl) => String(pl._id) === String(nextPlanId)) || plans[0];
 
-    setFormData({
-      ...updatedForm,
-      price: basePrice,
-      studentLimit: limit,
-      nextBillingDate: futureDate
+      const basePrice = matchedPlan
+        ? nextCycle === "yearly"
+          ? Number(matchedPlan.priceYearly ?? 0)
+          : Number(matchedPlan.priceMonthly ?? 0)
+        : prev.basePrice;
+
+      return {
+        ...prev,
+        planId: matchedPlan?._id || nextPlanId,
+        plan: matchedPlan?.name || prev.plan,
+        billingCycle: nextCycle,
+        basePrice,
+        price: basePrice + Number(prev.addonPrice || 0),
+        baseStudentLimit: matchedPlan
+          ? Number(matchedPlan.studentLimit ?? 150)
+          : prev.baseStudentLimit,
+        baseTeacherLimit: matchedPlan
+          ? Number(matchedPlan.teacherLimit ?? 15)
+          : prev.baseTeacherLimit,
+        baseStaffLimit: matchedPlan
+          ? Number(matchedPlan.staffLimit ?? 10)
+          : prev.baseStaffLimit,
+        nextBillingDate: getFutureDueDate(nextCycle),
+      };
     });
+  };
+
+  const handleAddonChange = (fieldKey, numericVal) => {
+    setFormData((prev) => ({
+      ...prev,
+      [fieldKey]: numericVal,
+    }));
+  };
+
+  const handleAddonPriceChange = (numericVal) => {
+    setFormData((prev) => ({
+      ...prev,
+      addonPrice: numericVal,
+      price: Number(prev.basePrice || 0) + numericVal,
+    }));
+  };
+
+  const handleFieldChange = (fieldKey, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      [fieldKey]: value,
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -95,7 +187,29 @@ const EditMadrasaModal = ({ isOpen, onClose, madrasa }) => {
     setLoading(true);
 
     try {
-      await adminService.updateMadrasa(madrasa._id, formData);
+      const payload = {
+        name: formData.name,
+        address: formData.address,
+        status: formData.status,
+        statusMessage: formData.statusMessage,
+        planId: formData.planId || undefined,
+        plan: formData.plan,
+        billingCycle: formData.billingCycle,
+        addonPrice: Number(formData.addonPrice || 0),
+        price: Number(formData.price),
+        addons: {
+          students: Number(formData.extraStudents || 0),
+          teachers: Number(formData.extraTeachers || 0),
+          staff: Number(formData.extraStaff || 0),
+        },
+        studentLimit: computeEffectiveLimit(
+          formData.baseStudentLimit,
+          formData.extraStudents
+        ),
+        nextBillingDate: formData.nextBillingDate,
+      };
+
+      await adminService.updateMadrasa(madrasa._id, payload);
       setLoading(false);
       toast.success("Madrasa updated successfully!");
       onClose();
@@ -107,11 +221,16 @@ const EditMadrasaModal = ({ isOpen, onClose, madrasa }) => {
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Edit Madrasa (SaaS)">
-      <form onSubmit={handleSubmit} className="space-y-4 max-h-[80vh] overflow-y-auto px-1">
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 max-h-[80vh] overflow-y-auto px-1"
+      >
         {/* Core Info */}
         <div className="bg-gray-50/50 p-4 rounded-2xl border border-gray-100 space-y-4">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Madrasa Information</h3>
+            <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+              Madrasa Information
+            </h3>
             <CopyableMadrasaId code={madrasa?.madrasa_code} />
           </div>
           <div>
@@ -121,9 +240,11 @@ const EditMadrasaModal = ({ isOpen, onClose, madrasa }) => {
             <input
               type="text"
               required
-              className="w-full px-4 py-2 rounded-xl border border-gray-200 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm"
+              className="w-full px-4 py-2 rounded-[8px] border border-gray-200 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, name: e.target.value })
+              }
             />
           </div>
 
@@ -134,16 +255,20 @@ const EditMadrasaModal = ({ isOpen, onClose, madrasa }) => {
             <input
               type="text"
               required
-              className="w-full px-4 py-2 rounded-xl border border-gray-200 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm"
+              className="w-full px-4 py-2 rounded-[8px] border border-gray-200 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm"
               value={formData.address}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, address: e.target.value })
+              }
             />
           </div>
         </div>
 
         {/* Administrator Details */}
         <div className="bg-gray-50/50 p-4 rounded-2xl border border-gray-100 space-y-4">
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Administrator Account</h3>
+          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
+            Administrator Account
+          </h3>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -151,10 +276,9 @@ const EditMadrasaModal = ({ isOpen, onClose, madrasa }) => {
               </label>
               <input
                 type="text"
-                required
-                className="w-full px-4 py-2 rounded-xl border border-gray-200 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm"
+                disabled
+                className="w-full px-4 py-2 rounded-[8px] border border-gray-200 outline-none bg-gray-100 text-gray-500 text-sm"
                 value={formData.admin}
-                onChange={(e) => setFormData({ ...formData, admin: e.target.value })}
               />
             </div>
             <div>
@@ -163,10 +287,9 @@ const EditMadrasaModal = ({ isOpen, onClose, madrasa }) => {
               </label>
               <input
                 type="tel"
-                required
-                className="w-full px-4 py-2 rounded-xl border border-gray-200 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm"
+                disabled
+                className="w-full px-4 py-2 rounded-[8px] border border-gray-200 outline-none bg-gray-100 text-gray-500 text-sm"
                 value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
               />
             </div>
           </div>
@@ -177,108 +300,37 @@ const EditMadrasaModal = ({ isOpen, onClose, madrasa }) => {
             </label>
             <input
               type="email"
-              required
-              className="w-full px-4 py-2 rounded-xl border border-gray-200 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm"
+              disabled
+              className="w-full px-4 py-2 rounded-[8px] border border-gray-200 outline-none bg-gray-100 text-gray-500 text-sm"
               value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
             />
           </div>
         </div>
 
-        {/* SaaS Subscription Config */}
-        <div className="bg-gray-50/50 p-4 rounded-2xl border border-gray-100 space-y-4">
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">SaaS Subscription Config</h3>
-          
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1">
-                <Activity className="w-3.5 h-3.5 text-primary" /> Plan Tier
-              </label>
-              <select
-                className="w-full px-4 py-2 rounded-xl border border-gray-200 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all bg-white cursor-pointer text-sm"
-                value={formData.plan}
-                onChange={(e) => handlePlanOrCycleChange('plan', e.target.value)}
-              >
-                {plans.map(p => (
-                  <option key={p._id} value={p.name.toLowerCase()}>
-                    {p.name} ({p.studentLimit} Students)
-                  </option>
-                ))}
-                {plans.length === 0 && (
-                  <option value="basic">Basic Plan (150 Students)</option>
-                )}
-              </select>
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Billing Cycle</label>
-              <select
-                className="w-full px-4 py-2 rounded-xl border border-gray-200 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all bg-white cursor-pointer text-sm"
-                value={formData.billingCycle}
-                onChange={(e) => handlePlanOrCycleChange('billingCycle', e.target.value)}
-              >
-                <option value="monthly">Monthly Cycle</option>
-                <option value="yearly">Yearly Cycle</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1">
-                <Activity className="w-3.5 h-3.5 text-primary" /> Limit
-              </label>
-              <input
-                type="number"
-                disabled
-                className="w-full px-4 py-2 rounded-xl border border-gray-200 outline-none bg-gray-100 text-gray-500 font-semibold text-sm"
-                value={formData.studentLimit}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1">
-                <DollarSign className="w-3.5 h-3.5 text-primary" /> Price (BDT)
-              </label>
-              <input
-                type="number"
-                required
-                className="w-full px-4 py-2 rounded-xl border border-gray-200 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm"
-                value={formData.price}
-                onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
-              />
-            </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-primary" /> Due Date
-              </label>
-              <input
-                type="date"
-                required
-                className="w-full px-4 py-2 rounded-xl border border-gray-200 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-sm"
-                value={formData.nextBillingDate}
-                onChange={(e) => setFormData({ ...formData, nextBillingDate: e.target.value })}
-              />
-            </div>
-          </div>
-
-
-        </div>
+        {/* Dynamic SaaS Subscription & Per-Madrasa Add-ons */}
+        <SubscriptionConfigSection
+          plans={plans}
+          plansLoading={plansLoading}
+          formData={formData}
+          onPlanOrCycleChange={handlePlanOrCycleChange}
+          onAddonChange={handleAddonChange}
+          onAddonPriceChange={handleAddonPriceChange}
+          onFieldChange={handleFieldChange}
+        />
 
         {/* Footer Actions */}
         <div className="pt-4 flex gap-3 border-t border-gray-100">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 px-4 py-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium transition-colors cursor-pointer"
+            className="flex-1 px-4 py-2 rounded-[8px] border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="flex-1 bg-primary hover:bg-primary-dark text-white rounded-xl font-medium shadow-lg shadow-primary/25 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+            className="flex-1 bg-primary hover:bg-primary-dark text-white rounded-[8px] font-medium shadow-lg shadow-primary/25 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
           >
             {loading ? (
               <Loader2 className="w-5 h-5 animate-spin" />

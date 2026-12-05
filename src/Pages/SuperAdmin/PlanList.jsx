@@ -17,7 +17,9 @@ import {
   EyeOff,
   Sparkles,
   ListOrdered,
-  X
+  X,
+  GraduationCap,
+  UserCheck
 } from "lucide-react";
 import adminService from "../../services/adminService";
 import toast from "react-hot-toast";
@@ -25,7 +27,9 @@ import {
   PLAN_ICON_OPTIONS,
   getPlanIcon,
   formatBanglaPrice,
-  getYearlyMonthlyRate
+  getYearlyMonthlyRate,
+  formatLimitLabel,
+  isUnlimitedLimit
 } from "../../utils/planUtils";
 
 const INITIAL_FORM = {
@@ -33,6 +37,8 @@ const INITIAL_FORM = {
   priceMonthly: "",
   priceYearly: "",
   studentLimit: "",
+  teacherLimit: "",
+  staffLimit: "",
   description: "",
   featuresText: "",
   icon: "Rocket",
@@ -88,6 +94,8 @@ const PlanList = () => {
       priceMonthly: plan.priceMonthly ?? "",
       priceYearly: plan.priceYearly ?? "",
       studentLimit: plan.studentLimit ?? "",
+      teacherLimit: plan.teacherLimit ?? 10,
+      staffLimit: plan.staffLimit ?? 5,
       description: plan.description || "",
       featuresText: Array.isArray(plan.features) ? plan.features.join("\n") : "",
       icon: plan.icon || "Rocket",
@@ -113,6 +121,8 @@ const PlanList = () => {
         priceMonthly: Number(formData.priceMonthly),
         priceYearly: Number(formData.priceYearly),
         studentLimit: Number(formData.studentLimit),
+        teacherLimit: Number(formData.teacherLimit === "" ? 10 : formData.teacherLimit),
+        staffLimit: Number(formData.staffLimit === "" ? 5 : formData.staffLimit),
         description: formData.description.trim(),
         features: formData.featuresText
           .split("\n")
@@ -277,7 +287,15 @@ const PlanList = () => {
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <span className="bg-slate-100 text-slate-600 text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1">
                         <Users className="w-3 h-3 text-[#1C7D5A]" />
-                        {plan.studentLimit} Limit
+                        {formatLimitLabel(plan.studentLimit)} S
+                      </span>
+                      <span className="bg-slate-100 text-slate-600 text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1">
+                        <GraduationCap className="w-3 h-3 text-[#1C7D5A]" />
+                        {formatLimitLabel(plan.teacherLimit ?? 10)} T
+                      </span>
+                      <span className="bg-slate-100 text-slate-600 text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1">
+                        <UserCheck className="w-3 h-3 text-[#1C7D5A]" />
+                        {formatLimitLabel(plan.staffLimit ?? 5)} St
                       </span>
                       <button
                         type="button"
@@ -492,38 +510,69 @@ const PlanList = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1 flex items-center gap-1">
-                      <Users className="w-3.5 h-3.5 text-[#1C7D5A]" /> Student Limit
-                    </label>
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      placeholder="150"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
-                      value={formData.studentLimit}
-                      onChange={(e) =>
-                        setFormData({ ...formData, studentLimit: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1 flex items-center gap-1">
-                      <AlignLeft className="w-3.5 h-3.5 text-[#1C7D5A]" /> Subtitle / Description
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="ছোট প্রতিষ্ঠানের জন্য"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
-                      value={formData.description}
-                      onChange={(e) =>
-                        setFormData({ ...formData, description: e.target.value })
-                      }
-                    />
-                  </div>
+                {/* Capacity Quotas (Students / Teachers / Staff) */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[
+                    { key: "studentLimit", label: "Student Limit", Icon: Users, placeholder: "150" },
+                    { key: "teacherLimit", label: "Teacher Limit", Icon: GraduationCap, placeholder: "10" },
+                    { key: "staffLimit", label: "Staff Limit", Icon: UserCheck, placeholder: "5" }
+                  ].map(({ key, label, Icon, placeholder }) => {
+                    const isUnl = isUnlimitedLimit(formData[key]);
+                    return (
+                      <div key={key} className="bg-slate-50/70 p-2.5 rounded-xl border border-slate-200/80 space-y-1.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
+                            <Icon className="w-3.5 h-3.5 text-[#1C7D5A]" /> {label}
+                          </label>
+                          <label className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#1C7D5A] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isUnl}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  [key]: e.target.checked ? -1 : placeholder
+                                })
+                              }
+                              className="w-3 h-3 accent-[#1C7D5A] cursor-pointer"
+                            />
+                            Unl.
+                          </label>
+                        </div>
+                        <input
+                          type="number"
+                          required
+                          min={-1}
+                          disabled={isUnl}
+                          placeholder={placeholder}
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm disabled:bg-slate-100 disabled:text-slate-400"
+                          value={isUnl ? "" : formData[key]}
+                          onChange={(e) =>
+                            setFormData({ ...formData, [key]: e.target.value })
+                          }
+                        />
+                        {isUnl && (
+                          <p className="text-[10px] font-semibold text-[#1C7D5A]">Unlimited (-1)</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1 flex items-center gap-1">
+                    <AlignLeft className="w-3.5 h-3.5 text-[#1C7D5A]" /> Subtitle / Description
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="ছোট প্রতিষ্ঠানের জন্য"
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
+                    value={formData.description}
+                    onChange={(e) =>
+                      setFormData({ ...formData, description: e.target.value })
+                    }
+                  />
                 </div>
 
                 {/* Icon selector */}

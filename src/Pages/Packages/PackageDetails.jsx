@@ -137,6 +137,7 @@ const COMPARISON_CATEGORIES = [
     features: [
       {
         title: "শিক্ষক ও স্টাফ ইউজার একাউন্ট",
+        isStaffLimit: true,
         basic: "৫ জন",
         standard: "১৫ জন",
         premium: "আনলিমিটেড",
@@ -340,6 +341,14 @@ const getStudentLimitLabel = (pkg, suffix = "পর্যন্ত") => {
 const getComparisonCellValue = (item, pkg, allPlans) => {
   if (item.isStudentLimit && pkg?.studentLimit !== undefined) {
     return getStudentLimitLabel(pkg, "");
+  }
+  if (item.isStaffLimit && (pkg?.teacherLimit !== undefined || pkg?.staffLimit !== undefined)) {
+    const t = Number(pkg.teacherLimit);
+    const s = Number(pkg.staffLimit);
+    const tLabel = t === -1 ? "আনলিমিটেড" : `${toBanglaDigits(Number.isFinite(t) ? t : 10)} শিক্ষক`;
+    const sLabel = s === -1 ? "আনলিমিটেড" : `${toBanglaDigits(Number.isFinite(s) ? s : 5)} স্টাফ`;
+    if (t === -1 && s === -1) return "আনলিমিটেড";
+    return `${tLabel} + ${sLabel}`;
   }
   const tier = resolvePlanTier(pkg, allPlans);
   return item[tier];

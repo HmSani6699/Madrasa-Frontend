@@ -75,3 +75,51 @@ export const orderPlansWithPopularMiddle = (plans = []) => {
     ...remainingPlans.slice(middleIndex),
   ];
 };
+
+const PLAN_ALIAS_GROUPS = [
+  ["basic", "বেসিক"],
+  ["standard", "স্ট্যান্ডার্ড"],
+  ["premium", "প্রিমিয়াম", "প্রিমিয়াম"],
+];
+
+export const isUnlimitedLimit = (value) => Number(value) === -1;
+
+export const formatLimitLabel = (value, unit = "") => {
+  if (isUnlimitedLimit(value)) return "Unlimited";
+  const num = Number(value);
+  const display = Number.isFinite(num) ? num : 0;
+  return unit ? `${display} ${unit}` : `${display}`;
+};
+
+export const computeEffectiveLimit = (baseLimit, addonCount = 0) => {
+  const base = Number(baseLimit);
+  if (base === -1) return -1;
+  const safeBase = Number.isFinite(base) && base >= 0 ? Math.floor(base) : 0;
+  const safeAddon = Number.isFinite(Number(addonCount)) && Number(addonCount) > 0
+    ? Math.floor(Number(addonCount))
+    : 0;
+  return safeBase + safeAddon;
+};
+
+export const matchPlanFromList = (plans = [], { planId, plan } = {}) => {
+  if (!Array.isArray(plans) || plans.length === 0) return null;
+  if (planId) {
+    const byId = plans.find((p) => String(p._id) === String(planId));
+    if (byId) return byId;
+  }
+  const norm = String(plan || "").trim().toLowerCase();
+  if (!norm) return plans[0];
+
+  const candidates = new Set([norm]);
+  for (const group of PLAN_ALIAS_GROUPS) {
+    if (group.includes(norm)) {
+      group.forEach((a) => candidates.add(a));
+    }
+  }
+
+  return (
+    plans.find((p) => candidates.has(String(p.slug || "").trim().toLowerCase())) ||
+    plans.find((p) => candidates.has(String(p.name || "").trim().toLowerCase())) ||
+    plans[0]
+  );
+};
