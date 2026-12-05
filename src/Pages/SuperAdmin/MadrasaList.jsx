@@ -341,9 +341,9 @@ const MadrasaList = () => {
       {/* Main Table Card */}
       <div className="">
         {/* Toolbar inside card */}
-        <div className="p-4 sm:px-6 border-b border-gray-100 bg-gray-50/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="mb-[20px] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Status Pills */}
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-gray-100/90 border border-gray-200/60 w-fit">
+          <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-full bg-white border border-primary/15 shadow-xs w-fit">
             {[
               { key: "All", label: "All", count: counts.All },
               { key: "Active", label: "Active", count: counts.Active },
@@ -356,14 +356,16 @@ const MadrasaList = () => {
                   key={tab.key}
                   type="button"
                   onClick={() => setStatusFilter(tab.key)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${active
-                    ? "bg-white text-gray-900 shadow-xs"
-                    : "text-gray-500 hover:text-gray-800"
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${active
+                    ? "bg-primary text-white shadow-sm shadow-primary/25"
+                    : "text-primary-dark/75 hover:text-primary hover:bg-primary-light/70"
                     }`}
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`px-1.5 py-0.2 rounded-md text-[10px] font-bold ${active ? "bg-primary/10 text-primary" : "bg-gray-200/70 text-gray-600"
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-none ${active
+                      ? "bg-white/20 text-white"
+                      : "bg-primary-light text-primary"
                       }`}
                   >
                     {tab.count}
