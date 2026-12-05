@@ -55,7 +55,7 @@ const DuesAndActivitySection = ({
       case "fee":
         return {
           icon: Wallet,
-          cls: "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]",
+          cls: "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#156346]",
         };
       case "income":
         return {
@@ -70,7 +70,7 @@ const DuesAndActivitySection = ({
       case "admission":
         return {
           icon: UserPlus,
-          cls: "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]",
+          cls: "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#156346]",
         };
       case "donation":
         return {
@@ -121,7 +121,7 @@ const DuesAndActivitySection = ({
 
               <Link
                 to="/admin/accounting/report/due-fees"
-                className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline inline-flex items-center gap-0.5"
+                className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#156346] hover:underline inline-flex items-center gap-0.5"
               >
                 বিস্তারিত <ChevronRight className="w-3.5 h-3.5" />
               </Link>
@@ -210,7 +210,7 @@ const DuesAndActivitySection = ({
                 </div>
                 <Link
                   to="/admin/accounting/report/due-fees"
-                  className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline inline-flex items-center gap-0.5"
+                  className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#156346] hover:underline inline-flex items-center gap-0.5"
                 >
                   সব দেখুন <ChevronRight className="w-3.5 h-3.5" />
                 </Link>
@@ -239,13 +239,12 @@ const DuesAndActivitySection = ({
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span
-                              className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
-                                idx === 0
-                                  ? "bg-[#123628] text-[#EAB33C]"
-                                  : idx < 3
-                                    ? "bg-[#EAB33C] text-[#123628]"
-                                    : "bg-slate-100 dark:bg-slate-800 text-fg-muted"
-                              }`}
+                              className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${idx === 0
+                                ? "bg-[#123628] text-[#EAB33C]"
+                                : idx < 3
+                                  ? "bg-[#EAB33C] text-[#123628]"
+                                  : "bg-slate-100 dark:bg-slate-800 text-fg-muted"
+                                }`}
                             >
                               {formatBnNumber(idx + 1)}
                             </span>
@@ -291,7 +290,7 @@ const DuesAndActivitySection = ({
           <div className="xl:col-span-6 bg-surface border border-border rounded-2xl shadow-xs p-5">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#156346] flex items-center justify-center shrink-0">
                   <UserPlus className="w-4.5 h-4.5" />
                 </div>
                 <div>
@@ -303,7 +302,7 @@ const DuesAndActivitySection = ({
               </div>
               <Link
                 to="/admin/student/list"
-                className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline inline-flex items-center gap-0.5"
+                className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#156346] hover:underline inline-flex items-center gap-0.5"
               >
                 সব দেখুন <ChevronRight className="w-3.5 h-3.5" />
               </Link>
@@ -359,11 +358,10 @@ const DuesAndActivitySection = ({
                         </div>
                       </div>
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 border ${
-                          statusLower === "pending"
-                            ? "bg-[#fef8eb] text-[#9a6e14] border-[#EAB33C]/40 dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]"
-                            : "bg-[#e8f5f0] text-[#1C7D5A] border-[#1C7D5A]/25 dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]"
-                        }`}
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 border ${statusLower === "pending"
+                          ? "bg-[#fdac03] text-[#9a6e14] border-[#EAB33C]/40 dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]"
+                          : "bg-[#fdac03] text-[#1C7D5A] border-[#1C7D5A]/25 dark:bg-[#1C7D5A]/20 dark:text-[#156346]"
+                          }`}
                       >
                         {statusLabel}
                       </span>
@@ -390,7 +388,7 @@ const DuesAndActivitySection = ({
               </div>
               <Link
                 to="/admin/accounting/report/free-collection"
-                className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline inline-flex items-center gap-0.5"
+                className="text-xs font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#156346] hover:underline inline-flex items-center gap-0.5"
               >
                 সব দেখুন <ChevronRight className="w-3.5 h-3.5" />
               </Link>
@@ -435,7 +433,7 @@ const DuesAndActivitySection = ({
                           {formatBDT(pay.amount)}
                         </td>
                         <td className="py-2.5 pl-2 pr-2 text-right whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] border border-[#1C7D5A]/25 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#156346] border border-[#1C7D5A]/25 text-[10px] font-bold">
                             {pay.status}
                           </span>
                         </td>
@@ -464,7 +462,7 @@ const DuesAndActivitySection = ({
                 </div>
                 <Link
                   to="/admin/exam/schedule"
-                  className="text-[11px] font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline"
+                  className="text-[11px] font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#156346] hover:underline"
                 >
                   রুটিন
                 </Link>
@@ -493,11 +491,10 @@ const DuesAndActivitySection = ({
                         </p>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                          ex.status === "Ongoing"
-                            ? "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]"
-                            : "bg-[#fef8eb] text-[#9a6e14] dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]"
-                        }`}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${ex.status === "Ongoing"
+                          ? "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#156346]"
+                          : "bg-[#fef8eb] text-[#9a6e14] dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]"
+                          }`}
                       >
                         {ex.status === "Ongoing" ? "চলমান" : "নির্ধারিত"}
                       </span>
@@ -513,7 +510,7 @@ const DuesAndActivitySection = ({
             <div>
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#156346] flex items-center justify-center shrink-0">
                     <Bell className="w-4 h-4" />
                   </div>
                   <h3 className="text-sm font-bold text-[#123628] dark:text-fg-main">
@@ -522,7 +519,7 @@ const DuesAndActivitySection = ({
                 </div>
                 <Link
                   to="/admin/sms-portal"
-                  className="text-[11px] font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#6ee7b7] hover:underline"
+                  className="text-[11px] font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#156346] hover:underline"
                 >
                   বার্তা পাঠান
                 </Link>
@@ -551,11 +548,10 @@ const DuesAndActivitySection = ({
                         </p>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                          n.priority === "high"
-                            ? "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400"
-                            : "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]"
-                        }`}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${n.priority === "high"
+                          ? "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400"
+                          : "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#156346]"
+                          }`}
                       >
                         {n.type}
                       </span>
@@ -578,7 +574,7 @@ const DuesAndActivitySection = ({
                     লাইভ অ্যাক্টিভিটি
                   </h3>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] text-[10px] font-bold border border-[#1C7D5A]/20">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#156346] text-[10px] font-bold border border-[#1C7D5A]/20">
                   সাম্প্রতিক
                 </span>
               </div>

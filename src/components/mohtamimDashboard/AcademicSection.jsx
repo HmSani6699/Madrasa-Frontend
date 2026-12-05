@@ -121,7 +121,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
         <div className="xl:col-span-8 bg-surface border border-border rounded-2xl shadow-xs p-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
             <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#156346] flex items-center justify-center shrink-0">
                 <CalendarCheck className="w-4.5 h-4.5" />
               </div>
               <div>
@@ -134,7 +134,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
 
             <Link
               to="/admin/attendance/student"
-              className="px-3.5 py-1.5 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 border border-[#1C7D5A]/25 text-xs font-bold text-[#1C7D5A] dark:text-[#6ee7b7] hover:bg-[#1C7D5A] hover:text-white transition-colors self-start sm:self-center"
+              className="px-3.5 py-1.5 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 border border-[#1C7D5A]/25 text-xs font-bold text-[#1C7D5A] dark:text-[#156346] hover:bg-[#1C7D5A] hover:text-white transition-colors self-start sm:self-center"
             >
               আজকের হাজিরা নিন
             </Link>
@@ -228,18 +228,16 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
                 <button
                   type="button"
                   onClick={() => setRatioMode("gender")}
-                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
-                    ratioMode === "gender" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-[#123628]"
-                  }`}
+                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${ratioMode === "gender" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-[#123628]"
+                    }`}
                 >
                   লিঙ্গ
                 </button>
                 <button
                   type="button"
                   onClick={() => setRatioMode("residential")}
-                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
-                    ratioMode === "residential" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-[#123628]"
-                  }`}
+                  className={`px-2 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${ratioMode === "residential" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-[#123628]"
+                    }`}
                 >
                   আবাসিক
                 </button>

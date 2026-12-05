@@ -28,48 +28,42 @@ const QUICK_ACTIONS = [
     hint: "নতুন রসিদ তৈরি",
     to: "/admin/accounting/fees/collect",
     icon: Wallet,
-    iconWrap:
-      "bg-[#e8f5f0] text-[#1C7D5A] group-hover:bg-[#1C7D5A] group-hover:text-white dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]",
+    iconWrap: "bg-[#1C7D5A] text-white",
   },
   {
     label: "ছাত্র ভর্তি",
     hint: "নতুন শিক্ষার্থী নিবন্ধন",
     to: "/admin/admission/create",
     icon: UserPlus,
-    iconWrap:
-      "bg-[#fef8eb] text-[#c99327] group-hover:bg-[#EAB33C] group-hover:text-[#123628] dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]",
+    iconWrap: "bg-[#EAB33C] text-[#123628]",
   },
   {
     label: "দৈনিক হাজিরা",
     hint: "আজকের উপস্থিতি",
     to: "/admin/attendance/student",
     icon: UserCheck,
-    iconWrap:
-      "bg-[#e8f5f0] text-[#1C7D5A] group-hover:bg-[#1C7D5A] group-hover:text-white dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]",
+    iconWrap: "bg-[#1C7D5A] text-white",
   },
   {
     label: "এসএমএস ও নোটিশ",
     hint: "অভিভাবক বার্তা",
     to: "/admin/sms-portal",
     icon: MessageSquare,
-    iconWrap:
-      "bg-[#123628]/8 text-[#123628] group-hover:bg-[#123628] group-hover:text-[#EAB33C] dark:bg-[#1C7D5A]/25 dark:text-[#e8f5f0]",
+    iconWrap: "bg-[#123628] text-[#EAB33C]",
   },
   {
     label: "আর্থিক রিপোর্ট",
     hint: "আয়-ব্যয় হিসাব",
     to: "/admin/accounting/report/income-expense",
     icon: FileBarChart,
-    iconWrap:
-      "bg-[#fef8eb] text-[#c99327] group-hover:bg-[#EAB33C] group-hover:text-[#123628] dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]",
+    iconWrap: "bg-[#EAB33C] text-[#123628]",
   },
   {
     label: "প্রতিষ্ঠান সেটিংস",
     hint: "মাদ্রাসা প্রোফাইল",
     to: "/admin/settings/profile",
     icon: Settings,
-    iconWrap:
-      "bg-[#123628]/8 text-[#123628] group-hover:bg-[#123628] group-hover:text-[#EAB33C] dark:bg-[#1C7D5A]/25 dark:text-[#e8f5f0]",
+    iconWrap: "bg-[#123628] text-[#EAB33C]",
   },
 ];
 
@@ -342,7 +336,7 @@ const AdminDashboard = () => {
                 <Icon className="w-5 h-5" />
               </div>
               <div>
-                <span className="block text-xs font-bold text-[#123628] dark:text-fg-main group-hover:text-[#1C7D5A] dark:group-hover:text-[#EAB33C] transition-colors">
+                <span className="block text-xs font-bold text-[#1C7D5A] dark:text-[#EAB33C] transition-colors">
                   {action.label}
                 </span>
                 <span className="block text-[10px] text-fg-muted mt-0.5">{action.hint}</span>

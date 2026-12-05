@@ -33,6 +33,7 @@ const Navbar = ({ onMenuClick }) => {
   const navigate = useNavigate();
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState("");
 
   const dropdownRef = useRef(null);
 
@@ -342,8 +343,13 @@ const Navbar = ({ onMenuClick }) => {
             className="relative cursor-pointer group"
           >
             <div className="w-10 h-10 rounded-xl overflow-hidden border-2 border-border group-hover:border-primary/30 transition-all shadow-sm">
-              {userAvatar ? (
-                <img src={userAvatar} alt={userName || "User"} className="w-full h-full object-cover" />
+              {userAvatar && failedAvatarSrc !== userAvatar ? (
+                <img
+                  src={userAvatar}
+                  alt={userName || "User"}
+                  onError={() => setFailedAvatarSrc(userAvatar)}
+                  className="w-full h-full object-cover"
+                />
               ) : (
                 <div className="w-full h-full bg-primary/10 flex items-center justify-center text-primary font-bold">
                   {userName?.[0] || 'U'}

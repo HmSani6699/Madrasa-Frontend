@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import demoService from "../../../services/demoService";
 
-const OFFICIAL_WHATSAPP_NUMBER = "8801986544021";
+const OFFICIAL_WHATSAPP_NUMBER = "8801830630365";
 
 // ডিফল্ট ডেমো ভিডিও কনফিগারেশন (ডেমো পেজের মতো)
 const DEFAULT_DEMO_VIDEO = {
@@ -175,7 +175,7 @@ const Banner = () => {
           {/* ====== 4. MAIN HERO HEADING ====== */}
           <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-[4.2rem] font-black text-slate-900 tracking-tight font-bangla leading-[1.18] sm:leading-[1.15] max-w-5xl mx-auto mt-3">
             আধুনিক{" "}
-            <span className="text-[#d97706] inline-block drop-shadow-xs">
+            <span className="text-[#fcad02] inline-block drop-shadow-xs">
               মাদ্রাসা
             </span>{" "}
             ব্যবস্থাপনা

@@ -24,9 +24,12 @@ import {
   Tag,
   DollarSign,
   Image as ImageIcon,
-  ListOrdered
+  ListOrdered,
+  Upload,
+  Loader2
 } from "lucide-react";
 import adminService from "../../services/adminService";
+import { compressImageFile } from "../../utils/imageUpload";
 import { toast } from "react-hot-toast";
 
 const ICON_MAP = {
@@ -77,6 +80,7 @@ const AdditionalServicesSettings = () => {
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
 
   // Delete Confirmation State
   const [deletingService, setDeletingService] = useState(null);
@@ -130,8 +134,8 @@ const AdditionalServicesSettings = () => {
       category: service.category || "ডিজিটাল মিডিয়া ও মার্কেটিং",
       shortDesc: service.shortDesc || "",
       description: service.description || "",
-      features: Array.isArray(service.features) && service.features.length > 0 
-        ? [...service.features] 
+      features: Array.isArray(service.features) && service.features.length > 0
+        ? [...service.features]
         : ["", ""],
       price: service.price || "",
       badge: service.badge || "",
@@ -156,6 +160,27 @@ const AdditionalServicesSettings = () => {
   const handleRemoveFeature = (index) => {
     const updated = formData.features.filter((_, i) => i !== index);
     setFormData({ ...formData, features: updated.length > 0 ? updated : [""] });
+  };
+
+  const handleImageUpload = async (file) => {
+    if (!file) return;
+    try {
+      setIsUploadingImage(true);
+      const compressed = await compressImageFile(file, {
+        maxWidth: 1200,
+        maxHeight: 800,
+        maxBytes: 450 * 1024
+      });
+      if (compressed) {
+        setFormData((prev) => ({ ...prev, image: compressed }));
+        toast.success("ছবি সফলভাবে যুক্ত হয়েছে");
+      }
+    } catch (err) {
+      console.error("Image upload error:", err);
+      toast.error(err?.message || "ছবি আপলোড করতে সমস্যা হয়েছে");
+    } finally {
+      setIsUploadingImage(false);
+    }
   };
 
   const handleSubmitForm = async (e) => {
@@ -246,9 +271,9 @@ const AdditionalServicesSettings = () => {
   const uniqueCategories = Array.from(new Set(services.map((s) => s.category).filter(Boolean))).length;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto font-bangla">
+    <div className="space-y-6 max-w-7xl mx-auto font-bangla">
       {/* Top Header Card */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+      <div className="flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
@@ -258,14 +283,12 @@ const AdditionalServicesSettings = () => {
               অতিরিক্ত সেবা ও প্রোডাক্টস সেটিংস
             </h1>
           </div>
-          <p className="text-slate-500 text-sm">
-            সফটওয়্যারের পাশাপাশি ভর্তি প্রচার ভিডিও, স্টুডেন্ট আইডি কার্ড, কাস্টমাইজড খাতা, পিওএস মেশিন ও অন্যান্য সামগ্রী ম্যানেজ করুন
-          </p>
+
         </div>
 
         <button
           onClick={handleOpenCreateModal}
-          className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-medium rounded-xl shadow-sm hover:shadow-md transition-all cursor-pointer"
+          className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-medium rounded-[8px] shadow-sm hover:shadow-md transition-all cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>নতুন সেবা যোগ করুন</span>
@@ -324,7 +347,7 @@ const AdditionalServicesSettings = () => {
             placeholder="সেবার নাম, ক্যাটাগরি বা বিবরণ দিয়ে খুঁজুন..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500 focus:bg-white transition-colors"
+            className="w-full pl-9 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-[8px] focus:outline-none focus:border-emerald-500 focus:bg-white transition-colors"
           />
         </form>
 
@@ -333,7 +356,7 @@ const AdditionalServicesSettings = () => {
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500 text-slate-700 cursor-pointer"
+            className="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-[8px] focus:outline-none focus:border-emerald-500 text-slate-700 cursor-pointer"
           >
             <option value="all">সকল ক্যাটাগরি</option>
             {CATEGORIES.map((cat) => (
@@ -347,7 +370,7 @@ const AdditionalServicesSettings = () => {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500 text-slate-700 cursor-pointer"
+            className="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-[8px] focus:outline-none focus:border-emerald-500 text-slate-700 cursor-pointer"
           >
             <option value="all">সকল স্ট্যাটাস</option>
             <option value="active">সক্রিয়</option>
@@ -409,11 +432,10 @@ const AdditionalServicesSettings = () => {
             return (
               <div
                 key={service._id}
-                className={`bg-white rounded-2xl border transition-all duration-200 overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md ${
-                  service.isActive
-                    ? "border-slate-200/80 hover:border-emerald-300"
-                    : "border-slate-200 opacity-75 bg-slate-50/50"
-                }`}
+                className={`bg-white rounded-2xl border transition-all duration-200 overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md ${service.isActive
+                  ? "border-slate-200/80 hover:border-emerald-300"
+                  : "border-slate-200 opacity-75 bg-slate-50/50"
+                  }`}
               >
                 <div>
                   {/* Card Media Header */}
@@ -500,14 +522,12 @@ const AdditionalServicesSettings = () => {
                     <button
                       type="button"
                       onClick={() => handleToggleStatus(service)}
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        service.isActive ? "bg-emerald-600" : "bg-slate-300"
-                      }`}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${service.isActive ? "bg-emerald-600" : "bg-slate-300"
+                        }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                          service.isActive ? "translate-x-5" : "translate-x-0"
-                        }`}
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${service.isActive ? "translate-x-5" : "translate-x-0"
+                          }`}
                       />
                     </button>
                     <span className="text-xs font-medium text-slate-500">
@@ -576,7 +596,7 @@ const AdditionalServicesSettings = () => {
                   placeholder="যেমন: ভর্তি প্রচারণা ভিডিও / স্মার্ট আইডি কার্ড"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-[8px] focus:outline-none focus:border-emerald-500 focus:bg-white"
                 />
               </div>
 
@@ -587,7 +607,7 @@ const AdditionalServicesSettings = () => {
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 text-slate-700"
+                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-[8px] focus:outline-none focus:border-emerald-500 text-slate-700"
                   >
                     {CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -606,7 +626,7 @@ const AdditionalServicesSettings = () => {
                     placeholder="যেমন: জনপ্রিয়, হট সার্ভিস, নতুন"
                     value={formData.badge}
                     onChange={(e) => setFormData({ ...formData, badge: e.target.value })}
-                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-[8px] focus:outline-none focus:border-emerald-500 focus:bg-white"
                   />
                 </div>
               </div>
@@ -622,7 +642,7 @@ const AdditionalServicesSettings = () => {
                     placeholder="যেমন: শুরু মাত্র ৩,০০০৳ থেকে / আলোচনা সাপেক্ষে"
                     value={formData.price}
                     onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-[8px] focus:outline-none focus:border-emerald-500 focus:bg-white"
                   />
                 </div>
 
@@ -635,7 +655,7 @@ const AdditionalServicesSettings = () => {
                     min="1"
                     value={formData.order}
                     onChange={(e) => setFormData({ ...formData, order: parseInt(e.target.value) || 1 })}
-                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                    className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-[8px] focus:outline-none focus:border-emerald-500 focus:bg-white"
                   />
                 </div>
               </div>
@@ -654,11 +674,10 @@ const AdditionalServicesSettings = () => {
                         key={iconKey}
                         type="button"
                         onClick={() => setFormData({ ...formData, icon: iconKey })}
-                        className={`flex flex-col items-center justify-center p-2 rounded-xl border text-xs transition-all cursor-pointer ${
-                          isSelected
-                            ? "border-emerald-500 bg-emerald-50 text-emerald-700 font-bold shadow-xs"
-                            : "border-slate-200 hover:bg-slate-50 text-slate-600"
-                        }`}
+                        className={`flex flex-col items-center justify-center p-2 rounded-xl border text-xs transition-all cursor-pointer ${isSelected
+                          ? "border-emerald-500 bg-emerald-50 text-emerald-700 font-bold shadow-xs"
+                          : "border-slate-200 hover:bg-slate-50 text-slate-600"
+                          }`}
                       >
                         <CurrIcon className="w-5 h-5 mb-1" />
                         <span className="text-[10px] truncate max-w-full">{iconKey}</span>
@@ -678,7 +697,7 @@ const AdditionalServicesSettings = () => {
                   placeholder="যেমন: নতুন শিক্ষাবর্ষে শিক্ষার্থী ভর্তির সংখ্যা বাড়াতে আকর্ষণীয় ভিডিও"
                   value={formData.shortDesc}
                   onChange={(e) => setFormData({ ...formData, shortDesc: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-[8px] focus:outline-none focus:border-emerald-500 focus:bg-white"
                 />
               </div>
 
@@ -692,33 +711,83 @@ const AdditionalServicesSettings = () => {
                   placeholder="এই সেবা বা প্রোডাক্টের বিস্তারিত বিবরণ লিখুন..."
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white resize-none"
+                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-[8px] focus:outline-none focus:border-emerald-500 focus:bg-white resize-none"
                 />
               </div>
 
-              {/* Image URL */}
+              {/* Direct Image Upload */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  ছবি বা ব্যানারের লিঙ্ক (Image URL)
+                  ছবি বা ব্যানার আপলোড করুন
                 </label>
-                <input
-                  type="url"
-                  placeholder="https://images.unsplash.com/photo-..."
-                  value={formData.image}
-                  onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                />
-                {formData.image && (
-                  <div className="mt-2 w-full h-32 rounded-xl overflow-hidden border border-slate-200 relative bg-slate-100">
-                    <img
-                      src={formData.image}
-                      alt="Preview"
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.target.style.display = "none";
+
+                {formData.image ? (
+                  <div className="space-y-2.5">
+                    <div className="w-full h-40 rounded-[8px] overflow-hidden border border-slate-200 relative bg-slate-100">
+                      <img
+                        src={formData.image}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          e.target.style.display = "none";
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setFormData((prev) => ({ ...prev, image: "" }))}
+                        title="ছবি সরান"
+                        className="absolute top-2 right-2 p-1.5 rounded-[8px] bg-white/90 hover:bg-red-50 text-red-600 shadow-sm border border-slate-200 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <label className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-50 hover:bg-emerald-50 border border-dashed border-slate-300 hover:border-emerald-500 rounded-[8px] text-xs font-semibold text-slate-600 hover:text-emerald-700 transition-colors cursor-pointer">
+                      {isUploadingImage ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                      ) : (
+                        <Upload className="w-4 h-4" />
+                      )}
+                      <span>{isUploadingImage ? "ছবি প্রসেস হচ্ছে..." : "অন্য ছবি পরিবর্তন করুন"}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={isUploadingImage}
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          handleImageUpload(file);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
+                ) : (
+                  <label className="flex flex-col items-center justify-center w-full h-36 px-4 bg-slate-50 hover:bg-emerald-50/40 border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-[8px] cursor-pointer transition-colors">
+                    <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mb-2">
+                      {isUploadingImage ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : (
+                        <ImageIcon className="w-5 h-5" />
+                      )}
+                    </div>
+                    <span className="text-xs font-bold text-slate-700">
+                      {isUploadingImage ? "ছবি প্রসেস হচ্ছে..." : "ডিভাইস থেকে সরাসরি ছবি নির্বাচন করুন"}
+                    </span>
+                    <span className="text-[11px] text-slate-400 mt-0.5">
+                      PNG, JPG, WEBP ফরম্যাট সাপোর্টেড
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={isUploadingImage}
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        handleImageUpload(file);
+                        e.target.value = "";
                       }}
                     />
-                  </div>
+                  </label>
                 )}
               </div>
 
@@ -745,7 +814,7 @@ const AdditionalServicesSettings = () => {
                         placeholder={`ফিচার ${index + 1}: যেমন- ওয়াটারপ্রুফ টেকসই ডিজাইন`}
                         value={feat}
                         onChange={(e) => handleFeatureChange(index, e.target.value)}
-                        className="flex-1 px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-500 focus:bg-white"
+                        className="flex-1 px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-[8px] focus:outline-none focus:border-emerald-500 focus:bg-white"
                       />
                       {formData.features.length > 1 && (
                         <button
@@ -786,7 +855,7 @@ const AdditionalServicesSettings = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isUploadingImage}
                   className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-medium rounded-xl shadow-xs cursor-pointer"
                 >
                   <Save className="w-4 h-4" />

@@ -8,6 +8,9 @@ const endpoints = {
   additionalServices: {
     publicList: '/additional-services',
   },
+  plans: {
+    publicList: '/plans',
+  },
   demo: {
     submit: '/demo-request',
     video: '/demo-request/video',
@@ -19,9 +22,15 @@ const endpoints = {
     me: '/auth/v1/me',
   },
   admin: {
+    dashboard: '/super-admin/v1/dashboard',
+    settings: '/super-admin/v1/settings',
+    updateProfile: '/super-admin/v1/settings/profile',
+    changePassword: '/super-admin/v1/settings/password',
+    updateSystemSettings: '/super-admin/v1/settings/system',
     users: '/v1/users',
     madrasas: '/super-admin/v1/madrasas',
     plans: '/super-admin/v1/plans',
+    togglePlanStatus: (id) => `/super-admin/v1/plans/${id}/status`,
     smsRecharges: '/super-admin/v1/sms/recharges',
     smsRates: '/super-admin/v1/sms/rates',
     demoRequests: '/super-admin/v1/demo-requests',

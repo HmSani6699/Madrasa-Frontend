@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
 import { User, Lock, ArrowRight, ArrowLeft, Loader2 } from "lucide-react";
+import logo from "../../../public/weblogo.backup.png"
 
 const Login = () => {
   const { login } = useAuth();
@@ -44,15 +45,20 @@ const Login = () => {
   };
 
   return (
-    <div className="glass p-8 rounded-2xl shadow-xl border border-white/50">
-      <div className="text-center mb-8">
-        <h1 className="text-3xl font-bold text-primary-dark mb-2">
-          Welcome Back
+    <div className="glass p-8 rounded-[12px] shadow-xl border border-white/50">
+      <div className="text-center mb-[20px]">
+
+        <div className="flex items-center justify-center mb-[10px]">
+          <img src={logo} alt="" className="w-[260px]" />
+        </div>
+
+
+        <h1 className="text-[18px] font-bold text-[#fdac03]">
+          Log In
         </h1>
-        <p className="text-gray-500">Sign in to your Qawmi Madrasa account</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Email or Phone Number

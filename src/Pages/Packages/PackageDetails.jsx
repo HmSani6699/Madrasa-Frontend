@@ -1,50 +1,47 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
-  Rocket,
-  Sparkles,
-  Crown,
   Check,
   X as CrossIcon,
   ArrowRight,
   PhoneCall,
   MessageCircle,
-  HelpCircle,
   ChevronDown,
   ChevronUp,
-  ShieldCheck,
-  Building2,
-  Users,
   CheckCircle2,
-  Headphones,
-  Database,
-  Globe,
   Award,
   Zap,
+  Sparkles,
 } from "lucide-react";
 import Nabver from "../Home/Nabver/Nabver";
 import Footer from "../Footer/Footer";
 import SubscriptionModal from "../../components/SubscriptionModal";
+import planService from "../../services/planService";
+import {
+  getPlanIcon,
+  formatBanglaPrice,
+  getYearlyMonthlyRate,
+  toBanglaDigits,
+  orderPlansWithPopularMiddle,
+} from "../../utils/planUtils";
 
 // Official Support WhatsApp
-const OFFICIAL_WHATSAPP_NUMBER = "8801986544021";
+const OFFICIAL_WHATSAPP_NUMBER = "8801830630365";
 
-const DETAILED_PACKAGES = [
+// ফলব্যাক প্যাকেজ ডেটা (API ব্যর্থ হলে ব্যবহৃত হবে)
+const FALLBACK_PACKAGES = [
   {
-    id: "basic",
+    _id: "basic",
+    tier: "basic",
     name: "বেসিক",
     subtitle: "ছোট প্রতিষ্ঠানের জন্য",
-    monthlyPrice: "৯৫০",
-    yearlyPrice: "৳৮০০০",
-    yearlyBilled: "৳৪,৯৮০/বছর",
-    icon: Rocket,
-    studentLimitText: "১০০ ছাত্র পর্যন্ত",
-    userLimitText: "৫ জন শিক্ষক/স্টাফ ইউজার",
-    smsQuota: "৫০০ এসএমএস ফ্রি",
-    isPopular: false,
-    colorTheme: "amber",
     description: "মক্তব, হিফজখানা বা নতুন মাদ্রাসার ডিজিটাল যাত্রার জন্য একদম উপযুক্ত প্যাকেজ।",
-    highlights: [
+    priceMonthly: 950,
+    priceYearly: 9462,
+    studentLimit: 100,
+    icon: "Rocket",
+    isPopular: false,
+    features: [
       "১০০ ছাত্র ব্যবস্থাপনা",
       "৫ ইউজার অ্যাকাউন্ট",
       "বেসিক রিপোর্ট জেনারেশন",
@@ -53,22 +50,19 @@ const DETAILED_PACKAGES = [
     ],
   },
   {
-    id: "standard",
+    _id: "standard",
+    tier: "standard",
     name: "স্ট্যান্ডার্ড",
     subtitle: "মাঝারি প্রতিষ্ঠানের জন্য",
-    monthlyPrice: "৳১৪৫০",
-    yearlyPrice: "৳১৪০০",
-    yearlyBilled: "৳৬,৯৬০/বছর",
-    icon: Sparkles,
-    studentLimitText: "১৮০ ছাত্র পর্যন্ত",
-    userLimitText: "১৫ জন শিক্ষক/স্টাফ ইউজার",
-    smsQuota: "২,০০০ এসএমএস ফ্রি",
+    description: "মাঝারি কওমী ও আলিয়া মাদ্রাসার জন্য সর্বাধিক ব্যবহৃত ও স্বয়ংসম্পূর্ণ প্যাকেজ।",
+    priceMonthly: 1450,
+    priceYearly: 14442,
+    studentLimit: 200,
+    icon: "Sparkles",
     isPopular: true,
     badgeText: "সবচেয়ে জনপ্রিয়",
-    colorTheme: "emerald",
-    description: "মাঝারি কওমী ও আলিয়া মাদ্রাসার জন্য সর্বাধিক ব্যবহৃত ও স্বয়ংসম্পূর্ণ প্যাকেজ।",
-    highlights: [
-      "১৮০ ছাত্র ব্যবস্থাপনা",
+    features: [
+      "২০০ ছাত্র ব্যবস্থাপনা",
       "১৫ ইউজার অ্যাকাউন্ট",
       "২,০০০ ফ্রি বাংলা এসএমএস",
       "এডভান্সড রিপোর্ট ও অডিট",
@@ -77,20 +71,17 @@ const DETAILED_PACKAGES = [
     ],
   },
   {
-    id: "premium",
+    _id: "premium",
+    tier: "premium",
     name: "প্রিমিয়াম",
     subtitle: "বড় প্রতিষ্ঠানের জন্য",
-    monthlyPrice: "৳২৪৫০",
-    yearlyPrice: "৳২,০০০০",
-    yearlyBilled: "৳৯,৯৬০/বছর",
-    icon: Crown,
-    studentLimitText: "আনলিমিটেড ছাত্র",
-    userLimitText: "আনলিমিটেড ইউজার",
-    smsQuota: "১০,০০০ এসএমএস ফ্রি",
-    isPopular: false,
-    colorTheme: "emerald-dark",
     description: "বড় জামিয়া, বহুমুখী শাখা বা সম্পূর্ণ আধুনিক ডিজিটাল মাদ্রাসার সর্বাধুনিক সমাধান।",
-    highlights: [
+    priceMonthly: 2450,
+    priceYearly: 24402,
+    studentLimit: 500,
+    icon: "Crown",
+    isPopular: false,
+    features: [
       "আনলিমিটেড ছাত্র ও শিক্ষক",
       "১০,০০০ ফ্রি বাংলা এসএমএস",
       "কাস্টম ডোমেইন কানেকশন",
@@ -110,8 +101,9 @@ const COMPARISON_CATEGORIES = [
     features: [
       {
         title: "সর্বোচ্চ ছাত্র সংখ্যা সীমা",
-        basic: "২০০ ছাত্র",
-        standard: "৭০০ ছাত্র",
+        isStudentLimit: true,
+        basic: "১০০ ছাত্র",
+        standard: "২০০ ছাত্র",
         premium: "আনলিমিটেড",
       },
       {
@@ -317,19 +309,83 @@ const FAQ_LIST = [
   },
 ];
 
+const resolvePlanTier = (pkg, allPlans = []) => {
+  if (pkg?.tier) return pkg.tier;
+  const rawName = String(pkg?.name || "").toLowerCase();
+  if (rawName.includes("বেসিক") || rawName.includes("basic")) return "basic";
+  if (rawName.includes("স্ট্যান্ডার্ড") || rawName.includes("standard")) return "standard";
+  if (rawName.includes("প্রিমিয়াম") || rawName.includes("premium")) return "premium";
+
+  const sortedByPrice = [...allPlans].sort(
+    (a, b) => Number(a?.priceMonthly || 0) - Number(b?.priceMonthly || 0)
+  );
+  const priceRank = sortedByPrice.findIndex((p) => (p._id || p.name) === (pkg?._id || pkg?.name));
+  if (priceRank === 0) return "basic";
+  if (priceRank === sortedByPrice.length - 1) return "premium";
+  return "standard";
+};
+
+const getStudentLimitLabel = (pkg, suffix = "পর্যন্ত") => {
+  const features = Array.isArray(pkg?.features) ? pkg.features : [];
+  if (features.some((f) => String(f).includes("আনলিমিটেড ছাত্র"))) {
+    return suffix ? "আনলিমিটেড ছাত্র" : "আনলিমিটেড";
+  }
+  const limit = Number(pkg?.studentLimit);
+  if (Number.isNaN(limit) || limit <= 0) {
+    return suffix ? "আনলিমিটেড ছাত্র" : "আনলিমিটেড";
+  }
+  return suffix ? `${toBanglaDigits(limit)} ছাত্র ${suffix}` : `${toBanglaDigits(limit)} ছাত্র`;
+};
+
+const getComparisonCellValue = (item, pkg, allPlans) => {
+  if (item.isStudentLimit && pkg?.studentLimit !== undefined) {
+    return getStudentLimitLabel(pkg, "");
+  }
+  const tier = resolvePlanTier(pkg, allPlans);
+  return item[tier];
+};
+
 const PackageDetails = () => {
+  const [plans, setPlans] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [billingCycle, setBillingCycle] = useState("monthly"); // "monthly" | "yearly"
-  const [selectedStudentFilter, setSelectedStudentFilter] = useState("all");
   const [expandedFaq, setExpandedFaq] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState(null);
 
+  useEffect(() => {
+    const fetchPlans = async () => {
+      try {
+        setLoading(true);
+        const res = await planService.getPublicPlans();
+        if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
+          setPlans(orderPlansWithPopularMiddle(res.data));
+        } else {
+          setPlans(orderPlansWithPopularMiddle(FALLBACK_PACKAGES));
+        }
+      } catch (err) {
+        console.error("Failed to fetch public plans:", err);
+        setPlans(orderPlansWithPopularMiddle(FALLBACK_PACKAGES));
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPlans();
+  }, []);
+
   const handleOpenSubscription = (pkg) => {
+    const monthlyFormatted = formatBanglaPrice(pkg.priceMonthly);
+    const yearlyTotal = pkg.priceYearly ?? pkg.yearlyPrice ?? 0;
+    const yearlyPerMonthFormatted = formatBanglaPrice(
+      getYearlyMonthlyRate(yearlyTotal)
+    );
+
     setSelectedPlan({
       name: pkg.name,
-      priceMonthly: `${pkg.monthlyPrice} /মাস`,
-      priceYearly: `${pkg.yearlyPrice} /মাস`,
-      features: pkg.highlights,
+      priceMonthly: `${monthlyFormatted} /মাস`,
+      priceYearly: `${yearlyPerMonthFormatted} /মাস`,
+      features: Array.isArray(pkg.features) ? pkg.features : [],
     });
     setIsModalOpen(true);
   };
@@ -431,115 +487,162 @@ const PackageDetails = () => {
 
       {/* ====== 3 CARDS SECTION ====== */}
       <section className="py-8 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8 items-stretch">
-          {DETAILED_PACKAGES.map((pkg) => {
-            const IconComponent = pkg.icon;
-            const currentPrice =
-              billingCycle === "yearly" ? pkg.yearlyPrice : pkg.monthlyPrice;
-            const isFilterActive =
-              selectedStudentFilter === "all" || selectedStudentFilter === pkg.id;
-
-            return (
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8 items-stretch">
+            {[1, 2, 3].map((n) => (
               <div
-                key={pkg.id}
-                className={`relative bg-white rounded-2xl p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 ${pkg.isPopular
-                  ? "border-2 border-[#1C7D5A] shadow-[0_12px_40px_-6px_rgba(28,125,90,0.18)] -translate-y-1 sm:-translate-y-2 ring-4 ring-emerald-50"
-                  : "border border-slate-200/90 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.04)] hover:shadow-xl hover:border-slate-300"
-                  } ${!isFilterActive ? "opacity-50 scale-98" : "opacity-100"}`}
+                key={n}
+                className="bg-white rounded-2xl p-7 sm:p-8 border border-slate-200/90 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.04)] animate-pulse space-y-5"
               >
-                {/* সবচেয়ে জনপ্রিয় ব্যাজ */}
-                {pkg.isPopular && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#f59e0b] text-slate-950 font-bold text-xs px-4 py-1 rounded-full shadow-md whitespace-nowrap tracking-wide flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{pkg.badgeText}</span>
-                  </div>
-                )}
-
-                <div>
-                  {/* আইকন ও শিরোনাম */}
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 rounded-xl bg-[#fdf8ec] flex items-center justify-center text-[#d97706] shadow-2xs">
-                      <IconComponent className="w-6 h-6 stroke-[2.2]" />
-                    </div>
-                    <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
-                      {pkg.studentLimitText}
-                    </span>
-                  </div>
-
-                  <h3 className="text-2xl font-black text-slate-900 mb-1">
-                    {pkg.name}
-                  </h3>
-                  <p className="text-slate-500 text-xs sm:text-sm font-normal mb-4">
-                    {pkg.subtitle}
-                  </p>
-
-                  <p className="text-slate-600 text-xs leading-relaxed mb-5 min-h-9">
-                    {pkg.description}
-                  </p>
-
-                  {/* মূল্য বক্স */}
-                  <div className="bg-[#f8faf9] rounded-xl p-4 border border-slate-100 mb-6">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-3xl sm:text-4xl font-black text-[#1C7D5A] tracking-tight">
-                        {currentPrice}
-                      </span>
-                      <span className="text-xs sm:text-sm text-slate-500 font-normal">
-                        /মাস
-                      </span>
-                    </div>
-                    {billingCycle === "yearly" ? (
-                      <p className="text-xs text-emerald-700 font-semibold mt-1">
-                        বিল্ড {pkg.yearlyBilled} (১৭% সাশ্রয়ী)
-                      </p>
-                    ) : (
-                      <p className="text-xs text-slate-400 mt-1">
-                        মাসিক ভিত্তিক বিলিং
-                      </p>
-                    )}
-                  </div>
-
-                  {/* সাবস্ক্রিপশন বাটন */}
-                  <button
-                    type="button"
-                    onClick={() => handleOpenSubscription(pkg)}
-                    className={`w-full py-3 px-4 rounded-xl text-sm font-bold transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 mb-6 ${pkg.isPopular
-                      ? "bg-[#1C7D5A] hover:bg-[#156346] text-white shadow-md shadow-emerald-800/20 active:scale-98"
-                      : "bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 active:scale-98"
-                      }`}
-                  >
-                    <span>সাবস্ক্রিপশন কিনুন</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-
-                  {/* ফিচার হাইলাইটস */}
-                  <div className="space-y-3 pt-2 border-t border-slate-100">
-                    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                      প্যাকেজে অন্তর্ভুক্ত রয়েছে:
-                    </p>
-                    {pkg.highlights.map((feat, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 font-medium"
-                      >
-                        <Check className="w-4 h-4 text-[#1C7D5A] stroke-[2.5] shrink-0 mt-0.5" />
-                        <span>{feat}</span>
-                      </div>
-                    ))}
-                  </div>
+                <div className="flex items-center justify-between">
+                  <div className="w-12 h-12 rounded-xl bg-slate-100" />
+                  <div className="h-6 w-24 bg-slate-100 rounded-full" />
                 </div>
-
-                <div className="mt-6 pt-4 border-t border-slate-100 text-center">
-                  <a
-                    href="#comparison"
-                    className="text-xs font-semibold text-slate-500 hover:text-[#1C7D5A] transition-colors"
-                  >
-                    বিস্তারিত ফিচার তালিকা দেখুন ↓
-                  </a>
+                <div className="space-y-2">
+                  <div className="h-7 bg-slate-200 rounded w-1/2" />
+                  <div className="h-4 bg-slate-100 rounded w-2/3" />
+                </div>
+                <div className="h-20 bg-slate-100 rounded-xl w-full" />
+                <div className="h-11 bg-slate-200 rounded-xl w-full" />
+                <div className="space-y-3 pt-2 border-t border-slate-100">
+                  <div className="h-4 bg-slate-100 rounded w-3/4" />
+                  <div className="h-4 bg-slate-100 rounded w-2/3" />
+                  <div className="h-4 bg-slate-100 rounded w-4/5" />
                 </div>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 sm:gap-8 items-stretch">
+            {plans.map((pkg, index) => {
+              const IconComponent = getPlanIcon(pkg.icon, index);
+              const isPopular = Boolean(pkg.isPopular);
+              const yearlyTotal = pkg.priceYearly ?? pkg.yearlyPrice ?? 0;
+              const monthlyPrice = formatBanglaPrice(pkg.priceMonthly);
+              const yearlyMonthlyPrice = formatBanglaPrice(
+                getYearlyMonthlyRate(yearlyTotal)
+              );
+              const yearlyBilled = `${formatBanglaPrice(yearlyTotal, true)}/বছর`;
+              const monthlyNum = Number(pkg.priceMonthly);
+              const yearlyNum = Number(yearlyTotal);
+              const discountPercent =
+                monthlyNum > 0 && yearlyNum > 0 && yearlyNum < monthlyNum * 12
+                  ? Math.round(((monthlyNum * 12 - yearlyNum) / (monthlyNum * 12)) * 100)
+                  : 0;
+              const currentPrice =
+                billingCycle === "yearly" ? yearlyMonthlyPrice : monthlyPrice;
+              const features = Array.isArray(pkg.features) ? pkg.features : [];
+              const studentLimitText = getStudentLimitLabel(pkg, "পর্যন্ত");
+              const subtitleText = pkg.subtitle || pkg.description || "";
+              const hasExtraDescription =
+                Boolean(pkg.subtitle && pkg.description && pkg.subtitle !== pkg.description);
+              const pkgKey = pkg._id || pkg.name || index;
+
+              return (
+                <div
+                  key={pkgKey}
+                  className={`relative bg-white rounded-2xl p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 opacity-100 ${isPopular
+                    ? "border-2 border-[#1C7D5A] shadow-[0_12px_40px_-6px_rgba(28,125,90,0.18)] -translate-y-1 sm:-translate-y-2 ring-4 ring-emerald-50"
+                    : "border border-slate-200/90 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.04)] hover:shadow-xl hover:border-slate-300"
+                    }`}
+                >
+                  {/* সবচেয়ে জনপ্রিয় ব্যাজ */}
+                  {isPopular && (
+                    <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-[#f59e0b] text-slate-950 font-bold text-xs px-4 py-1 rounded-full shadow-md whitespace-nowrap tracking-wide flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{pkg.badgeText || "সবচেয়ে জনপ্রিয়"}</span>
+                    </div>
+                  )}
+
+                  <div>
+                    {/* আইকন ও শিরোনাম */}
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="w-12 h-12 rounded-xl bg-[#fdf8ec] flex items-center justify-center text-[#d97706] shadow-2xs">
+                        <IconComponent className="w-6 h-6 stroke-[2.2]" />
+                      </div>
+                      <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+                        {studentLimitText}
+                      </span>
+                    </div>
+
+                    <h3 className="text-2xl font-black text-slate-900 mb-1">
+                      {pkg.name}
+                    </h3>
+                    <p className={`text-slate-500 text-xs sm:text-sm font-normal ${hasExtraDescription ? "mb-4" : "mb-5"}`}>
+                      {subtitleText}
+                    </p>
+
+                    {hasExtraDescription && (
+                      <p className="text-slate-600 text-xs leading-relaxed mb-5 min-h-9">
+                        {pkg.description}
+                      </p>
+                    )}
+
+                    {/* মূল্য বক্স */}
+                    <div className="bg-[#f8faf9] rounded-xl p-4 border border-slate-100 mb-6">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-3xl sm:text-4xl font-black text-[#1C7D5A] tracking-tight">
+                          {currentPrice}
+                        </span>
+                        <span className="text-xs sm:text-sm text-slate-500 font-normal">
+                          /মাস
+                        </span>
+                      </div>
+                      {billingCycle === "yearly" ? (
+                        <p className="text-xs text-emerald-700 font-semibold mt-1">
+                          বিল্ড {yearlyBilled}
+                          {discountPercent > 0 ? ` (${toBanglaDigits(discountPercent)}% সাশ্রয়ী)` : ""}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-slate-400 mt-1">
+                          মাসিক ভিত্তিক বিলিং
+                        </p>
+                      )}
+                    </div>
+
+                    {/* সাবস্ক্রিপশন বাটন */}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenSubscription(pkg)}
+                      className={`w-full py-3 px-4 rounded-xl text-sm font-bold transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 mb-6 ${isPopular
+                        ? "bg-[#1C7D5A] hover:bg-[#156346] text-white shadow-md shadow-emerald-800/20 active:scale-98"
+                        : "bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 active:scale-98"
+                        }`}
+                    >
+                      <span>সাবস্ক্রিপশন কিনুন</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+
+                    {/* ফিচার হাইলাইটস */}
+                    <div className="space-y-3 pt-2 border-t border-slate-100">
+                      <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                        প্যাকেজে অন্তর্ভুক্ত রয়েছে:
+                      </p>
+                      {features.map((feat, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 font-medium"
+                        >
+                          <Check className="w-4 h-4 text-[#1C7D5A] stroke-[2.5] shrink-0 mt-0.5" />
+                          <span>{feat}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-slate-100 text-center">
+                    <a
+                      href="#comparison"
+                      className="text-xs font-semibold text-slate-500 hover:text-[#1C7D5A] transition-colors"
+                    >
+                      বিস্তারিত ফিচার তালিকা দেখুন ↓
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* ====== FEATURE COMPARISON TABLE ====== */}
@@ -566,27 +669,45 @@ const PackageDetails = () => {
                   <th className="py-5 px-6 font-black text-base sm:text-lg w-2/5">
                     মডিউল ও ফিচারসমূহ
                   </th>
-                  <th className="py-5 px-4 font-black text-center text-sm sm:text-base w-1/5">
-                    <span className="block text-slate-900">বেসিক</span>
-                    <span className="text-xs font-normal text-slate-500">
-                      {billingCycle === "yearly" ? "৳৪১৫/মাস" : "৳৫০০/মাস"}
-                    </span>
-                  </th>
-                  <th className="py-5 px-4 font-black text-center text-sm sm:text-base bg-emerald-50/70 border-x border-emerald-200 text-[#1C7D5A] w-1/5 relative">
-                    <span className="inline-block bg-[#1C7D5A] text-white text-[10px] font-bold px-2 py-0.5 rounded-full mb-1">
-                      জনপ্রিয়
-                    </span>
-                    <span className="block font-black">স্ট্যান্ডার্ড</span>
-                    <span className="text-xs font-normal text-emerald-800">
-                      {billingCycle === "yearly" ? "৳৫৮০/মাস" : "৳৭০০/মাস"}
-                    </span>
-                  </th>
-                  <th className="py-5 px-4 font-black text-center text-sm sm:text-base w-1/5">
-                    <span className="block text-slate-900">প্রিমিয়াম</span>
-                    <span className="text-xs font-normal text-slate-500">
-                      {billingCycle === "yearly" ? "৳৮৩০/মাস" : "৳১,০০০/মাস"}
-                    </span>
-                  </th>
+                  {plans.map((pkg, idx) => {
+                    const isPopular = Boolean(pkg.isPopular);
+                    const yearlyTotal = pkg.priceYearly ?? pkg.yearlyPrice ?? 0;
+                    const monthlyPrice = formatBanglaPrice(pkg.priceMonthly);
+                    const yearlyMonthlyPrice = formatBanglaPrice(
+                      getYearlyMonthlyRate(yearlyTotal)
+                    );
+                    const currentPrice =
+                      billingCycle === "yearly" ? yearlyMonthlyPrice : monthlyPrice;
+
+                    return (
+                      <th
+                        key={pkg._id || pkg.name || idx}
+                        className={
+                          isPopular
+                            ? "py-5 px-4 font-black text-center text-sm sm:text-base bg-emerald-50/70 border-x border-emerald-200 text-[#1C7D5A] w-1/5 relative"
+                            : "py-5 px-4 font-black text-center text-sm sm:text-base w-1/5"
+                        }
+                      >
+                        {isPopular && (
+                          <span className="inline-block bg-[#1C7D5A] text-white text-[10px] font-bold px-2 py-0.5 rounded-full mb-1">
+                            জনপ্রিয়
+                          </span>
+                        )}
+                        <span className={isPopular ? "block font-black" : "block text-slate-900"}>
+                          {pkg.name}
+                        </span>
+                        <span
+                          className={
+                            isPopular
+                              ? "text-xs font-normal text-emerald-800"
+                              : "text-xs font-normal text-slate-500"
+                          }
+                        >
+                          {currentPrice}/মাস
+                        </span>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -595,7 +716,7 @@ const PackageDetails = () => {
                     {/* Category Title Row */}
                     <tr className="bg-slate-100/70">
                       <td
-                        colSpan={4}
+                        colSpan={Math.max(plans.length + 1, 2)}
                         className="py-3 px-6 text-xs sm:text-sm font-extrabold text-slate-700 tracking-wider uppercase"
                       >
                         {category.name}
@@ -611,15 +732,17 @@ const PackageDetails = () => {
                         <td className="py-3.5 px-6 text-xs sm:text-sm font-medium text-slate-700">
                           {item.title}
                         </td>
-                        <td className="py-3.5 px-4 text-center">
-                          {renderCellContent(item.basic)}
-                        </td>
-                        <td className="py-3.5 px-4 text-center bg-emerald-50/40 border-x border-emerald-100">
-                          {renderCellContent(item.standard)}
-                        </td>
-                        <td className="py-3.5 px-4 text-center">
-                          {renderCellContent(item.premium)}
-                        </td>
+                        {plans.map((pkg, idx) => (
+                          <td
+                            key={pkg._id || pkg.name || idx}
+                            className={`py-3.5 px-4 text-center ${pkg.isPopular
+                              ? "bg-emerald-50/40 border-x border-emerald-100"
+                              : ""
+                              }`}
+                          >
+                            {renderCellContent(getComparisonCellValue(item, pkg, plans))}
+                          </td>
+                        ))}
                       </tr>
                     ))}
                   </React.Fragment>
@@ -630,33 +753,28 @@ const PackageDetails = () => {
                   <td className="py-5 px-6 font-bold text-slate-700 text-sm">
                     প্যাকেজ নির্বাচন করুন
                   </td>
-                  <td className="py-5 px-4 text-center">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenSubscription(DETAILED_PACKAGES[0])}
-                      className="px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-100 transition-all cursor-pointer"
-                    >
-                      বেসিক নিন
-                    </button>
-                  </td>
-                  <td className="py-5 px-4 text-center bg-emerald-50/70 border-x border-emerald-200">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenSubscription(DETAILED_PACKAGES[1])}
-                      className="px-4 py-2 rounded-lg bg-[#1C7D5A] text-white text-xs font-bold hover:bg-[#156346] shadow-sm transition-all cursor-pointer"
-                    >
-                      স্ট্যান্ডার্ড নিন
-                    </button>
-                  </td>
-                  <td className="py-5 px-4 text-center">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenSubscription(DETAILED_PACKAGES[2])}
-                      className="px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-100 transition-all cursor-pointer"
-                    >
-                      প্রিমিয়াম নিন
-                    </button>
-                  </td>
+                  {plans.map((pkg, idx) => {
+                    const isPopular = Boolean(pkg.isPopular);
+                    return (
+                      <td
+                        key={pkg._id || pkg.name || idx}
+                        className={`py-5 px-4 text-center ${isPopular ? "bg-emerald-50/70 border-x border-emerald-200" : ""
+                          }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleOpenSubscription(pkg)}
+                          className={
+                            isPopular
+                              ? "px-4 py-2 rounded-lg bg-[#1C7D5A] text-white text-xs font-bold hover:bg-[#156346] shadow-sm transition-all cursor-pointer"
+                              : "px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-100 transition-all cursor-pointer"
+                          }
+                        >
+                          {pkg.name} নিন
+                        </button>
+                      </td>
+                    );
+                  })}
                 </tr>
               </tbody>
             </table>
@@ -785,11 +903,11 @@ const PackageDetails = () => {
               ফ্রি লাইভ ডেমো দেখুন
             </Link>
             <a
-              href="tel:+8801986544021"
+              href="tel:+8801830630365"
               className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2.5 px-6 rounded-xl text-sm flex items-center gap-2 transition-all"
             >
               <PhoneCall className="w-4 h-4 text-[#1C7D5A]" />
-              <span>কল করুন: 01986-544021</span>
+              <span>কল করুন: 01830-630365</span>
             </a>
           </div>
         </div>

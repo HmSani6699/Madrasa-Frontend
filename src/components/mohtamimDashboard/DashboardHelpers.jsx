@@ -32,7 +32,7 @@ export const SectionHeading = ({ icon, title, subtitle, accent = "emerald" }) =>
 const TONE_CLASSES = {
   amber: {
     topBar: "bg-gradient-to-r from-[#EAB33C] to-[#c99327]",
-    iconBg: "bg-[#fef8eb] text-[#c99327] dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]",
+    iconBg: "text-white",
     badge:
       "bg-[#fef8eb] text-[#9a6e14] border-[#EAB33C]/40 dark:bg-[#EAB33C]/15 dark:text-[#EAB33C] dark:border-[#EAB33C]/30",
     bar: "bg-gradient-to-r from-[#EAB33C] to-[#c99327]",
@@ -40,25 +40,25 @@ const TONE_CLASSES = {
   },
   emerald: {
     topBar: "bg-gradient-to-r from-[#1C7D5A] to-[#123628]",
-    iconBg: "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]",
+    iconBg: "bg-[#123628] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#1c7d5a]",
     badge:
-      "bg-[#e8f5f0] text-[#123628] border-[#1C7D5A]/25 dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7] dark:border-[#1C7D5A]/40",
+      "bg-[#123628] text-[#123628] border-[#1C7D5A]/25 dark:bg-[#1C7D5A]/20 dark:text-[#1c7d5a] dark:border-[#1C7D5A]/40",
     bar: "bg-gradient-to-r from-[#1C7D5A] to-[#23996f]",
     valueText: "text-[#123628] dark:text-fg-main",
   },
   rose: {
     topBar: "bg-gradient-to-r from-rose-500 to-rose-600",
-    iconBg: "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400",
+    iconBg: "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-700",
     badge:
-      "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/30 dark:text-rose-300 dark:border-rose-800/50",
+      "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/30 dark:text-rose-700 dark:border-rose-800/50",
     bar: "bg-rose-500",
     valueText: "text-fg-main",
   },
   teal: {
     topBar: "bg-gradient-to-r from-[#123628] to-[#1C7D5A]",
-    iconBg: "bg-[#123628]/8 text-[#123628] dark:bg-[#1C7D5A]/25 dark:text-[#e8f5f0]",
+    iconBg: "bg-[#123628]/8 text-[#123628] dark:bg-[#1C7D5A]/25 dark:text-[#123628]",
     badge:
-      "bg-[#123628]/8 text-[#123628] border-[#123628]/15 dark:bg-[#1C7D5A]/25 dark:text-[#e8f5f0] dark:border-[#1C7D5A]/40",
+      "bg-[#123628]/8 text-[#123628] border-[#123628]/15 dark:bg-[#1C7D5A]/25 dark:text-[#123628] dark:border-[#1C7D5A]/40",
     bar: "bg-gradient-to-r from-[#123628] to-[#1C7D5A]",
     valueText: "text-[#123628] dark:text-fg-main",
   },
@@ -126,12 +126,12 @@ export const KpiCard = ({
         {trendPercent !== null && (
           <div className="flex items-center gap-1 pt-1 text-[11px] font-semibold">
             {isPositiveTrend ? (
-              <span className="inline-flex items-center gap-0.5 text-[#1C7D5A] dark:text-[#6ee7b7]">
+              <span className="inline-flex items-center gap-0.5 text-[#1C7D5A] dark:text-[#1c7d5a]">
                 <ArrowUpRight className="w-3.5 h-3.5" />
                 {formatBnNumber(Math.abs(trendPercent))}%
               </span>
             ) : (
-              <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
+              <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-700">
                 <ArrowDownRight className="w-3.5 h-3.5" />
                 {formatBnNumber(Math.abs(trendPercent))}%
               </span>

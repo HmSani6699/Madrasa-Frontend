@@ -126,7 +126,7 @@ const FinancialSection = ({
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#1C7D5A] flex items-center justify-center shrink-0">
                   <BarChart3 className="w-4.5 h-4.5" />
                 </div>
                 <div>
@@ -156,11 +156,11 @@ const FinancialSection = ({
 
             {/* Summary Pills */}
             <div className="flex flex-wrap items-center gap-2 mb-4">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 border border-[#1C7D5A]/25 text-xs font-bold text-[#123628] dark:text-[#6ee7b7]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 border border-[#1C7D5A]/25 text-xs font-bold text-[#1C7D5A] dark:text-[#1C7D5A]">
                 <span className="w-2 h-2 rounded-full bg-[#1C7D5A]" />
                 মোট আয়: {formatBDT(yearly.yearTotalIncome)}
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/50 text-xs font-bold text-rose-700 dark:text-rose-300">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/50 text-xs font-bold text-rose-700 dark:text-rose-700">
                 <span className="w-2 h-2 rounded-full bg-rose-600" />
                 মোট ব্যয়: {formatBDT(yearly.yearTotalExpense)}
               </span>
@@ -365,7 +365,7 @@ const FinancialSection = ({
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#156346] flex items-center justify-center shrink-0">
                   <Layers className="w-4.5 h-4.5" />
                 </div>
                 <div>
@@ -382,22 +382,20 @@ const FinancialSection = ({
                 <button
                   type="button"
                   onClick={() => setClassChartMode("both")}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
-                    classChartMode === "both"
-                      ? "bg-[#1C7D5A] text-white shadow-2xs"
-                      : "text-fg-muted hover:text-[#123628] dark:hover:text-fg-main"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${classChartMode === "both"
+                    ? "bg-[#1C7D5A] text-white shadow-2xs"
+                    : "text-fg-muted hover:text-[#123628] dark:hover:text-fg-main"
+                    }`}
                 >
                   আদায় ও বকেয়া
                 </button>
                 <button
                   type="button"
                   onClick={() => setClassChartMode("collected")}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
-                    classChartMode === "collected"
-                      ? "bg-[#1C7D5A] text-white shadow-2xs"
-                      : "text-fg-muted hover:text-[#123628] dark:hover:text-fg-main"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${classChartMode === "collected"
+                    ? "bg-[#1C7D5A] text-white shadow-2xs"
+                    : "text-fg-muted hover:text-[#123628] dark:hover:text-fg-main"
+                    }`}
                 >
                   শুধু আদায়
                 </button>
@@ -475,7 +473,7 @@ const FinancialSection = ({
         </div>
 
         {/* Right: Highlight Pending Due Card */}
-        <div className="xl:col-span-4 rounded-2xl border border-[#EAB33C]/40 bg-gradient-to-br from-[#fef8eb] via-[#fef8eb]/65 to-surface dark:from-[#EAB33C]/12 dark:via-slate-900 dark:to-surface shadow-xs p-5 flex flex-col justify-between">
+        <div className="xl:col-span-4 rounded-2xl border border-[#EAB33C]/40    shadow-xs p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2.5">

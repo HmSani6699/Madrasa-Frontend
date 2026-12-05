@@ -2,6 +2,31 @@ import axiosInstance from '../api/axiosInstance';
 import endpoints from '../api/endpoints';
 
 const adminService = {
+  getDashboard: async (params = {}) => {
+    const response = await axiosInstance.get(endpoints.admin.dashboard, { params });
+    return response.data;
+  },
+
+  getSettings: async () => {
+    const response = await axiosInstance.get(endpoints.admin.settings);
+    return response.data;
+  },
+
+  updateSuperAdminProfile: async (profileData) => {
+    const response = await axiosInstance.put(endpoints.admin.updateProfile, profileData);
+    return response.data;
+  },
+
+  changeSuperAdminPassword: async (passwordData) => {
+    const response = await axiosInstance.put(endpoints.admin.changePassword, passwordData);
+    return response.data;
+  },
+
+  updateSystemSettings: async (systemData) => {
+    const response = await axiosInstance.put(endpoints.admin.updateSystemSettings, systemData);
+    return response.data;
+  },
+
   getUsers: async () => {
     const response = await axiosInstance.get(endpoints.admin.users);
     return response.data;
@@ -49,6 +74,11 @@ const adminService = {
 
   deletePlan: async (id) => {
     const response = await axiosInstance.delete(`${endpoints.admin.plans}/${id}`);
+    return response.data;
+  },
+
+  togglePlanStatus: async (id, isActive) => {
+    const response = await axiosInstance.patch(endpoints.admin.togglePlanStatus(id), { isActive });
     return response.data;
   },
 
