@@ -64,10 +64,47 @@ const getBoardingLabel = (boarding) => {
 
 const AdmissionFormPdfTemplate = React.forwardRef(
   ({ formData, madrasa, classes = [], sections = [] }, ref) => {
+    const { currentMadrasa } = useAuth();
+    const { settings } = usePortalSettings();
     const primaryStudent = formData?.students?.[0] || {};
     const extraStudents = (formData?.students || []).slice(1);
     const guardian = formData?.guardian || {};
-    const safeLogo = useSafeImageSrc(madrasa?.logo);
+
+    const resolvedMadrasa = {
+      name:
+        madrasa?.name ||
+        settings?.branding?.name ||
+        settings?.profile?.institutionName ||
+        currentMadrasa?.name ||
+        "মাদ্রাসা ও এতিমখানা",
+      address:
+        madrasa?.address ||
+        settings?.contact?.address ||
+        settings?.profile?.address ||
+        currentMadrasa?.address ||
+        "",
+      phone:
+        madrasa?.phone ||
+        settings?.contact?.phone ||
+        settings?.profile?.phone ||
+        currentMadrasa?.phone ||
+        "",
+      email:
+        madrasa?.email ||
+        settings?.contact?.email ||
+        settings?.profile?.email ||
+        currentMadrasa?.email ||
+        "",
+      logo:
+        madrasa?.logo ||
+        (settings?.branding?.logo && settings.branding.logo !== "/portal/school.png"
+          ? settings.branding.logo
+          : "") ||
+        currentMadrasa?.logo ||
+        "",
+    };
+
+    const safeLogo = useSafeImageSrc(resolvedMadrasa.logo);
     const safeStudentPhoto = useSafeImageSrc(primaryStudent.photo);
 
     const resolveClassName = (classId) => {
@@ -133,18 +170,18 @@ const AdmissionFormPdfTemplate = React.forwardRef(
 
                 <div className="min-w-0 flex-1">
                   <h1 className="text-[22px] font-black text-[#123628] leading-tight">
-                    {madrasa?.name || "মাদ্রাসা ও এতিমখানা"}
+                    {resolvedMadrasa.name}
                   </h1>
-                  {madrasa?.address && (
+                  {resolvedMadrasa.address && (
                     <p className="text-[12px] font-semibold text-slate-600 mt-0.5">
-                      {madrasa.address}
+                      {resolvedMadrasa.address}
                     </p>
                   )}
-                  {(madrasa?.phone || madrasa?.email) && (
+                  {(resolvedMadrasa.phone || resolvedMadrasa.email) && (
                     <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
-                      {madrasa?.phone ? `মোবাইল: ${madrasa.phone}` : ""}
-                      {madrasa?.phone && madrasa?.email ? "  |  " : ""}
-                      {madrasa?.email ? `ইমেইল: ${madrasa.email}` : ""}
+                      {resolvedMadrasa.phone ? `মোবাইল: ${resolvedMadrasa.phone}` : ""}
+                      {resolvedMadrasa.phone && resolvedMadrasa.email ? "  |  " : ""}
+                      {resolvedMadrasa.email ? `ইমেইল: ${resolvedMadrasa.email}` : ""}
                     </p>
                   )}
                   <div className="mt-2 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#1C7D5A] text-white text-[12px] font-extrabold tracking-wide">
@@ -330,6 +367,13 @@ const AdmissionFormPdfTemplate = React.forwardRef(
                   label="মোবাইল নম্বর (মাতা)"
                   value={guardian.motherContact}
                 />
+                {guardian.email && (
+                  <FieldRow
+                    label="ইমেইল"
+                    value={guardian.email}
+                    className="col-span-2"
+                  />
+                )}
                 <div className="col-span-2 grid grid-cols-3 gap-x-4">
                   <FieldRow
                     label="স্থানীয় অভিভাবক"

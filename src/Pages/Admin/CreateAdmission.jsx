@@ -456,12 +456,6 @@ const CreateAdmission = () => {
       if (!formData.position) {
         return { valid: false, message: "অনুগ্রহ করে শিক্ষার্থীর ধরন নির্বাচন করুন" };
       }
-      if (!formData.admissionExamName?.trim()) {
-        return { valid: false, message: "অনুগ্রহ করে ভর্তি পরীক্ষার নাম লিখুন" };
-      }
-      if (!formData.admissionExamResult?.trim()) {
-        return { valid: false, message: "অনুগ্রহ করে ভর্তি পরীক্ষার ফলাফল লিখুন" };
-      }
       return { valid: true };
     }
 
@@ -2171,6 +2165,9 @@ const CreateAdmission = () => {
       {showVoucher && (
         <VoucherModal
           formData={formData}
+          madrasa={currentMadrasa}
+          classes={classes}
+          sections={allSections}
           onClose={() => {
             setShowVoucher(false);
             handleReset();
