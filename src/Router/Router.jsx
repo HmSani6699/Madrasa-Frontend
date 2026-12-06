@@ -30,6 +30,7 @@ import StaffDashboard from "../Pages/Staff/Dashboard";
 import MySchedule from "../Pages/Teachers/MySchedule";
 import MarkAttendance from "../Pages/Teachers/MarkAttendance";
 import HomeworkManager from "../Pages/Teachers/HomeworkManager";
+import HomeworkEvaluation from "../Pages/Teachers/HomeworkEvaluation";
 import Gradebook from "../Pages/Teachers/Gradebook";
 import MySubjects from "../Pages/Teachers/MySubjects";
 import TeacherStudentList from "../Pages/Teachers/StudentList";
@@ -528,7 +529,9 @@ const flattenRoutes = (navItems) => {
       if (item.path === "/teacher/attendance/daily") {
         element = <MarkAttendance />;
       }
-      if (item.path?.startsWith("/teacher/homework")) {
+      if (item.path === "/teacher/homework/evaluation") {
+        element = <HomeworkEvaluation />;
+      } else if (item.path?.startsWith("/teacher/homework")) {
         element = <HomeworkManager />;
       }
       if (item.path === "/teacher/exam/marks") {

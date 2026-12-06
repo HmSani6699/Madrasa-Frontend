@@ -191,6 +191,22 @@ const Nabver = ({ onOpenDemoModal }) => {
                                         aria-expanded={profileDropdownOpen}
                                         aria-haspopup="true"
                                     >
+
+
+                                        <div className="hidden sm:flex flex-col text-left">
+                                            <span className="text-xs font-bold text-slate-800 leading-tight max-w-[110px] truncate">
+                                                {user.name || "ব্যবহারকারী"}
+                                            </span>
+                                            <span className="text-[10px] text-emerald-700 font-medium">
+                                                {getRoleLabel(user.role)}
+                                            </span>
+                                        </div>
+                                        {/* 
+                                        <ChevronDown
+                                            className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${profileDropdownOpen ? "rotate-180" : ""
+                                                }`}
+                                        /> */}
+
                                         <div className="relative">
                                             <div className="w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-full overflow-hidden border-2 border-[#1C7D5A]/40 bg-[#1C7D5A]/10 flex items-center justify-center text-[#1C7D5A] font-bold text-sm shadow-xs">
                                                 {userAvatar ? (
@@ -205,20 +221,6 @@ const Nabver = ({ onOpenDemoModal }) => {
                                             </div>
                                             <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full"></span>
                                         </div>
-
-                                        <div className="hidden sm:flex flex-col text-left">
-                                            <span className="text-xs font-bold text-slate-800 leading-tight max-w-[110px] truncate">
-                                                {user.name || "ব্যবহারকারী"}
-                                            </span>
-                                            <span className="text-[10px] text-emerald-700 font-medium">
-                                                {getRoleLabel(user.role)}
-                                            </span>
-                                        </div>
-
-                                        <ChevronDown
-                                            className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${profileDropdownOpen ? "rotate-180" : ""
-                                                }`}
-                                        />
                                     </button>
 
                                     {/* Profile Dropdown Menu */}

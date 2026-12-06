@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   User,
   Users,
@@ -30,13 +30,18 @@ import {
   ArrowRight,
   Check,
   MoveLeft,
+  Download,
 } from "lucide-react";
 import { useSearchParams, useNavigate, useLocation } from "react-router";
+import { toPng } from "html-to-image";
+import { jsPDF } from "jspdf";
 import InputField from "../../components/InputField";
 import TextareaField from "../../components/TextareaField";
 import SelectInputField from "../../components/SelectInputField";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
+import { useAuth } from "../../context/AuthContext";
+import AdmissionFormPdfTemplate from "../../components/AdmissionFormPdfTemplate";
 
 import VoucherModal from "../../components/VoucherModal/VoucherModal";
 import { MEAL_PLANS, formatCurrency } from "./Boarding/boardingConstants";
@@ -86,6 +91,7 @@ const ADMISSION_TABS = [
 ];
 
 const CreateAdmission = () => {
+  const { currentMadrasa } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -96,9 +102,12 @@ const CreateAdmission = () => {
   const [activeTab, setActiveTab] = useState("student");
   const [useExistingGuardian, setUseExistingGuardian] = useState(false);
   const [guardianSearchTerm, setGuardianSearchTerm] = useState("");
+  const [sameAsPresentAddress, setSameAsPresentAddress] = useState(false);
 
   const [showVoucher, setShowVoucher] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [downloadingForm, setDownloadingForm] = useState(false);
+  const admissionFormRef = useRef(null);
   const [guardians, setGuardians] = useState([]);
   const [subscriptionLimitError, setSubscriptionLimitError] = useState(null);
   const [classes, setClasses] = useState([]);
@@ -169,8 +178,14 @@ const CreateAdmission = () => {
             fatherOccupation: guardianData?.fatherOccupation || "",
             motherOccupation: guardianData?.motherOccupation || "",
             contact: guardianData?.contact || "",
+            motherContact: guardianData?.motherContact || "",
             email: guardianData?.email || "",
-            address: guardianData?.address || "",
+            address: guardianData?.address || guardianData?.presentAddress || guardianData?.permanentAddress || "",
+            presentAddress: guardianData?.presentAddress || guardianData?.address || "",
+            permanentAddress: guardianData?.permanentAddress || guardianData?.address || "",
+            localGuardianName: guardianData?.localGuardianName || "",
+            localGuardianOccupation: guardianData?.localGuardianOccupation || "",
+            localGuardianRelation: guardianData?.localGuardianRelation || "",
             fatherPhoto: guardianData?.fatherPhoto || "",
             motherPhoto: guardianData?.motherPhoto || "",
             guardianNID: guardianData?.guardianNID || "",
@@ -197,6 +212,16 @@ const CreateAdmission = () => {
   useEffect(() => {
     if (location.state?.preFill && location.state?.applicationData) {
       const app = location.state.applicationData;
+      const prefillPresent =
+        app.guardian?.presentAddress ||
+        app.guardian?.address?.present ||
+        (typeof app.guardian?.address === "string" ? app.guardian.address : "") ||
+        "";
+      const prefillPermanent =
+        app.guardian?.permanentAddress ||
+        app.guardian?.address?.permanent ||
+        (typeof app.guardian?.address === "string" ? app.guardian.address : "") ||
+        "";
       setFormData(prev => ({
         ...prev,
         guardian: {
@@ -209,7 +234,12 @@ const CreateAdmission = () => {
           contact: app.guardian?.fatherContact || "",
           motherContact: app.guardian?.motherContact || app.guardian?.motherContact || "",
           email: app.guardian?.email || "",
-          address: app.guardian?.address?.present || app.guardian?.address || "",
+          address: prefillPresent || prefillPermanent,
+          presentAddress: prefillPresent,
+          permanentAddress: prefillPermanent,
+          localGuardianName: app.guardian?.localGuardianName || "",
+          localGuardianOccupation: app.guardian?.localGuardianOccupation || "",
+          localGuardianRelation: app.guardian?.localGuardianRelation || "",
           fatherPhoto: app.guardian?.fatherPhoto || app.guardian?.fatherNID || "",
           motherPhoto: app.guardian?.motherPhoto || app.guardian?.motherNID || "",
           guardianNID: app.guardian?.guardianNID || "",
@@ -269,6 +299,11 @@ const CreateAdmission = () => {
       contact: "",
       email: "",
       address: "",
+      presentAddress: "",
+      permanentAddress: "",
+      localGuardianName: "",
+      localGuardianOccupation: "",
+      localGuardianRelation: "",
       fatherPhoto: "",
       motherPhoto: "",
       guardianNID: "",
@@ -456,8 +491,11 @@ const CreateAdmission = () => {
       if (!String(formData.guardian?.contact || "").trim()) {
         return { valid: false, message: "অনুগ্রহ করে পিতার মোবাইল নম্বর লিখুন" };
       }
-      if (!formData.guardian?.address?.trim()) {
-        return { valid: false, message: "অনুগ্রহ করে অভিভাবকের ঠিকানা লিখুন" };
+      if (!formData.guardian?.presentAddress?.trim()) {
+        return { valid: false, message: "অনুগ্রহ করে অভিভাবকের বর্তমান ঠিকানা লিখুন" };
+      }
+      if (!formData.guardian?.permanentAddress?.trim()) {
+        return { valid: false, message: "অনুগ্রহ করে অভিভাবকের স্থায়ী ঠিকানা লিখুন" };
       }
       return { valid: true };
     }
@@ -476,7 +514,9 @@ const CreateAdmission = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleNextTab = () => {
+  const handleNextTab = (e) => {
+    e?.preventDefault();
+    e?.stopPropagation();
     const check = validateTab(activeTab);
     if (!check.valid) {
       toast.error(check.message);
@@ -520,7 +560,12 @@ const CreateAdmission = () => {
         contact: guardian.contact || "",
         motherContact: guardian.motherContact || "",
         email: guardian.email || "",
-        address: guardian.address || "",
+        address: guardian.address || guardian.presentAddress || guardian.permanentAddress || "",
+        presentAddress: guardian.presentAddress || guardian.address || "",
+        permanentAddress: guardian.permanentAddress || guardian.address || "",
+        localGuardianName: guardian.localGuardianName || "",
+        localGuardianOccupation: guardian.localGuardianOccupation || "",
+        localGuardianRelation: guardian.localGuardianRelation || "",
         fatherPhoto: guardian.fatherPhoto || "",
         motherPhoto: guardian.motherPhoto || "",
         guardianNID: guardian.guardianNID || "",
@@ -563,15 +608,26 @@ const CreateAdmission = () => {
 
     setLoading(true);
     try {
+      const normalizedPayload = {
+        ...formData,
+        guardian: {
+          ...formData.guardian,
+          address:
+            formData.guardian.presentAddress?.trim() ||
+            formData.guardian.permanentAddress?.trim() ||
+            formData.guardian.address?.trim() ||
+            "",
+        },
+      };
       let response;
       if (isEdit) {
         const payload = {
-          ...formData,
+          ...normalizedPayload,
           guardianId: guardianIdParam
         };
         response = await axiosInstance.put("/v1/admission", payload);
       } else {
-        response = await axiosInstance.post("/v1/admission", formData);
+        response = await axiosInstance.post("/v1/admission", normalizedPayload);
       }
 
       if (response.data.success) {
@@ -630,24 +686,60 @@ const CreateAdmission = () => {
           contact: "01996359111",
           email: "sadiq@gmail.com",
           address: "Pakunda",
+          presentAddress: "Pakunda",
+          permanentAddress: "Pakunda",
+          localGuardianName: "",
+          localGuardianOccupation: "",
+          localGuardianRelation: "",
           fatherPhoto: "",
           motherPhoto: "",
           guardianNID: "",
         },
         guardian_id: null,
       });
+      setSameAsPresentAddress(false);
       setUseExistingGuardian(false);
       setGuardianSearchTerm("");
       setActiveTab("student");
     }
   };
 
+  const handleDownloadForm = async () => {
+    if (downloadingForm || !admissionFormRef.current) return;
+    setDownloadingForm(true);
+    try {
+      const a4WidthPx = 794;
+      const a4HeightPx = 1123;
+      const dataUrl = await toPng(admissionFormRef.current, {
+        pixelRatio: 2,
+        backgroundColor: "#ffffff",
+        width: a4WidthPx,
+        height: a4HeightPx,
+        style: {
+          transform: "none",
+        },
+      });
 
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "px",
+        format: [a4WidthPx, a4HeightPx],
+      });
+      pdf.addImage(dataUrl, "PNG", 0, 0, a4WidthPx, a4HeightPx);
 
-
-
-
-
+      const studentName = formData?.students?.[0]?.firstName?.trim();
+      const fileName = studentName
+        ? `${studentName.replace(/\s+/g, "_")}_Admission_Form.pdf`
+        : `Admission_Form_${formData.academicYear || "2025-2026"}.pdf`;
+      pdf.save(fileName);
+      toast.success("ভর্তি ফর্ম ডাউনলোড সম্পন্ন হয়েছে");
+    } catch (err) {
+      console.error("Admission form download error:", err);
+      toast.error("ভর্তি ফর্ম ডাউনলোড করা যায়নি");
+    } finally {
+      setDownloadingForm(false);
+    }
+  };
 
   return (
     <div className="space-y-6  animate-in fade-in duration-500  ">
@@ -788,31 +880,34 @@ const CreateAdmission = () => {
           </h1>
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-white p-1.5 rounded-full border border-slate-200/80 shadow-sm w-full lg:w-auto">
-          {ADMISSION_TABS.map((tab) => {
-            const isActive = activeTab === tab.id;
-            const isDone = tabCompletion[tab.id];
-            const TabIcon =
-              tab.id === "academic"
-                ? Calendar
-                : tab.id === "student"
-                  ? User
-                  : Users;
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-3 w-full lg:w-auto">
 
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                title={tab.subLabel}
-                onClick={() => handleTabChange(tab.id)}
-                className={`flex-1 lg:flex-initial flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${isActive
-                  ? "bg-[#1C7D5A] text-white shadow-sm"
-                  : isDone
-                    ? "bg-[#1C7D5A12] text-[#1C7D5A] hover:bg-[#1C7D5A20]"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                  }`}
-              >
-                {/* <span
+
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-white p-1.5 rounded-full border border-slate-200/80 shadow-sm w-full lg:w-auto">
+            {ADMISSION_TABS.map((tab) => {
+              const isActive = activeTab === tab.id;
+              const isDone = tabCompletion[tab.id];
+              const TabIcon =
+                tab.id === "academic"
+                  ? Calendar
+                  : tab.id === "student"
+                    ? User
+                    : Users;
+
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  title={tab.subLabel}
+                  onClick={() => handleTabChange(tab.id)}
+                  className={`flex-1 lg:flex-initial flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${isActive
+                    ? "bg-[#1C7D5A] text-white shadow-sm"
+                    : isDone
+                      ? "bg-[#1C7D5A12] text-[#1C7D5A] hover:bg-[#1C7D5A20]"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                    }`}
+                >
+                  {/* <span
                   className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-black shrink-0 ${isActive
                     ? "bg-white/20 text-white"
                     : isDone
@@ -826,9 +921,9 @@ const CreateAdmission = () => {
                     tab.step
                   )}
                 </span> */}
-                <TabIcon className="w-3.5 h-3.5 shrink-0" />
-                <span>{tab.label}</span>
-                {/* {tab.id === "student" && (
+                  <TabIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{tab.label}</span>
+                  {/* {tab.id === "student" && (
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[11px] font-black leading-none shrink-0 ${isActive
                       ? "bg-white/20 text-white"
@@ -838,13 +933,33 @@ const CreateAdmission = () => {
                     {formData.students.length}
                   </span>
                 )} */}
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleDownloadForm}
+            disabled={downloadingForm}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#eab33c] hover:bg-[#eab33c] text-white text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap"
+          >
+            <Download className="w-4 h-4 shrink-0" />
+            <span>{downloadingForm ? "ডাউনলোড হচ্ছে..." : "Download Form"}</span>
+          </button>
         </div>
       </div>
 
-      <form noValidate onSubmit={handleSubmit} className="space-y-6">
+      <form
+        noValidate
+        onSubmit={handleSubmit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && e.target.tagName !== "TEXTAREA" && activeTab !== "academic") {
+            e.preventDefault();
+          }
+        }}
+        className="space-y-6"
+      >
 
         {/* Academic Year & Admission Date */}
         {activeTab === "academic" && (
@@ -948,7 +1063,7 @@ const CreateAdmission = () => {
                     type="text"
                     value={guardianSearchTerm}
                     onChange={(e) => setGuardianSearchTerm(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18]   dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-lg outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                    className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-50   dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-lg outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
                     placeholder="পিতার নাম, মাতার নাম বা মোবাইল নম্বর দিয়ে খুঁজুন..."
                   />
                 </div>
@@ -1008,7 +1123,7 @@ const CreateAdmission = () => {
                                   <MapPin className="w-3 h-3 text-orange-500" />
                                 </div>
                                 <p className="text-xs font-bold text-slate-600 truncate max-w-50">
-                                  {guardian.address}
+                                  {guardian.presentAddress || guardian.address || guardian.permanentAddress}
                                 </p>
                               </div>
                             </div>
@@ -1064,13 +1179,34 @@ const CreateAdmission = () => {
                       </div>
                     </div>
                   )}
-                  <div className="lg:col-span-2">
-                    <p className="text-[11px] font-black text-slate-400 mb-1">ঠিকানা</p>
+                  <div>
+                    <p className="text-[11px] font-black text-slate-400 mb-1">বর্তমান ঠিকানা</p>
                     <div className="flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-[#1C7D5A]" />
-                      <p className="font-bold text-slate-800">{formData.guardian.address || "পাওয়া যায়নি"}</p>
+                      <MapPin className="w-4 h-4 text-[#1C7D5A] shrink-0" />
+                      <p className="font-bold text-slate-800">{formData.guardian.presentAddress || formData.guardian.address || "পাওয়া যায়নি"}</p>
                     </div>
                   </div>
+                  <div>
+                    <p className="text-[11px] font-black text-slate-400 mb-1">স্থায়ী ঠিকানা</p>
+                    <div className="flex items-center gap-2">
+                      <MapPin className="w-4 h-4 text-[#1C7D5A] shrink-0" />
+                      <p className="font-bold text-slate-800">{formData.guardian.permanentAddress || formData.guardian.address || "পাওয়া যায়নি"}</p>
+                    </div>
+                  </div>
+                  {formData.guardian.localGuardianName && (
+                    <div>
+                      <p className="text-[11px] font-black text-slate-400 mb-1">স্থানীয় অভিভাবক</p>
+                      <p className="font-bold text-slate-800">
+                        {formData.guardian.localGuardianName}
+                        {formData.guardian.localGuardianRelation ? ` (${formData.guardian.localGuardianRelation})` : ""}
+                      </p>
+                      {formData.guardian.localGuardianOccupation && (
+                        <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                          পেশা: {formData.guardian.localGuardianOccupation}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Photos */}
@@ -1106,23 +1242,10 @@ const CreateAdmission = () => {
                     placeholder={"পিতার নাম লিখুন"}
                   />
                   <InputField
-                    title={"মাতার নাম"}
-                    value={formData.guardian.motherName}
-                    setValue={(val) => handleInputChange("guardian", "motherName", val)}
-                    required={true}
-                    placeholder={"মাতার নাম লিখুন"}
-                  />
-                  <InputField
                     title={"পিতার পেশা"}
                     value={formData.guardian.fatherOccupation}
                     setValue={(val) => handleInputChange("guardian", "fatherOccupation", val)}
                     placeholder={"পিতার পেশা লিখুন"}
-                  />
-                  <InputField
-                    title={"মাতার পেশা"}
-                    value={formData.guardian.motherOccupation}
-                    setValue={(val) => handleInputChange("guardian", "motherOccupation", val)}
-                    placeholder={"মাতার পেশা লিখুন"}
                   />
                   <InputField
                     title={"মোবাইল নম্বর (পিতা)"}
@@ -1133,21 +1256,114 @@ const CreateAdmission = () => {
                     placeholder={"019XXXXXXXX"}
                   />
                   <InputField
+                    title={"মাতার নাম"}
+                    value={formData.guardian.motherName}
+                    setValue={(val) => handleInputChange("guardian", "motherName", val)}
+                    required={true}
+                    placeholder={"মাতার নাম লিখুন"}
+                  />
+
+                  <InputField
+                    title={"মাতার পেশা"}
+                    value={formData.guardian.motherOccupation}
+                    setValue={(val) => handleInputChange("guardian", "motherOccupation", val)}
+                    placeholder={"মাতার পেশা লিখুন"}
+                  />
+
+                  <InputField
                     title={"মোবাইল নম্বর (মাতা)"}
                     value={formData.guardian.motherContact || ""}
                     setValue={(val) => handleInputChange("guardian", "motherContact", val)}
                     type={"number"}
                     placeholder={"019XXXXXXXX"}
                   />
-
-                  <TextareaField
-                    title={"ঠিকানা"}
-                    value={formData.guardian.address}
-                    setValue={(val) => handleInputChange("guardian", "address", val)}
-                    required={true}
-                    placeholder={"ঠিকানা লিখুন"}
-                    className="bg-[#1C7D5A18] border-[#1C7D5A18] focus:ring-[#1C7D5A] focus:border-[#1C7D5A]"
+                  <InputField
+                    title={"স্থানীয় অভিভাবক"}
+                    value={formData.guardian.localGuardianName}
+                    setValue={(val) => handleInputChange("guardian", "localGuardianName", val)}
+                    placeholder={"স্থানীয় অভিভাবকের নাম লিখুন"}
                   />
+
+                  <InputField
+                    title={"স্থানীয় অভিভাবকের পেশা"}
+                    value={formData.guardian.localGuardianOccupation}
+                    setValue={(val) => handleInputChange("guardian", "localGuardianOccupation", val)}
+                    placeholder={"স্থানীয় অভিভাবকের পেশা লিখুন"}
+                  />
+
+                  <InputField
+                    title={"সম্পর্ক"}
+                    value={formData.guardian.localGuardianRelation}
+                    setValue={(val) => handleInputChange("guardian", "localGuardianRelation", val)}
+                    type={"text"}
+                    placeholder={"শিক্ষার্থীর সাথে সম্পর্ক"}
+                  />
+
+
+
+
+                  <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <TextareaField
+                        title={"বর্তমান ঠিকানা"}
+                        value={formData.guardian.presentAddress}
+                        setValue={(val) => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            guardian: {
+                              ...prev.guardian,
+                              presentAddress: val,
+                              ...(sameAsPresentAddress ? { permanentAddress: val } : {}),
+                              address: val || prev.guardian.permanentAddress,
+                            },
+                          }));
+                        }}
+                        required={true}
+                        placeholder={"বর্তমান ঠিকানা লিখুন"}
+                      />
+                    </div>
+                    <div>
+                      <TextareaField
+                        title={"স্থায়ী ঠিকানা"}
+                        value={formData.guardian.permanentAddress}
+                        setValue={(val) => {
+                          if (sameAsPresentAddress) setSameAsPresentAddress(false);
+                          setFormData((prev) => ({
+                            ...prev,
+                            guardian: {
+                              ...prev.guardian,
+                              permanentAddress: val,
+                              address: prev.guardian.presentAddress || val,
+                            },
+                          }));
+                        }}
+                        required={true}
+                        placeholder={"স্থায়ী ঠিকানা লিখুন"}
+                      />
+                      <label className="mt-2 inline-flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={sameAsPresentAddress}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setSameAsPresentAddress(checked);
+                            if (checked) {
+                              setFormData((prev) => ({
+                                ...prev,
+                                guardian: {
+                                  ...prev.guardian,
+                                  permanentAddress: prev.guardian.presentAddress,
+                                  address: prev.guardian.presentAddress || prev.guardian.permanentAddress,
+                                },
+                              }));
+                            }
+                          }}
+                          className="w-4 h-4 accent-[#1C7D5A] rounded cursor-pointer"
+                        />
+                        বর্তমান ঠিকানার অনুরূপ
+                      </label>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Guardian Photos and NID */}
@@ -1316,7 +1532,7 @@ const CreateAdmission = () => {
                       onChange={(e) =>
                         handleStudentChange(index, "firstName", e.target.value)
                       }
-                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                      className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
                       placeholder="শিক্ষার্থীর পূর্ণ নাম লিখুন"
                     />
                   </div>
@@ -1331,7 +1547,7 @@ const CreateAdmission = () => {
                       onChange={(e) =>
                         handleStudentChange(index, "gender", e.target.value)
                       }
-                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                      className="w-full px-4 py-1.5 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
                     >
                       <option value="Male">ছাত্র (পুরুষ)</option>
                       <option value="Female">ছাত্রী (মহিলা)</option>
@@ -1348,7 +1564,7 @@ const CreateAdmission = () => {
                       onChange={(e) =>
                         handleStudentChange(index, "dateOfBirth", e.target.value)
                       }
-                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                      className="w-full px-4 py-1.5 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
                     />
                   </div>
                   <div>
@@ -1360,7 +1576,7 @@ const CreateAdmission = () => {
                       onChange={(e) =>
                         handleStudentChange(index, "bloodGroup", e.target.value)
                       }
-                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                      className="w-full px-4 py-1.5 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
                     >
                       <option value="">রক্তের গ্রুপ নির্বাচন করুন</option>
                       <option value="A+">A+</option>
@@ -1383,7 +1599,7 @@ const CreateAdmission = () => {
                       onChange={(e) =>
                         handleStudentChange(index, "class_id", e.target.value)
                       }
-                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                      className="w-full px-4 py-1.5 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
                     >
                       <option value="">শ্রেণি নির্বাচন করুন</option>
                       {classes.map((cls) => (
@@ -1400,7 +1616,7 @@ const CreateAdmission = () => {
                       onChange={(e) =>
                         handleStudentChange(index, "section_id", e.target.value)
                       }
-                      className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                      className="w-full px-4 py-1.5 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
                     >
                       <option value="">শাখা নির্বাচন করুন</option>
                       {allSections
@@ -1850,7 +2066,7 @@ const CreateAdmission = () => {
                     rows="3"
                     value={student.note}
                     onChange={(e) => handleStudentChange(index, "note", e.target.value)}
-                    className="w-full px-4 py-3 bg-[#1C7D5A18] dark:bg-[#1C7D5A18] border-1 border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-0.5 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                    className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-50 border-1 border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-0.5 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
                     placeholder="শিক্ষার্থী সম্পর্কে বিস্তারিত তথ্য লিখুন..."
                   />
                 </div>
@@ -1885,6 +2101,7 @@ const CreateAdmission = () => {
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
             {isEdit && activeTab !== "academic" && (
               <button
+                key="edit-save-btn"
                 type="submit"
                 disabled={loading}
                 className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold bg-emerald-50 text-[#1C7D5A] border border-[#1C7D5A]/30 rounded-[8px] hover:bg-emerald-100 transition-all shadow-sm cursor-pointer disabled:opacity-60"
@@ -1896,6 +2113,7 @@ const CreateAdmission = () => {
 
             {activeTab !== "academic" ? (
               <button
+                key="next-tab-btn"
                 type="button"
                 onClick={handleNextTab}
                 className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-bold bg-[#1C7D5A] text-white rounded-[8px] hover:bg-[#166548] transition-all shadow-sm cursor-pointer"
@@ -1905,6 +2123,7 @@ const CreateAdmission = () => {
               </button>
             ) : (
               <button
+                key="submit-btn"
                 type="submit"
                 disabled={loading}
                 className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-bold bg-[#1C7D5A] text-white rounded-[8px] hover:bg-[#166548] transition-all shadow-sm cursor-pointer disabled:opacity-60"
@@ -1927,6 +2146,26 @@ const CreateAdmission = () => {
           }}
         />
       )}
+
+      {/* Off-screen Printable Admission Form Template for PDF Download */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          left: "-99999px",
+          top: 0,
+          pointerEvents: "none",
+          zIndex: -1,
+        }}
+      >
+        <AdmissionFormPdfTemplate
+          ref={admissionFormRef}
+          formData={formData}
+          madrasa={currentMadrasa}
+          classes={classes}
+          sections={allSections}
+        />
+      </div>
     </div>
   );
 };

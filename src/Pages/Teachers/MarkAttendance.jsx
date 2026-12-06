@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Loader2,
   MessageSquare,
+  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import teacherService from "../../services/teacherService";
@@ -236,10 +237,10 @@ const MarkAttendance = () => {
   return (
     <div className="space-y-5 pb-12 animate-in fade-in duration-500">
       {/* Header */}
-      <div className="bg-surface border border-border rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
+      <div className="flex items-center justify-between ">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <UserCheck className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-lg md:text-xl font-bold text-fg-main">দৈনিক শিক্ষার্থী উপস্থিতি</h1>
@@ -439,9 +440,8 @@ const MarkAttendance = () => {
                         key={opt.key}
                         type="button"
                         onClick={() => handleStatusChange(student._id, opt.key)}
-                        className={`py-2 px-1 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
-                          active ? opt.activeCls : opt.idleCls
-                        }`}
+                        className={`py-2 px-1 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${active ? opt.activeCls : opt.idleCls
+                          }`}
                       >
                         <Icon className="w-3.5 h-3.5" />
                         <span>{opt.label}</span>

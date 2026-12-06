@@ -9,6 +9,7 @@ import {
   X,
   Save,
   Loader2,
+  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import teacherService from "../../services/teacherService";
@@ -93,10 +94,10 @@ const MySubjects = () => {
   return (
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
       {/* Header */}
-      <div className="bg-surface border border-border rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
+      <div className="flex items-center justify-between ">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <BookMarked className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-lg md:text-xl font-bold text-fg-main">আমার পাঠ্যবিষয়সমূহ</h1>
@@ -112,22 +113,20 @@ const MySubjects = () => {
               <button
                 type="button"
                 onClick={() => setFilterMode("mine")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  filterMode === "mine"
-                    ? "bg-[#1C7D5A] text-white"
-                    : "text-fg-muted hover:text-fg-main"
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${filterMode === "mine"
+                  ? "bg-[#1C7D5A] text-white"
+                  : "text-fg-muted hover:text-fg-main"
+                  }`}
               >
                 আমার বিষয়
               </button>
               <button
                 type="button"
                 onClick={() => setFilterMode("all")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  filterMode === "all"
-                    ? "bg-[#1C7D5A] text-white"
-                    : "text-fg-muted hover:text-fg-main"
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${filterMode === "all"
+                  ? "bg-[#1C7D5A] text-white"
+                  : "text-fg-muted hover:text-fg-main"
+                  }`}
               >
                 সকল বিষয়
               </button>
@@ -141,7 +140,7 @@ const MySubjects = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="বিষয় বা শ্রেণি খুঁজুন..."
-              className="w-full pl-10 pr-4 py-2 rounded-xl border border-border bg-background text-xs font-medium text-fg-main outline-none focus:border-[#1C7D5A]"
+              className="w-full pl-10 pr-4 py-2 rounded-full border border-border bg-background text-xs font-medium text-fg-main outline-none focus:border-[#1C7D5A]"
             />
           </div>
         </div>

@@ -381,7 +381,7 @@ const CreateEmployee = () => {
             <FormSelect
               label="Gender"
               field="gender"
-              options={["Select", "Male", "Female", "Other"]}
+              options={["Select", "Male", "Female",]}
               data={formData}
               setter={handleInputChange}
               required

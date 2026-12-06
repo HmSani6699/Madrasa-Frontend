@@ -9,6 +9,7 @@ import {
   Printer,
   Loader2,
   User,
+  ArrowLeft,
 } from "lucide-react";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
@@ -119,10 +120,11 @@ const MySchedule = () => {
   return (
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
       {/* Header */}
-      <div className="bg-surface border border-border rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
+      <div className="flex items-center justify-between gap-4 ">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <Calendar className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" />
+
           </div>
           <div>
             <h1 className="text-lg md:text-xl font-bold text-fg-main">আমার ক্লাস রুটিন</h1>
@@ -140,7 +142,7 @@ const MySchedule = () => {
                 setSelectedTeacherId(e.target.value);
                 setScope("mine");
               }}
-              className="px-3 py-2 rounded-xl border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
+              className="px-3 py-2 rounded-full border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
             >
               <option value="">আমার রুটিন</option>
               {teachers.map((t) => (
@@ -151,22 +153,20 @@ const MySchedule = () => {
             </select>
           )}
 
-          <div className="flex bg-background p-1 rounded-xl border border-border">
+          <div className="flex bg-background p-1 rounded-full border border-border">
             <button
               type="button"
               onClick={() => setScope("mine")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                scope === "mine" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-fg-main"
-              }`}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${scope === "mine" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-fg-main"
+                }`}
             >
               আমার রুটিন
             </button>
             <button
               type="button"
               onClick={() => setScope("all")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                scope === "all" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-fg-main"
-              }`}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${scope === "all" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-fg-main"
+                }`}
             >
               মাদ্রাসার সকল ক্লাস
             </button>
@@ -175,7 +175,7 @@ const MySchedule = () => {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-background hover:border-[#1C7D5A] text-xs font-bold text-fg-main transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border border-border bg-background hover:border-[#1C7D5A] text-xs font-bold text-fg-main transition-colors cursor-pointer"
           >
             <Printer className="w-4 h-4" />
             প্রিন্ট
@@ -184,7 +184,7 @@ const MySchedule = () => {
           <button
             type="button"
             onClick={handleDownloadPDF}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer"
           >
             <Download className="w-4 h-4" />
             PDF
@@ -215,9 +215,8 @@ const MySchedule = () => {
             return (
               <div
                 key={day.key}
-                className={`bg-surface border rounded-2xl p-4 md:p-5 shadow-xs ${
-                  isToday ? "border-[#1C7D5A]/60 ring-1 ring-[#1C7D5A]/20" : "border-border"
-                }`}
+                className={`bg-surface border rounded-2xl p-4 md:p-5 shadow-xs ${isToday ? "border-[#1C7D5A]/60 ring-1 ring-[#1C7D5A]/20" : "border-border"
+                  }`}
               >
                 <div className="flex items-center justify-between mb-3 pb-2 border-b border-border">
                   <div className="flex items-center gap-2">
