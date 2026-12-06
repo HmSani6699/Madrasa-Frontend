@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import axiosInstance from "../../api/axiosInstance";
@@ -178,10 +179,10 @@ const Gradebook = () => {
   return (
     <div className="space-y-5 pb-12 animate-in fade-in duration-500">
       {/* Header */}
-      <div className="bg-surface border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="flex items-center justify-between ">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <GraduationCap className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-lg md:text-xl font-bold text-fg-main">পরীক্ষার নম্বর এন্ট্রি</h1>
@@ -195,7 +196,7 @@ const Gradebook = () => {
           type="button"
           onClick={handleSaveMarks}
           disabled={saving || rows.length === 0}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 self-start sm:self-auto"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           নম্বর সংরক্ষণ করুন
@@ -344,11 +345,10 @@ const Gradebook = () => {
                       <td className="px-4 py-3 text-center">
                         {gradeLabel ? (
                           <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                              passed
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-rose-50 text-rose-700"
-                            }`}
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold ${passed
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-rose-50 text-rose-700"
+                              }`}
                           >
                             {passed ? (
                               <CheckCircle2 className="w-3.5 h-3.5" />

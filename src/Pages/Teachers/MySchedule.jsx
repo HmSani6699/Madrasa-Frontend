@@ -220,7 +220,7 @@ const MySchedule = () => {
               >
                 <div className="flex items-center justify-between mb-3 pb-2 border-b border-border">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-[#123628] dark:text-emerald-200">
+                    <h3 className="text-sm font-bold text-[#123628] dark:text-emerald-700">
                       {day.bn} ({day.key})
                     </h3>
                     {isToday && (

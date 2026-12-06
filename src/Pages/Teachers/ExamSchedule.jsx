@@ -8,6 +8,7 @@ import {
   Printer,
   FileText,
   Loader2,
+  ArrowLeft,
 } from "lucide-react";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
@@ -87,16 +88,16 @@ const TeacherExamSchedule = () => {
   return (
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
       {/* Header */}
-      <div className="bg-surface border border-border rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs">
+      <div className="flex items-center justify-between ">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <ClipboardCheck className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-lg md:text-xl font-bold text-fg-main">পরীক্ষার সময়সূচী</h1>
-            <p className="text-xs text-fg-muted">
+            {/* <p className="text-xs text-fg-muted">
               {currentMadrasa?.name || "মাদ্রাসা"} • নির্ধারিত পরীক্ষার রুটিন ও কক্ষ বিন্যাস
-            </p>
+            </p> */}
           </div>
         </div>
 
@@ -104,7 +105,7 @@ const TeacherExamSchedule = () => {
           <select
             value={selectedExam}
             onChange={(e) => setSelectedExam(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
+            className="px-3 py-2 rounded-[8px] border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
           >
             <option value="all">সকল পরীক্ষা</option>
             {examNames.map((ex) => (
@@ -117,7 +118,7 @@ const TeacherExamSchedule = () => {
           <select
             value={selectedClass}
             onChange={(e) => setSelectedClass(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
+            className="px-3 py-2 rounded-[8px] border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
           >
             <option value="all">সকল শ্রেণি</option>
             {classes.map((c) => (
@@ -130,7 +131,7 @@ const TeacherExamSchedule = () => {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-background hover:border-[#1C7D5A] text-xs font-bold text-fg-main cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-[8px] border border-border bg-background hover:border-[#1C7D5A] text-xs font-bold text-fg-main cursor-pointer"
           >
             <Printer className="w-4 h-4" />
             প্রিন্ট
@@ -139,7 +140,7 @@ const TeacherExamSchedule = () => {
           <button
             type="button"
             onClick={handleDownloadPDF}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold cursor-pointer"
           >
             <Download className="w-4 h-4" />
             PDF
@@ -148,7 +149,7 @@ const TeacherExamSchedule = () => {
       </div>
 
       {/* Table */}
-      <div className="bg-surface border border-border rounded-2xl shadow-xs overflow-hidden">
+      <div className="bg-surface border border-border rounded-[8px] shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-16 flex items-center justify-center gap-2 text-fg-muted text-sm">
             <Loader2 className="w-5 h-5 animate-spin text-[#1C7D5A]" />

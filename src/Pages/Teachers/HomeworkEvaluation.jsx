@@ -56,7 +56,7 @@ const EVAL_STATUSES = [
   {
     value: "Pending",
     label: "বাকি আছে",
-    cls: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-200/30 dark:text-rose-700 dark:border-rose-800/60",
+    cls: "bg-white text-[#EAB33C] border-rose-200 dark:bg-white-50  dark:border-[#EAB33C]",
     barCls: "bg-rose-500",
     dotCls: "bg-rose-500",
   },
