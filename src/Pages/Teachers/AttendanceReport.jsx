@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import {
-  BarChart3,
   Search,
   Printer,
   Download,
@@ -14,6 +13,7 @@ import {
 import { toast } from "react-hot-toast";
 import axiosInstance from "../../api/axiosInstance";
 import teacherService from "../../services/teacherService";
+import PrintLetterhead from "../../components/PrintLetterhead";
 
 const getCurrentMonthStr = () => {
   const now = new Date();
@@ -138,8 +138,21 @@ const TeacherAttendanceReport = () => {
 
   return (
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
+      <PrintLetterhead
+        title="মাসিক উপস্থিতি রিপোর্ট"
+        subtitle={`মাস: ${selectedMonth} • শ্রেণি: ${
+          selectedClassId === "all"
+            ? "সকল শ্রেণি"
+            : classes.find((c) => String(c._id) === String(selectedClassId))?.name || "নির্বাচিত"
+        }${
+          selectedSectionId !== "all"
+            ? ` (${sections.find((s) => String(s._id) === String(selectedSectionId))?.name || ""})`
+            : ""
+        }`}
+      />
+
       {/* Header */}
-      <div className="flex items-center justify-between ">
+      <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
             <ArrowLeft className="w-5 h-5" />
@@ -173,7 +186,7 @@ const TeacherAttendanceReport = () => {
       </div>
 
       {/* Filters */}
-      <div className="bg-surface border border-border rounded-2xl p-5 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="bg-surface border border-border rounded-2xl p-5 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
         <div>
           <label className="text-xs font-semibold text-fg-muted block mb-1">শ্রেণি</label>
           <select

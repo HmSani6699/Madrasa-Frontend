@@ -19,6 +19,7 @@ import jsPDF from "jspdf";
 import { useAuth } from "../../context/AuthContext";
 import guardianService from "../../services/guardianService";
 import ChildSelectorBar from "../../components/Guardian/ChildSelectorBar";
+import PrintLetterhead from "../../components/PrintLetterhead";
 
 const DAYS_ORDER = [
   { key: "Saturday", bn: "শনিবার" },
@@ -202,32 +203,20 @@ const GuardianClassRoutine = () => {
   return (
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
       {/* Print-Only Institutional Header (100% Dynamic from DB) */}
-      <div className="hidden print:block border-b-2 border-[#123628] pb-4 mb-4">
-        <div className="text-center space-y-1">
-          <h1 className="text-xl font-bold text-[#123628]">
-            {effectiveMadrasa?.name || "মাদ্রাসা"}
-          </h1>
-          {effectiveMadrasa?.address && (
-            <p className="text-xs text-slate-600">{effectiveMadrasa.address}</p>
-          )}
-          {effectiveMadrasa?.phone && (
-            <p className="text-xs text-slate-600">ফোন: {effectiveMadrasa.phone}</p>
-          )}
-          <div className="pt-2">
-            <span className="inline-block px-4 py-1 rounded-full bg-[#e8f5f0] text-[#123628] text-xs font-bold border border-[#1C7D5A]/30">
-              সাপ্তাহিক ক্লাস রুটিন
-            </span>
-          </div>
-        </div>
-        {effectiveChild && (
-          <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs font-semibold text-slate-700 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
-            <span>শিক্ষার্থী: {effectiveChild.name}</span>
-            <span>শ্রেণি: {effectiveChild.class || "—"}</span>
-            {effectiveChild.section && <span>শাখা: {effectiveChild.section}</span>}
-            {effectiveChild.roll && <span>রোল: {effectiveChild.roll}</span>}
-          </div>
-        )}
-      </div>
+      <PrintLetterhead
+        title="সাপ্তাহিক ক্লাস রুটিন"
+        madrasa={effectiveMadrasa}
+        metaItems={
+          effectiveChild
+            ? [
+                { label: "শিক্ষার্থী", value: effectiveChild.name },
+                { label: "শ্রেণি", value: effectiveChild.class || "—" },
+                ...(effectiveChild.section ? [{ label: "শাখা", value: effectiveChild.section }] : []),
+                ...(effectiveChild.roll ? [{ label: "রোল", value: effectiveChild.roll }] : []),
+              ]
+            : []
+        }
+      />
 
       {/* Main Site Branded Header Banner */}
       <div className="print:hidden bg-gradient-to-r from-[#123628] via-[#175740] to-[#1C7D5A] rounded-[6px] p-5 md:p-6 text-white shadow-sm relative overflow-hidden">
@@ -688,33 +677,21 @@ const GuardianClassRoutine = () => {
           ref={pdfCaptureRef}
           className="w-[794px] bg-white text-slate-800 p-8 font-sans"
         >
-          <div className="border-b-2 border-[#123628] pb-4 mb-5 text-center">
-            <h2 className="text-2xl font-bold text-[#123628]">
-              {effectiveMadrasa?.name || "মাদ্রাসা"}
-            </h2>
-            {effectiveMadrasa?.address && (
-              <p className="text-xs text-slate-600 mt-0.5">
-                {effectiveMadrasa.address}
-              </p>
-            )}
-            {effectiveMadrasa?.phone && (
-              <p className="text-xs text-slate-600">ফোন: {effectiveMadrasa.phone}</p>
-            )}
-            <div className="mt-3">
-              <span className="inline-block px-4 py-1 rounded-full bg-[#e8f5f0] text-[#123628] text-xs font-bold border border-[#1C7D5A]/30">
-                সাপ্তাহিক ক্লাস রুটিন
-              </span>
-            </div>
-          </div>
-
-          {effectiveChild && (
-            <div className="mb-4 flex justify-between items-center text-xs font-bold bg-slate-50 border border-slate-200 rounded-lg px-4 py-2.5">
-              <span>শিক্ষার্থী: {effectiveChild.name}</span>
-              <span>শ্রেণি: {effectiveChild.class || "—"}</span>
-              {effectiveChild.section && <span>শাখা: {effectiveChild.section}</span>}
-              {effectiveChild.roll && <span>রোল: {effectiveChild.roll}</span>}
-            </div>
-          )}
+          <PrintLetterhead
+            alwaysVisible
+            title="সাপ্তাহিক ক্লাস রুটিন"
+            madrasa={effectiveMadrasa}
+            metaItems={
+              effectiveChild
+                ? [
+                    { label: "শিক্ষার্থী", value: effectiveChild.name },
+                    { label: "শ্রেণি", value: effectiveChild.class || "—" },
+                    ...(effectiveChild.section ? [{ label: "শাখা", value: effectiveChild.section }] : []),
+                    ...(effectiveChild.roll ? [{ label: "রোল", value: effectiveChild.roll }] : []),
+                  ]
+                : []
+            }
+          />
 
           <table className="w-full border-collapse border border-[#123628] text-xs">
             <thead>

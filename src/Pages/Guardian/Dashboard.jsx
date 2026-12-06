@@ -411,8 +411,20 @@ const GuardianDashboard = () => {
                     className="p-3 rounded-xl bg-background border border-border space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#e8f5f0] text-[#1C7D5A]">
-                        {n.type}
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                          n.type === "Event"
+                            ? "bg-blue-50 text-blue-700"
+                            : "bg-[#e8f5f0] text-[#1C7D5A]"
+                        }`}
+                      >
+                        {n.type === "Event"
+                          ? "ইভেন্ট"
+                          : n.type === "Notice"
+                          ? "বিজ্ঞপ্তি"
+                          : n.type === "Exam"
+                          ? "পরীক্ষা"
+                          : n.type}
                       </span>
                       <span className="text-[10px] text-fg-muted">
                         {n.date ? new Date(n.date).toLocaleDateString("bn-BD") : ""}

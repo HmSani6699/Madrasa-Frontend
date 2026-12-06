@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import axiosInstance from "../../api/axiosInstance";
+import PrintLetterhead from "../../components/PrintLetterhead";
 import { toast } from "react-hot-toast";
 
 const StudentAttendanceReport = () => {
@@ -281,8 +282,17 @@ const StudentAttendanceReport = () => {
 
   return (
     <div className="animate-in fade-in duration-500 space-y-5">
+      <PrintLetterhead
+        title="Student Attendance Report"
+        subtitle={
+          reportData
+            ? `Class: ${selectedClassName || "All"} • Section: ${selectedSectionName || "All"} • Month: ${selectedMonth}`
+            : ""
+        }
+      />
+
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-3 print:hidden">
         <div>
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
             <FileSpreadsheet className="w-8 h-8 text-[#1C7D5A]" />

@@ -295,7 +295,7 @@ export const adminNavigation = [
     ],
   },
   {
-    name: "Events",
+    name: "Events & Notices",
     icon: CalendarDays,
     path: "/admin/events",
   },

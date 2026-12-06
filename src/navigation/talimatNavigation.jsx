@@ -13,7 +13,8 @@ import {
     Settings,
     Clock,
     UserCheck,
-    ScrollText
+    ScrollText,
+    Bell
   } from "lucide-react";
   
   // Reusing Teacher Navigation items where applicable, but defining explicitly for clarity and customizability
@@ -85,6 +86,11 @@ import {
       name: "Communication",
       path: "/teacher/message",
       icon: MessageSquare,
+    },
+    {
+      name: "Notice Board",
+      path: "/talimat/notice",
+      icon: Bell,
     },
     {
       name: "Profile",

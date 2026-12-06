@@ -15,6 +15,7 @@ import {
   CheckCircle2
 } from "lucide-react";
 import SelectInputField from "../../components/SelectInputField";
+import PrintLetterhead from "../../components/PrintLetterhead";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
 
@@ -438,28 +439,12 @@ const TabulationSheet = () => {
         style={{ display: 'none', width: '1120px' }} 
         className="bg-white p-12 text-slate-800"
       >
-        <div className="flex items-center justify-between border-b-2 border-slate-200 pb-8 mb-8">
-          <div className="w-24 h-24 bg-slate-50 border-2 border-slate-100 rounded-2xl flex items-center justify-center shrink-0">
-             <span className="text-[10px] font-black text-slate-300">LOGO</span>
-          </div>
-          <div className="flex-1 text-center px-4">
-             <h1 className="text-4xl font-black tracking-tight uppercase text-slate-900">Madrasa Management System</h1>
-             <h2 className="text-xl font-bold text-slate-500 mt-2">Tabulation Sheet & Result Analysis</h2>
-          </div>
-          <div className="w-24 h-24 border-2 border-slate-800 rounded-lg p-2 flex flex-col items-center justify-center gap-1">
-             <div className="w-full flex justify-between">
-                <div className="w-6 h-6 bg-slate-800"></div>
-                <div className="w-6 h-6 bg-slate-800"></div>
-             </div>
-             <div className="w-10 h-10 bg-slate-800"></div>
-             <span className="text-[7px] font-black uppercase mt-1">SCAN QR</span>
-          </div>
-        </div>
-
-        <div className="flex justify-between items-center mb-6 text-sm font-black uppercase tracking-widest text-slate-600">
-           <span>Exam: {exams.find(e => e.value === selectedExam)?.label || "N/A"}</span>
-           <span>Class: {classes.find(c => c.value === selectedClass)?.label || "N/A"}</span>
-        </div>
+        <PrintLetterhead
+          alwaysVisible
+          title="Tabulation Sheet & Result Analysis"
+          subtitle={`Exam: ${exams.find(e => e.value === selectedExam)?.label || "N/A"} • Class: ${classes.find(c => c.value === selectedClass)?.label || "N/A"}`}
+          className="mb-6"
+        />
 
         <table className="w-full border-collapse border border-slate-300 text-[10px]">
           <thead>
@@ -538,28 +523,12 @@ const TabulationSheet = () => {
                    <div className="flex-1 overflow-y-auto p-12 lg:p-20 bg-slate-100/30 custom-scrollbar flex justify-center">
                         {/* A visible miniature clone of the layout for preview */}
                         <div className="w-[1120px] bg-white p-12 text-slate-800 shadow-[0_40px_100px_rgba(0,0,0,0.2)] border-8 border-white scale-[0.6] origin-top md:scale-[0.8] lg:scale-[0.9] xl:scale-100 transition-transform">
-                          <div className="flex items-center justify-between border-b-2 border-slate-200 pb-8 mb-8">
-                            <div className="w-24 h-24 bg-slate-50 border-2 border-slate-100 rounded-2xl flex items-center justify-center shrink-0">
-                               <span className="text-[10px] font-black text-slate-300">LOGO</span>
-                            </div>
-                            <div className="flex-1 text-center px-4">
-                               <h1 className="text-4xl font-black tracking-tight uppercase text-slate-900">Madrasa Management System</h1>
-                               <h2 className="text-xl font-bold text-slate-500 mt-2">Tabulation Sheet & Result Analysis</h2>
-                            </div>
-                            <div className="w-24 h-24 border-2 border-slate-800 rounded-lg p-2 flex flex-col items-center justify-center gap-1">
-                               <div className="w-full flex justify-between">
-                                  <div className="w-6 h-6 bg-slate-800"></div>
-                                  <div className="w-6 h-6 bg-slate-800"></div>
-                               </div>
-                               <div className="w-10 h-10 bg-slate-800"></div>
-                               <span className="text-[7px] font-black uppercase mt-1">SCAN QR</span>
-                            </div>
-                          </div>
-
-                          <div className="flex justify-between items-center mb-6 text-sm font-black uppercase tracking-widest text-slate-600">
-                             <span>Exam: {exams.find(e => e.value === selectedExam)?.label || "N/A"}</span>
-                             <span>Class: {classes.find(c => c.value === selectedClass)?.label || "N/A"}</span>
-                          </div>
+                          <PrintLetterhead
+                            alwaysVisible
+                            title="Tabulation Sheet & Result Analysis"
+                            subtitle={`Exam: ${exams.find(e => e.value === selectedExam)?.label || "N/A"} • Class: ${classes.find(c => c.value === selectedClass)?.label || "N/A"}`}
+                            className="mb-6"
+                          />
 
                           <table className="w-full border-collapse border border-slate-300 text-[10px]">
                             <thead>

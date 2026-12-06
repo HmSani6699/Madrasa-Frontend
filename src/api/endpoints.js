@@ -20,6 +20,8 @@ const endpoints = {
     refreshToken: '/auth/v1/refresh-token',
     logout: '/auth/v1/logout',
     me: '/auth/v1/me',
+    profile: '/auth/v1/profile',
+    changePassword: '/auth/v1/change-password',
   },
   admin: {
     dashboard: '/super-admin/v1/dashboard',
@@ -137,7 +139,12 @@ const endpoints = {
     deleteLeaveApplication: (id) => `/guardian/v1/leave-applications/${id}`,
     notices: '/guardian/v1/notices',
     communication: '/guardian/v1/communication',
-  }
+  },
+  events: {
+    list: '/events/v1',
+    byId: (id) => `/events/v1/${id}`,
+    feed: '/events/v1/feed',
+  },
 };
 
 export default endpoints;

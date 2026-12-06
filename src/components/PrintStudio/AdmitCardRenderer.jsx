@@ -151,7 +151,15 @@ export const AdmitCardRenderer = ({
               <span className="text-[7.5px] font-bold text-slate-600">{template.left_sign_label || "পরীক্ষা নিয়ন্ত্রক"}</span>
             </div>
             <div>
-              <div className="w-20 border-b border-slate-400 mb-0.5" />
+              <div className="w-20 border-b border-slate-400 h-6 flex items-end justify-center pb-0.5 mb-0.5">
+                {madrasa?.adminSignature && (
+                  <img
+                    src={madrasa.adminSignature}
+                    alt="Authorized Signature"
+                    className="max-h-5 max-w-full object-contain"
+                  />
+                )}
+              </div>
               <span className="text-[7.5px] font-bold text-slate-600">{template.right_sign_label || "মুহতামিম"}</span>
             </div>
           </div>
@@ -384,7 +392,15 @@ export const AdmitCardRenderer = ({
                 <span className="text-[8.5px] font-bold text-slate-700">{template.left_sign_label || "পরীক্ষা নিয়ন্ত্রক"}</span>
               </div>
               <div>
-                <div className="w-24 border-b border-slate-400 h-6 mb-1" />
+                <div className="w-24 border-b border-slate-400 h-8 flex items-end justify-center pb-0.5 mb-1">
+                  {madrasa?.adminSignature && (
+                    <img
+                      src={madrasa.adminSignature}
+                      alt="Authorized Signature"
+                      className="max-h-7 max-w-full object-contain"
+                    />
+                  )}
+                </div>
                 <span className="text-[8.5px] font-bold text-slate-700">{template.right_sign_label || "মুহতামিম / অধ্যক্ষ"}</span>
               </div>
             </div>

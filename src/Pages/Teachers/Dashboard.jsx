@@ -401,8 +401,18 @@ const TeachersDashboard = () => {
                       className="p-3 rounded-xl bg-background border border-border space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#e8f5f0] text-[#1C7D5A]">
-                          {n.type === "Exam" ? "পরীক্ষা" : "বিজ্ঞপ্তি"}
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                            n.type === "Event"
+                              ? "bg-blue-50 text-blue-700"
+                              : "bg-[#e8f5f0] text-[#1C7D5A]"
+                          }`}
+                        >
+                          {n.type === "Exam"
+                            ? "পরীক্ষা"
+                            : n.type === "Event"
+                            ? "ইভেন্ট"
+                            : "বিজ্ঞপ্তি"}
                         </span>
                         <span className="text-[10px] text-fg-muted">
                           {n.date ? new Date(n.date).toLocaleDateString("bn-BD") : ""}

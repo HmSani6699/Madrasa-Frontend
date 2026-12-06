@@ -4,6 +4,7 @@ import { toast } from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import guardianService from "../../services/guardianService";
 import ChildSelectorBar from "../../components/Guardian/ChildSelectorBar";
+import PrintLetterhead from "../../components/PrintLetterhead";
 
 const GuardianExamSchedule = () => {
   const { activeChild, currentMadrasa } = useAuth();
@@ -46,8 +47,22 @@ const GuardianExamSchedule = () => {
 
   return (
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
+      <PrintLetterhead
+        title="পরীক্ষার সময়সূচী"
+        subtitle={selectedExam !== "all" ? `পরীক্ষা: ${selectedExam}` : "সকল পরীক্ষা"}
+        metaItems={
+          activeChild
+            ? [
+                { label: "শিক্ষার্থী", value: activeChild.name },
+                { label: "শ্রেণি", value: activeChild.class || "—" },
+                ...(activeChild.roll ? [{ label: "রোল", value: activeChild.roll }] : []),
+              ]
+            : []
+        }
+      />
+
       {/* Header */}
-      <div className="bg-surface border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="print:hidden bg-surface border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
             <ClipboardCheck className="w-5 h-5" />

@@ -1,224 +1,438 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   User,
   Mail,
   Phone,
-  MapPin,
   ShieldCheck,
-  Edit,
+  Edit3,
   Save,
-  Camera,
+  X,
+  Key,
+  Eye,
+  EyeOff,
+  Building2,
+  Upload,
+  Loader2,
   LogOut,
-  ChevronRight,
-  GraduationCap,
-  Award,
-  Calendar,
-  Fingerprint,
 } from "lucide-react";
+import { toast } from "react-hot-toast";
+import { useAuth } from "../../context/AuthContext";
+import authService from "../../services/authService";
+import SignatureField from "../../components/SignatureField";
+import { compressImageFile } from "../../utils/imageUpload";
 
 const StudentProfile = () => {
+  const { user, currentMadrasa, refreshUserSession, logout } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savingSignature, setSavingSignature] = useState(false);
+  const [activeTab, setActiveTab] = useState("bio");
+
+  const [formData, setFormData] = useState({
+    name: user?.name || user?.username || "",
+    phone: user?.phone || "",
+    email: user?.email || "",
+    photo: user?.photo || user?.avatar || "",
+    signature: user?.signature || "",
+  });
+
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  useEffect(() => {
+    setFormData({
+      name: user?.name || user?.username || "",
+      phone: user?.phone || "",
+      email: user?.email || "",
+      photo: user?.photo || user?.avatar || "",
+      signature: user?.signature || "",
+    });
+  }, [user]);
+
+  const handlePhotoUpload = async (file) => {
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, {
+        maxWidth: 500,
+        maxHeight: 500,
+        maxBytes: 200 * 1024,
+      });
+      if (compressed) {
+        setFormData((prev) => ({ ...prev, photo: compressed }));
+      }
+    } catch (err) {
+      toast.error(err?.message || "ছবি আপলোড করতে সমস্যা হয়েছে");
+    }
+  };
+
+  const handleSaveSignature = async (nextSig) => {
+    try {
+      setSavingSignature(true);
+      const res = await authService.updateProfile({ signature: nextSig });
+      if (res?.success) {
+        await refreshUserSession?.();
+        toast.success(nextSig ? "স্বাক্ষর সংরক্ষণ করা হয়েছে" : "স্বাক্ষর মুছে ফেলা হয়েছে");
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "স্বাক্ষর সংরক্ষণ ব্যর্থ হয়েছে");
+    } finally {
+      setSavingSignature(false);
+    }
+  };
+
+  const handleSaveProfile = async (e) => {
+    e?.preventDefault();
+    if (!formData.name.trim()) {
+      toast.error("নাম খালি রাখা যাবে না");
+      return;
+    }
+    try {
+      setSaving(true);
+      const res = await authService.updateProfile({
+        name: formData.name.trim(),
+        phone: formData.phone.trim(),
+        email: formData.email.trim(),
+        photo: formData.photo,
+        signature: formData.signature,
+      });
+      if (res?.success) {
+        await refreshUserSession?.();
+        setIsEditing(false);
+        toast.success(res.message || "প্রোফাইল ও স্বাক্ষর সংরক্ষণ হয়েছে");
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "প্রোফাইল আপডেট ব্যর্থ হয়েছে");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (passwordForm.newPassword.length < 6) {
+      toast.error("নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে");
+      return;
+    }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      toast.error("নতুন পাসওয়ার্ড ও নিশ্চিতকরণ পাসওয়ার্ড মিলছে না");
+      return;
+    }
+    try {
+      setChangingPassword(true);
+      const res = await authService.changePassword({
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword,
+      });
+      if (res?.success) {
+        toast.success(res.message || "পাসওয়ার্ড পরিবর্তন হয়েছে");
+        setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "পাসওয়ার্ড পরিবর্তন করা যায়নি");
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
+  const displayName = formData.name || user?.username || "শিক্ষার্থী";
 
   return (
-    <div className="min-h-screen bg-slate-50/50 p-4 md:p-8 animate-in fade-in duration-500">
-      <div className="max-w-6xl mx-auto space-y-10">
-        {/* Profile Card */}
-        <div className="bg-white rounded-[1.5rem] md:rounded-[3rem] border border-slate-200 overflow-hidden shadow-sm">
-          <div className="h-32 md:h-48 bg-slate-900 relative">
-            <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]"></div>
-          </div>
-
-          <div className="px-6 md:px-12 pb-10">
-            <div className="flex flex-col md:flex-row items-end gap-6 -mt-12 md:-mt-20 relative z-10 mb-8">
-              <div className="w-32 h-32 md:w-44 md:h-44 bg-white rounded-[2rem] md:rounded-[3rem] p-2 md:p-3 shadow-2xl mx-auto md:mx-0">
-                <div className="w-full h-full bg-slate-100 rounded-[1.5rem] md:rounded-[2.5rem] flex items-center justify-center font-black text-slate-400 text-3xl md:text-5xl border-4 border-slate-50 uppercase shadow-inner relative overflow-hidden group">
-                  AM
-                  <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                    <Camera className="w-8 h-8 text-white" />
+    <div className="space-y-6 pb-10 animate-in fade-in duration-500">
+      {/* Header Banner */}
+      <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+        <div className="bg-gradient-to-r from-[#123628] via-[#175740] to-[#1C7D5A] px-6 py-6 md:px-8 text-white">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="flex items-center gap-4">
+              <div className="w-20 h-20 rounded-2xl bg-white p-1 shadow-lg shrink-0 overflow-hidden border-2 border-[#EAB33C]/60">
+                {formData.photo ? (
+                  <img
+                    src={formData.photo}
+                    alt={displayName}
+                    className="w-full h-full object-cover rounded-xl"
+                  />
+                ) : (
+                  <div className="w-full h-full rounded-xl bg-[#e8f5f0] flex items-center justify-center text-[#123628] font-bold text-2xl">
+                    {displayName.slice(0, 2).toUpperCase()}
                   </div>
-                </div>
+                )}
               </div>
-              <div className="text-center md:text-left mb-2 flex-1">
-                <h1 className="text-2xl md:text-4xl font-black text-slate-800 uppercase tracking-tight leading-none mb-2">
-                  Abdullah Mamun
-                </h1>
-                <div className="flex flex-wrap justify-center md:justify-start items-center gap-4 text-slate-500 font-bold text-xs md:text-base">
-                  <span className="flex items-center gap-2">
-                    Mishkat Department{" "}
-                    <GraduationCap className="w-4 h-4 text-indigo-500" />
-                  </span>
-                  <span className="hidden md:block">|</span>
-                  <span className="flex items-center gap-2">
-                    ID: <Fingerprint className="w-4 h-4 text-black" /> 26010082
-                  </span>
-                </div>
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 text-[#EAB33C] text-[11px] font-bold mb-1">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  শিক্ষার্থী প্রোফাইল
+                </span>
+                <h1 className="text-xl md:text-2xl font-bold truncate">{displayName}</h1>
+                <p className="text-xs text-emerald-100/85 mt-0.5 flex flex-wrap items-center gap-3">
+                  {currentMadrasa?.name && (
+                    <span className="inline-flex items-center gap-1">
+                      <Building2 className="w-3.5 h-3.5 text-[#EAB33C]" />
+                      {currentMadrasa.name}
+                    </span>
+                  )}
+                  {user?.username && <span>ইউজারনেম: {user.username}</span>}
+                </p>
               </div>
-              <div className="flex gap-3 w-full md:w-auto">
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {!isEditing ? (
                 <button
-                  onClick={() => setIsEditing(!isEditing)}
-                  className="flex-1 md:flex-none px-8 py-4 bg-slate-900 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-800 transition-all flex items-center justify-center gap-3 shadow-lg active:scale-95"
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("bio");
+                    setIsEditing(true);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EAB33C] hover:bg-[#d9a22e] text-[#123628] text-xs font-bold transition-colors cursor-pointer"
                 >
-                  {isEditing ? (
-                    <Save className="w-4 h-4" />
-                  ) : (
-                    <Edit className="w-4 h-4" />
-                  )}
-                  {isEditing ? "Save Changes" : "Edit Details"}
+                  <Edit3 className="w-4 h-4" />
+                  তথ্য ও স্বাক্ষর সম্পাদনা
                 </button>
-              </div>
-            </div>
-
-            {/* Stats Bar */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-8 border-t border-slate-100">
-              {[
-                {
-                  label: "Total Subjects",
-                  value: "16",
-                  icon: Calendar,
-                  color: "text-emerald-600",
-                  bg: "bg-emerald-50",
-                },
-                {
-                  label: "Academic Standing",
-                  value: "Distinction",
-                  icon: Award,
-                  color: "text-amber-600",
-                  bg: "bg-amber-50",
-                },
-                {
-                  label: "Account Status",
-                  value: "Active Student",
-                  icon: ShieldCheck,
-                  color: "text-indigo-600",
-                  bg: "bg-indigo-50",
-                },
-              ].map((stat, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center gap-4 p-5 bg-slate-50/50 rounded-2xl border border-slate-100 group hover:border-slate-200 transition-all"
-                >
-                  <div
-                    className={`w-12 h-12 ${stat.bg} ${stat.color} rounded-xl flex items-center justify-center shadow-inner group-hover:scale-110 transition-transform`}
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEditing(false);
+                      setFormData({
+                        name: user?.name || user?.username || "",
+                        phone: user?.phone || "",
+                        email: user?.email || "",
+                        photo: user?.photo || user?.avatar || "",
+                        signature: user?.signature || "",
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition-colors cursor-pointer"
                   >
-                    <stat.icon className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">
-                      {stat.label}
-                    </p>
-                    <p className="text-base font-black text-slate-800 uppercase tracking-tight">
-                      {stat.value}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Content Area */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          <div className="lg:col-span-1 space-y-4">
-            <button className="w-full flex items-center justify-between p-6 bg-slate-900 text-white rounded-3xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-slate-200">
-              <span className="flex items-center gap-4">
-                <User className="w-5 h-5" /> Student Bio
-              </span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
-            <button className="w-full flex items-center justify-between p-6 bg-white border border-slate-200 text-slate-400 rounded-3xl font-black text-[10px] uppercase tracking-widest hover:border-slate-800 hover:text-slate-800 transition-all">
-              <span className="flex items-center gap-4">
-                <ShieldCheck className="w-5 h-5" /> Security
-              </span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
-            <button className="w-full flex items-center justify-between p-6 bg-rose-50 border border-rose-100 text-rose-600 rounded-3xl font-black text-[10px] uppercase tracking-widest hover:bg-rose-100 transition-all mt-8">
-              <span className="flex items-center gap-4">
-                <LogOut className="w-5 h-5" /> Sign Out
-              </span>
-            </button>
-          </div>
-
-          <div className="lg:col-span-3">
-            <div className="bg-white rounded-[2.5rem] md:rounded-[3.5rem] p-8 md:p-12 border border-slate-200 shadow-sm animate-in slide-in-from-right duration-500">
-              <h3 className="text-2xl font-black text-slate-800 uppercase tracking-tight mb-10">
-                Personal Information
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                {[
-                  {
-                    label: "Full Legal Name",
-                    value: "Abdullah Al Mamun",
-                    icon: User,
-                  },
-                  {
-                    label: "Date of Birth",
-                    value: "12 Oct, 2008",
-                    icon: Calendar,
-                  },
-                  {
-                    label: "Email Address",
-                    value: "student@mms.com",
-                    icon: Mail,
-                  },
-                  {
-                    label: "Primary Contact",
-                    value: "+880 1711-223344",
-                    icon: Phone,
-                  },
-                  {
-                    label: "Residential Address",
-                    value: "Mirpur-10, Dhaka",
-                    icon: MapPin,
-                  },
-                  {
-                    label: "Guardian Contact",
-                    value: "+880 1822-334455",
-                    icon: Phone,
-                  },
-                ].map((field, idx) => (
-                  <div key={idx} className="space-y-3">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">
-                      {field.label}
-                    </label>
-                    <div className="relative group">
-                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300">
-                        <field.icon className="w-4 h-4" />
-                      </div>
-                      <input
-                        readOnly={!isEditing}
-                        defaultValue={field.value}
-                        className={`w-full bg-slate-50 border rounded-2xl pl-12 pr-6 py-4 text-sm font-bold outline-none transition-all ${
-                          isEditing
-                            ? "border-slate-800 bg-white shadow-inner ring-4 ring-slate-50"
-                            : "border-slate-50"
-                        }`}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-12 p-8 bg-slate-50 rounded-[2rem] border border-slate-100">
-                <h4 className="flex items-center gap-2 text-[11px] font-black text-slate-500 uppercase tracking-widest mb-4">
-                  <Award className="w-4 h-4" /> Institutional Badges
-                </h4>
-                <div className="flex flex-wrap gap-4">
-                  {["Hifz Completed", "Sports Captain", "Best Attendance"].map(
-                    (tag, i) => (
-                      <span
-                        key={i}
-                        className="px-6 py-3 bg-white border border-slate-200 rounded-xl text-[10px] font-black text-slate-600 uppercase tracking-widest shadow-sm"
-                      >
-                        {tag}
-                      </span>
-                    )
-                  )}
-                </div>
-              </div>
+                    <X className="w-4 h-4" />
+                    বাতিল
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveProfile}
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EAB33C] hover:bg-[#d9a22e] text-[#123628] text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                    সংরক্ষণ করুন
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
       </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab("bio")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+            activeTab === "bio"
+              ? "bg-[#1C7D5A] text-white"
+              : "bg-surface border border-border text-fg-muted hover:text-fg-main"
+          }`}
+        >
+          <User className="w-4 h-4" />
+          ব্যক্তিগত তথ্য ও স্বাক্ষর
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("security")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+            activeTab === "security"
+              ? "bg-[#1C7D5A] text-white"
+              : "bg-surface border border-border text-fg-muted hover:text-fg-main"
+          }`}
+        >
+          <Key className="w-4 h-4" />
+          নিরাপত্তা ও পাসওয়ার্ড
+        </button>
+        <button
+          type="button"
+          onClick={logout}
+          className="ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold cursor-pointer transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+          সাইন আউট
+        </button>
+      </div>
+
+      {activeTab === "bio" && (
+        <form
+          onSubmit={handleSaveProfile}
+          className="bg-surface border border-border rounded-2xl p-6 shadow-xs space-y-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
+            <div>
+              <h2 className="text-base font-bold text-fg-main">শিক্ষার্থীর ব্যক্তিগত তথ্য ও স্বাক্ষর</h2>
+              <p className="text-xs text-fg-muted">
+                আপনার নাম, যোগাযোগের তথ্য, ছবি ও ডিজিটাল স্বাক্ষর সংরক্ষণ করুন
+              </p>
+            </div>
+            {isEditing && (
+              <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#e8f5f0] text-[#1C7D5A] text-xs font-bold cursor-pointer">
+                <Upload className="w-4 h-4" />
+                ছবি পরিবর্তন
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    handlePhotoUpload(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="text-xs font-semibold text-fg-muted block mb-1">পূর্ণ নাম</label>
+              <div className="relative">
+                <User className="w-4 h-4 text-fg-muted absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  readOnly={!isEditing}
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-sm font-medium outline-none ${
+                    isEditing
+                      ? "bg-background border-border text-fg-main focus:border-[#1C7D5A]"
+                      : "bg-background/50 border-border/60 text-fg-main"
+                  }`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-fg-muted block mb-1">মোবাইল নম্বর</label>
+              <div className="relative">
+                <Phone className="w-4 h-4 text-fg-muted absolute left-3.5 top-3" />
+                <input
+                  type="text"
+                  readOnly={!isEditing}
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-sm font-medium outline-none ${
+                    isEditing
+                      ? "bg-background border-border text-fg-main focus:border-[#1C7D5A]"
+                      : "bg-background/50 border-border/60 text-fg-main"
+                  }`}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-fg-muted block mb-1">ইমেইল</label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-fg-muted absolute left-3.5 top-3" />
+                <input
+                  type="email"
+                  readOnly={!isEditing}
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-sm font-medium outline-none ${
+                    isEditing
+                      ? "bg-background border-border text-fg-main focus:border-[#1C7D5A]"
+                      : "bg-background/50 border-border/60 text-fg-main"
+                  }`}
+                />
+              </div>
+            </div>
+          </div>
+
+          <SignatureField
+            saving={savingSignature}
+            label="শিক্ষার্থীর স্বাক্ষর (Student Signature)"
+            description="ভর্তি ফরম, অ্যাডমিট কার্ড ও একাডেমিক আবেদনে ব্যবহারের জন্য আপনার স্বাক্ষর আঁকুন বা আপলোড করুন (সাথে সাথেই সংরক্ষণ হবে)।"
+            value={formData.signature}
+            onChange={(sig) => setFormData((prev) => ({ ...prev, signature: sig }))}
+            onSave={handleSaveSignature}
+          />
+
+          {isEditing && (
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2.5 rounded-xl bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                পরিবর্তন সংরক্ষণ করুন
+              </button>
+            </div>
+          )}
+        </form>
+      )}
+
+      {activeTab === "security" && (
+        <form
+          onSubmit={handlePasswordSubmit}
+          className="bg-surface border border-border rounded-2xl p-6 shadow-xs space-y-4 max-w-xl"
+        >
+          <div className="flex items-center justify-between pb-3 border-b border-border">
+            <h2 className="text-base font-bold text-fg-main flex items-center gap-2">
+              <Key className="w-4 h-4 text-[#1C7D5A]" />
+              পাসওয়ার্ড পরিবর্তন
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowPasswords(!showPasswords)}
+              className="text-xs font-semibold text-fg-muted hover:text-fg-main flex items-center gap-1 cursor-pointer"
+            >
+              {showPasswords ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              {showPasswords ? "লুকান" : "দেখুন"}
+            </button>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-fg-muted block mb-1">বর্তমান পাসওয়ার্ড</label>
+            <input
+              type={showPasswords ? "text" : "password"}
+              required
+              value={passwordForm.currentPassword}
+              onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm text-fg-main outline-none focus:border-[#1C7D5A]"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-fg-muted block mb-1">নতুন পাসওয়ার্ড</label>
+            <input
+              type={showPasswords ? "text" : "password"}
+              required
+              minLength={6}
+              value={passwordForm.newPassword}
+              onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm text-fg-main outline-none focus:border-[#1C7D5A]"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-fg-muted block mb-1">নতুন পাসওয়ার্ড নিশ্চিত করুন</label>
+            <input
+              type={showPasswords ? "text" : "password"}
+              required
+              value={passwordForm.confirmPassword}
+              onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm text-fg-main outline-none focus:border-[#1C7D5A]"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={changingPassword}
+            className="px-5 py-2.5 rounded-xl bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            {changingPassword && <Loader2 className="w-4 h-4 animate-spin" />}
+            পাসওয়ার্ড পরিবর্তন করুন
+          </button>
+        </form>
+      )}
     </div>
   );
 };

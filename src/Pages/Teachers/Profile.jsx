@@ -26,11 +26,13 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import teacherService from "../../services/teacherService";
+import SignatureField from "../../components/SignatureField";
 
 const TeacherProfile = () => {
   const { user, refreshUserSession } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingSignature, setSavingSignature] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState("personal");
 
@@ -48,6 +50,7 @@ const TeacherProfile = () => {
     qualification: "",
     totalExperience: "",
     photo: "",
+    signature: "",
     facebook: "",
     twitter: "",
     linkedin: "",
@@ -72,6 +75,7 @@ const TeacherProfile = () => {
       qualification: p?.qualification || "",
       totalExperience: p?.totalExperience || "",
       photo: p?.photo || "",
+      signature: p?.signature || "",
       facebook: p?.socialLinks?.facebook || "",
       twitter: p?.socialLinks?.twitter || "",
       linkedin: p?.socialLinks?.linkedin || "",
@@ -111,6 +115,22 @@ const TeacherProfile = () => {
       setFormData((prev) => ({ ...prev, photo: reader.result }));
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleSaveSignature = async (nextSig) => {
+    try {
+      setSavingSignature(true);
+      const res = await teacherService.updateProfile({ signature: nextSig });
+      if (res?.success) {
+        toast.success(nextSig ? "স্বাক্ষর সফলভাবে সংরক্ষণ করা হয়েছে" : "স্বাক্ষর মুছে ফেলা হয়েছে");
+        setProfile((prev) => (prev ? { ...prev, signature: nextSig } : prev));
+        await refreshUserSession?.();
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "স্বাক্ষর সংরক্ষণ করতে সমস্যা হয়েছে");
+    } finally {
+      setSavingSignature(false);
+    }
   };
 
   const handleSaveProfile = async (e) => {
@@ -410,6 +430,15 @@ const TeacherProfile = () => {
               );
             })}
           </div>
+
+          <SignatureField
+            saving={savingSignature}
+            label="শিক্ষক / কর্মকর্তার ডিজিটাল স্বাক্ষর (Personal Signature)"
+            description="পে-স্লিপ, খাতা মূল্যায়ন ও একাডেমিক নথিতে ব্যবহারের জন্য আপনার স্বাক্ষর আঁকুন বা আপলোড করুন (সাথে সাথেই সংরক্ষণ হবে)।"
+            value={formData.signature}
+            onChange={(sig) => setFormData((prev) => ({ ...prev, signature: sig }))}
+            onSave={handleSaveSignature}
+          />
 
           {isEditing && (
             <div className="flex justify-end gap-2 pt-2">

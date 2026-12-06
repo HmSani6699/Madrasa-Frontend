@@ -11,7 +11,9 @@ import {
     DollarSign,
     Settings,
     FileText,
-    Calculator
+    Calculator,
+    Bell,
+    UserCheck
   } from "lucide-react";
   
   export const accountingNavigation = [
@@ -63,6 +65,16 @@ import {
         { name: "Account Ledger Report", path: "/admin/accounting/report/accounts", icon: FileText },
         { name: "Boarding & Transport Report", path: "/admin/accounting/report/boarding-transport", icon: FileText },
       ]
+    },
+    {
+      name: "Notice Board",
+      path: "/accounting/notice",
+      icon: Bell,
+    },
+    {
+      name: "My Profile & Signature",
+      path: "/accounting/profile",
+      icon: UserCheck,
     },
     {
       name: "Settings",

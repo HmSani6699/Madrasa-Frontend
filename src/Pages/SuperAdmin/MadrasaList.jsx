@@ -356,7 +356,7 @@ const MadrasaList = () => {
                   key={tab.key}
                   type="button"
                   onClick={() => setStatusFilter(tab.key)}
-                  className={`px-3.5 py-1.5 rounded-[8px] text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${active
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-2 cursor-pointer ${active
                     ? "bg-primary text-white shadow-sm shadow-primary/25"
                     : "text-primary-dark/75 hover:text-primary hover:bg-primary-light/70"
                     }`}

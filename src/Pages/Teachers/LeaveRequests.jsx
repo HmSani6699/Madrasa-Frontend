@@ -7,6 +7,7 @@ import {
   Clock,
   Loader2,
   User,
+  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import teacherService from "../../services/teacherService";
@@ -83,20 +84,18 @@ const LeaveRequests = () => {
   return (
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
       {/* Header */}
-      <div className="bg-surface border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="flex items-center justify-between ">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-lg md:text-xl font-bold text-fg-main">শিক্ষার্থীর ছুটির আবেদন</h1>
-            <p className="text-xs text-fg-muted">
-              অভিভাবকদের পাঠানো ছুটির আবেদন পর্যালোচনা ও অনুমোদন করুন
-            </p>
+
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-background p-1 rounded-xl border border-border w-fit">
+        <div className="flex items-center gap-1.5 bg-background p-1 rounded-full border border-border w-fit">
           {[
             { id: "all", label: "সকল" },
             { id: "Pending", label: "অপেক্ষমাণ" },
@@ -107,11 +106,10 @@ const LeaveRequests = () => {
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                statusFilter === tab.id
-                  ? "bg-[#1C7D5A] text-white"
-                  : "text-fg-muted hover:text-fg-main"
-              }`}
+              className={`px-3 py-1.5 rounded-fullF text-xs font-bold transition-colors cursor-pointer ${statusFilter === tab.id
+                ? "bg-[#1C7D5A] text-white"
+                : "text-fg-muted hover:text-fg-main"
+                }`}
             >
               {tab.label}
             </button>

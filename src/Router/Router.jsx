@@ -35,6 +35,8 @@ import Gradebook from "../Pages/Teachers/Gradebook";
 import MySubjects from "../Pages/Teachers/MySubjects";
 import TeacherStudentList from "../Pages/Teachers/StudentList";
 import NoticeBoard from "../Pages/Teachers/NoticeBoard";
+import PanelNoticeBoard from "../Pages/Common/PanelNoticeBoard";
+import PanelProfilePage from "../Pages/Common/PanelProfilePage";
 import TeacherProfile from "../Pages/Teachers/Profile";
 import TeacherExamSchedule from "../Pages/Teachers/ExamSchedule";
 import TeacherPayroll from "../Pages/Teachers/TeacherPayroll";
@@ -618,7 +620,10 @@ const flattenRoutes = (navItems) => {
       if (item.path === "/student/hifz") element = <GuardianHifzKhata mode="student" />;
       if (item.path === "/student/library") element = <StudentLibrary />;
       if (item.path === "/student/library/ebooks") element = <EBooks />;
-      if (item.path === "/student/notice") element = <NoticeBoard />;
+      if (item.path === "/student/notice") element = <PanelNoticeBoard />;
+      if (item.path === "/talimat/notice") element = <PanelNoticeBoard />;
+      if (item.path === "/accounting/notice") element = <PanelNoticeBoard />;
+      if (item.path === "/accounting/profile") element = <PanelProfilePage />;
       if (item.path === "/student/message") element = <MessageCenter />;
       if (item.path === "/student/profile") element = <StudentProfilePage />;
 
@@ -797,6 +802,7 @@ const router = createBrowserRouter([
           },
           { path: "/students", element: <StudentsDashboard /> },
           { path: "/staff", element: <StaffDashboard /> },
+          { path: "/staff/profile", element: <PanelProfilePage /> },
         ],
       },
     ],

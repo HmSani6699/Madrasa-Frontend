@@ -22,6 +22,7 @@ import toast from "react-hot-toast";
 import adminService from "../../services/adminService";
 import { useAuth } from "../../context/AuthContext";
 import { compressImageFile } from "../../utils/imageUpload";
+import SignatureField from "../../components/SignatureField";
 
 const readFileFallback = (file) =>
   new Promise((resolve, reject) => {
@@ -48,6 +49,7 @@ const Settings = () => {
     email: user?.email || "",
     phone: user?.phone || "",
     avatar: user?.avatar || user?.photo || "",
+    signature: user?.signature || "",
     role: user?.role || "super_admin",
   });
 
@@ -87,6 +89,7 @@ const Settings = () => {
             email: profile.email || "",
             phone: profile.phone || "",
             avatar: profile.avatar || "",
+            signature: profile.signature || "",
             role: profile.role || "super_admin",
           });
         }
@@ -124,6 +127,7 @@ const Settings = () => {
       username: (profileData.username || "").trim(),
       phone: (profileData.phone || "").trim(),
       avatar: nextAvatar,
+      signature: profileData.signature || "",
     });
     if (!res?.success) {
       throw new Error(res?.message || "প্রোফাইল ছবি আপডেট করা যায়নি।");
@@ -248,6 +252,7 @@ const Settings = () => {
         username: String(profileData.username || "").trim(),
         phone: String(profileData.phone || "").trim(),
         avatar: profileData.avatar,
+        signature: profileData.signature || "",
       });
 
       if (!res?.success) {
@@ -655,6 +660,17 @@ const Settings = () => {
                         নিরাপত্তার স্বার্থে ইমেইল ঠিকানা এখান থেকে পরিবর্তন করা যায় না।
                       </p>
                     </div>
+
+                    <SignatureField
+                      compact
+                      isAdmin
+                      label="সুপার অ্যাডমিন স্বাক্ষর (Super Admin Signature)"
+                      description="সিস্টেম অনুমোদন ও অফিসিয়াল ডকুমেন্টের জন্য স্বাক্ষর যুক্ত করুন।"
+                      value={profileData.signature}
+                      onChange={(sig) =>
+                        setProfileData((prev) => ({ ...prev, signature: sig }))
+                      }
+                    />
                   </div>
 
                   <div className="pt-5 border-t border-border flex justify-end">

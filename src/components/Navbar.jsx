@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Bell,
   MessageSquare,
@@ -21,6 +21,7 @@ import {
 
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
+import eventService from "../services/eventService";
 
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -34,6 +35,7 @@ const Navbar = ({ onMenuClick }) => {
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [failedAvatarSrc, setFailedAvatarSrc] = useState("");
+  const [notifications, setNotifications] = useState([]);
 
   const dropdownRef = useRef(null);
 
@@ -70,7 +72,12 @@ const Navbar = ({ onMenuClick }) => {
       case "student":
         return "/student/profile";
       case "teacher":
+      case "talimat":
         return "/teacher/profile";
+      case "accountant":
+        return "/accounting/profile";
+      case "staff":
+        return "/staff/profile";
       case "admin":
       case "mohtamim":
         return "/admin/settings/profile";
@@ -85,19 +92,51 @@ const Navbar = ({ onMenuClick }) => {
   const userAvatar = user?.avatar || user?.photo || user?.image || "";
   const userName = user?.name || user?.username || "";
 
-  const notifications = [
-    { title: "New Admission", time: "5 min ago", desc: "A new student has registered." },
-    { title: "Staff Leave", time: "1 hour ago", desc: "Teacher Omar requested leave." },
-    { title: "Fee Collection", time: "2 hours ago", desc: "Daily collection report is ready." },
-  ];
+  const getNoticesPath = () => {
+    switch (user?.role) {
+      case "admin":
+      case "mohtamim":
+        return "/admin/events";
+      case "teacher":
+        return "/teacher/notice";
+      case "talimat":
+        return "/talimat/notice";
+      case "accountant":
+        return "/accounting/notice";
+      case "guardian":
+        return "/guardian/notice";
+      case "student":
+        return "/student/notice";
+      case "staff":
+        return "/staff";
+      default:
+        return null;
+    }
+  };
 
-  const messages = [
-    { from: "Principal Office", time: "10:30 AM", msg: "Meeting at 2:00 PM today." },
-    { from: "Accounts", time: "Yesterday", msg: "Monthly budget needs review." },
-  ];
+  const noticesPath = getNoticesPath();
 
+  const fetchNotifications = useCallback(async () => {
+    if (!user?.role || user.role === "super_admin") {
+      setNotifications([]);
+      return;
+    }
+    try {
+      const res = await eventService.getFeed({ limit: 8 });
+      if (res?.success) {
+        setNotifications(res.data || []);
+      }
+    } catch (err) {
+      console.error("Failed to load navbar notifications:", err);
+    }
+  }, [user?.role]);
 
-  console.log(user);
+  useEffect(() => {
+    fetchNotifications();
+    const onUpdated = () => fetchNotifications();
+    window.addEventListener("madrasa:events-updated", onUpdated);
+    return () => window.removeEventListener("madrasa:events-updated", onUpdated);
+  }, [fetchNotifications]);
 
 
   return (
@@ -251,28 +290,64 @@ const Navbar = ({ onMenuClick }) => {
             >
               <Bell className="w-5 h-5" />
             </button>
-            <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 border-2 border-surface rounded-full ring-1 ring-red-500/20"></span>
+            {notifications.length > 0 && (
+              <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 border-2 border-surface rounded-full ring-1 ring-red-500/20"></span>
+            )}
 
             {activeDropdown === 'notifications' && (
               <div className="absolute right-0 mt-3 w-80 bg-surface rounded-2xl shadow-xl border border-border py-4 animate-fade-in-down origin-top-right overflow-hidden z-50">
                 <div className="px-5 pb-3 border-b border-border flex items-center justify-between">
                   <h3 className="font-bold text-fg-main">{t("navbar.notifications")}</h3>
-                  <span className="text-[10px] font-bold text-primary bg-primary/5 px-2 py-0.5 rounded-full">3 {t("navbar.new")}</span>
+                  <span className="text-[10px] font-bold text-primary bg-primary/5 px-2 py-0.5 rounded-full">
+                    {notifications.length} {t("navbar.new")}
+                  </span>
                 </div>
                 <div className="max-h-[300px] overflow-y-auto custom-scrollbar">
-                  {notifications.map((n, i) => (
-                    <div key={i} className="px-5 py-3 hover:bg-gray-50 dark:hover:bg-slate-700/50 cursor-pointer transition-colors border-b border-border last:border-0">
-                      <div className="flex items-start justify-between mb-1">
-                        <p className="text-sm font-bold text-fg-main">{n.title}</p>
-                        <span className="text-[10px] text-fg-muted font-medium">{n.time}</span>
-                      </div>
-                      <p className="text-xs text-fg-muted leading-relaxed line-clamp-2">{n.desc}</p>
+                  {notifications.length === 0 ? (
+                    <div className="px-5 py-8 text-center text-xs text-fg-muted">
+                      নতুন কোনো নোটিশ বা ইভেন্ট নেই।
                     </div>
-                  ))}
+                  ) : (
+                    notifications.map((n, i) => (
+                      <div
+                        key={n.id || n._id || i}
+                        onClick={() => {
+                          setActiveDropdown(null);
+                          if (noticesPath) navigate(noticesPath);
+                        }}
+                        className="px-5 py-3 hover:bg-gray-50 dark:hover:bg-slate-700/50 cursor-pointer transition-colors border-b border-border last:border-0"
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <p className="text-sm font-bold text-fg-main line-clamp-1">{n.title}</p>
+                          <span className="text-[10px] text-fg-muted font-medium shrink-0">
+                            {n.date
+                              ? new Date(
+                                  String(n.date).includes("T") ? n.date : `${n.date}T00:00:00`
+                                ).toLocaleDateString("bn-BD")
+                              : ""}
+                          </span>
+                        </div>
+                        <p className="text-xs text-fg-muted leading-relaxed line-clamp-2">
+                          {n.description || n.summary || (n.kind === "event" ? "ইভেন্ট" : "বিজ্ঞপ্তি")}
+                        </p>
+                      </div>
+                    ))
+                  )}
                 </div>
-                <div className="px-5 pt-3 mt-1 text-center border-t border-border">
-                  <button className="text-xs font-bold text-primary hover:underline">{t("navbar.view_all_notifications")}</button>
-                </div>
+                {noticesPath && (
+                  <div className="px-5 pt-3 mt-1 text-center border-t border-border">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveDropdown(null);
+                        navigate(noticesPath);
+                      }}
+                      className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                    >
+                      {t("navbar.view_all_notifications")}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

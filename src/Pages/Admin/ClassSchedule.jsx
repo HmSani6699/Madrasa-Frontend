@@ -35,9 +35,15 @@ import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
 import InputField from "../../components/InputField";
 import SelectInputField from "../../components/SelectInputField";
+import PrintLetterhead from "../../components/PrintLetterhead";
+import { useAuth } from "../../context/AuthContext";
+import { usePortalSettings } from "../../context/PortalSettingsContext";
 import logo from '../../../public/mlogo.jpg';
 
 const ClassSchedule = () => {
+  const { currentMadrasa } = useAuth();
+  const { settings } = usePortalSettings();
+  const effectiveLogo = settings?.branding?.logo || currentMadrasa?.logo || logo;
   const [selectedClassId, setSelectedClassId] = useState("");
   const [selectedSectionId, setSelectedSectionId] = useState("");
   const [filterClassId, setFilterClassId] = useState("");
@@ -929,38 +935,17 @@ const ClassSchedule = () => {
             <div id="printable-routine" className="w-[794px] shrink-0 min-h-[1123px] bg-[#f0f3f6] relative z-0 flex flex-col font-sans shadow-lg">
               {/* Full Page Watermark */}
               <div className="absolute inset-0 flex items-center justify-center opacity-[0.06] pointer-events-none z-0 overflow-hidden">
-                <img src={logo} alt="" className="w-[40%] max-w-2xl object-contain grayscale" />
+                <img src={effectiveLogo} alt="" className="w-[40%] max-w-2xl object-contain grayscale" />
               </div>
-              <style>
-                {`
-              @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap');
-              .font-arabic { font-family: 'Amiri', serif; }
-            `}
-              </style>
 
               <div className="p-8 flex-grow flex flex-col relative z-10">
                 {/* Institutional Header */}
-                <div className="flex justify-between items-start border-b-[3px] border-[#164366] pb-2 mb-6 relative">
-                  <div className="flex items-center gap-6">
-
-                    <div className="text-center pt-2">
-                      <div className="flex items-center justify-center gap-2 mb-1">
-                        <span className="text-[25px] font-bold text-[#164366] uppercase whitespace-nowrap">Pakunda Islamia Madrasa</span>
-                        <div className="w-15 h-15 flex flex-col items-center justify-center overflow-hidden">
-                          <img src={logo} alt="" />
-                        </div>
-                        <span className="text-[23px] leading-none font-arabic font-bold text-[#164366] whitespace-nowrap">الْمَدْرَسَةُ الْإِسْلَامِيَّةُ وَدَارُ الْأَيْتَامِ بِنَاكُونْدَا</span>
-                      </div>
-                      <h2 className="text-[40px] font-black text-slate-800 mb-0.5 -mt-[16px]">পাকুন্ডা ইসলামিয়া মাদ্রাসা ও এতিমখানা</h2>
-                      <p className="text-[13px] font-bold text-slate-700">পাকুন্ডা, সোনামুড়ী, নারায়ণগঞ্জ,</p>
-                      <p className="text-[13px] font-bold text-slate-700">স্থাপিত : ২০০০ খ্রি</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="text-center mb-8 relative z-10">
-                  <h3 className="inline-block text-[22px] font-black text-slate-800 border-b-2 border-slate-800 pb-1 uppercase tracking-wider">Class Routine</h3>
-                </div>
+                <PrintLetterhead
+                  alwaysVisible
+                  title="Class Routine"
+                  subtitle={`Class: ${classes.find(c => c._id === selectedClassId)?.name || "Class"} • Section: ${sections.find(s => s._id === selectedSectionId)?.name || "Section"}`}
+                  className="mb-6"
+                />
 
                 {/* Table */}
                 <div className="flex-grow relative z-10">

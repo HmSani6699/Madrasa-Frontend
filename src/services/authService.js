@@ -60,6 +60,22 @@ const authService = {
     }
     return response.data;
   },
+
+  updateProfile: async (payload) => {
+    const response = await axiosInstance.put(endpoints.auth.profile, payload);
+    if (response.data?.success && response.data?.data?.user) {
+      safeSetAuthStorage("user", response.data.data.user);
+    }
+    if (response.data?.success && response.data?.data?.madrasa) {
+      safeSetAuthStorage("currentMadrasa", response.data.data.madrasa);
+    }
+    return response.data;
+  },
+
+  changePassword: async (payload) => {
+    const response = await axiosInstance.put(endpoints.auth.changePassword, payload);
+    return response.data;
+  },
 };
 
 export default authService;

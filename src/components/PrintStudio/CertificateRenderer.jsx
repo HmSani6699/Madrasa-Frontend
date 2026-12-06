@@ -254,6 +254,15 @@ export const CertificateRenderer = ({
                 </div>
               </div>
               <div>
+                <div className="h-10 flex items-end justify-center pb-1">
+                  {madrasa?.adminSignature && (
+                    <img
+                      src={madrasa.adminSignature}
+                      alt="Authorized Signature"
+                      className="max-h-9 max-w-full object-contain"
+                    />
+                  )}
+                </div>
                 <div className="border-t border-slate-500 pt-1.5 font-black text-slate-900">
                   {template.right_sign_label || "মুহতামিম / অধ্যক্ষ"}
                 </div>
@@ -424,7 +433,15 @@ export const CertificateRenderer = ({
           </div>
 
           <div className="flex flex-col items-center w-36">
-            <div className="w-full border-b border-slate-500 h-6 mb-1" />
+            <div className="w-full border-b border-slate-500 h-10 flex items-end justify-center pb-0.5 mb-1">
+              {madrasa?.adminSignature && (
+                <img
+                  src={madrasa.adminSignature}
+                  alt="Authorized Signature"
+                  className="max-h-9 max-w-full object-contain"
+                />
+              )}
+            </div>
             <span className="text-[10px] font-black text-slate-900">{template.right_sign_label || "মুহতামিম / অধ্যক্ষ"}</span>
           </div>
         </div>

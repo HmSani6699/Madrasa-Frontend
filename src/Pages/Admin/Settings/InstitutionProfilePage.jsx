@@ -21,6 +21,7 @@ import { usePortalSettings } from "../../../context/PortalSettingsContext";
 import { useAuth } from "../../../context/AuthContext";
 import SettingsPageHeader from "./SettingsPageHeader";
 import { compressImageFile } from "../../../utils/imageUpload";
+import SignatureField from "../../../components/SignatureField";
 
 const InstitutionProfilePage = () => {
   const { settings, updateSettings } = usePortalSettings();
@@ -36,6 +37,7 @@ const InstitutionProfilePage = () => {
     phone: settings?.profile?.phone || currentMadrasa?.phone || "",
     adminName: settings?.profile?.adminName || user?.name || "",
     adminPhoto: settings?.profile?.adminPhoto || user?.avatar || user?.photo || "",
+    adminSignature: settings?.profile?.adminSignature || user?.signature || "",
     designation: settings?.profile?.designation || "Muhtamim / Principal",
   });
 
@@ -45,7 +47,7 @@ const InstitutionProfilePage = () => {
   useEffect(() => {
     setFormData(buildInitialForm());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings?.profile, currentMadrasa?.name, user?.name, user?.avatar, user?.photo]);
+  }, [settings?.profile, currentMadrasa?.name, user?.name, user?.avatar, user?.photo, user?.signature]);
 
   const handleChange = (key, value) => {
     setSavedNotice(false);
@@ -199,6 +201,19 @@ const InstitutionProfilePage = () => {
                 </p>
               </div>
             </div>
+
+            {formData.adminSignature && (
+              <div className="rounded-xl border border-emerald-200/80 bg-[#f4faf7] p-2.5 text-center">
+                <p className="text-[10px] font-bold uppercase text-[#1C7D5A] mb-1">
+                  সংরক্ষিত প্রশাসক স্বাক্ষর
+                </p>
+                <img
+                  src={formData.adminSignature}
+                  alt="Admin Signature"
+                  className="max-h-10 mx-auto object-contain"
+                />
+              </div>
+            )}
 
             <div className="flex items-start gap-3">
               <Phone className="w-4 h-4 text-[#1C7D5A] mt-0.5 shrink-0" />
@@ -450,6 +465,14 @@ const InstitutionProfilePage = () => {
                 </div>
               </div>
             </div>
+
+            <SignatureField
+              isAdmin
+              label="অ্যাডমিন / মুহতামিমের অফিসিয়াল স্বাক্ষর (Authorized Signature)"
+              description="প্রতিষ্ঠানের পে-স্লিপ, সার্টিফিকেট, অ্যাডমিট কার্ড, আইডি কার্ড ও ভর্তি ফরমের অনুমতি স্বাক্ষর হিসেবে ব্যবহৃত হবে।"
+              value={formData.adminSignature}
+              onChange={(sig) => handleChange("adminSignature", sig)}
+            />
 
             <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-100">
               <button

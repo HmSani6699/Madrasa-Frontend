@@ -376,7 +376,15 @@ export const IdCardRenderer = ({
               {template.show_barcode && <BarcodeSvg value={idValue} width={78} height={20} fg={primary} />}
             </div>
             <div className="text-center">
-              <div className="w-20 border-b border-slate-400 mb-0.5" />
+              <div className="w-20 border-b border-slate-400 h-5 flex items-end justify-center pb-0.5 mb-0.5">
+                {madrasa?.adminSignature && (
+                  <img
+                    src={madrasa.adminSignature}
+                    alt="Authorized Signature"
+                    className="max-h-4 max-w-full object-contain"
+                  />
+                )}
+              </div>
               <span className="text-[8px] font-bold text-slate-600">{template.right_sign_label || "মুহতামিম / অধ্যক্ষ"}</span>
             </div>
           </div>
@@ -478,7 +486,15 @@ export const IdCardRenderer = ({
             {template.show_barcode && <BarcodeSvg value={idValue} width={58} height={20} fg={primary} />}
           </div>
           <div className="text-center">
-            <div className="w-20 border-b border-slate-400 mb-0.5" />
+            <div className="w-20 border-b border-slate-400 h-5 flex items-end justify-center pb-0.5 mb-0.5">
+              {madrasa?.adminSignature && (
+                <img
+                  src={madrasa.adminSignature}
+                  alt="Authorized Signature"
+                  className="max-h-4 max-w-full object-contain"
+                />
+              )}
+            </div>
             <span className="text-[7.5px] font-bold text-slate-600">{template.right_sign_label || "মুহতামিম / অধ্যক্ষ"}</span>
           </div>
         </div>

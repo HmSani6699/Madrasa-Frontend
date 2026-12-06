@@ -16,6 +16,7 @@ import {
   Clock,
   CheckCircle2,
 } from "lucide-react";
+import PrintLetterhead from "../../components/PrintLetterhead";
 
 /**
  * DuesPending Component
@@ -183,8 +184,10 @@ const DuesPending = () => {
   return (
     <div className="min-h-screen bg-slate-50/50 p-4 md:p-8 animate-in fade-in duration-500">
       <div className="max-w-[1600px] mx-auto space-y-8">
+        <PrintLetterhead title="Dues Pending Report" />
+
         {/* Header Section */}
-        <div className="bg-white rounded-[2rem] md:rounded-[2.5rem] border border-slate-200 p-6 md:p-8 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+        <div className="print:hidden bg-white rounded-[2rem] md:rounded-[2.5rem] border border-slate-200 p-6 md:p-8 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
           <div className="flex items-center gap-4 md:gap-6">
             <div className="w-12 h-12 md:w-16 md:h-16 bg-rose-50 rounded-xl md:rounded-2xl flex items-center justify-center border border-rose-100 shadow-inner shrink-0 text-rose-600">
               <Receipt className="w-6 h-6 md:w-8 md:h-8" />

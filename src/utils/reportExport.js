@@ -3,6 +3,36 @@ const csvEscape = (value) => {
   return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 };
 
+let activeBrandingDefaults = {
+  madrasaName: "",
+  englishName: "",
+  arabicName: "",
+  madrasaAddress: "",
+  madrasaPhone: "",
+  logo: "",
+  headerBanner: "",
+};
+
+export const setPrintBrandingDefaults = (settings = {}, currentMadrasa = null) => {
+  const branding = settings?.branding || {};
+  const contact = settings?.contact || {};
+  const profile = settings?.profile || {};
+  const madrasa = currentMadrasa || settings?.madrasa || {};
+
+  const logo = branding.logo || madrasa?.logo || "";
+  activeBrandingDefaults = {
+    madrasaName: branding.name || profile.institutionName || madrasa?.name || "",
+    englishName: branding.englishName || madrasa?.englishName || "",
+    arabicName: branding.arabicName || madrasa?.arabicName || "",
+    madrasaAddress: contact.address || profile.address || madrasa?.address || "",
+    madrasaPhone: contact.phone || profile.phone || madrasa?.phone || "",
+    logo: logo && logo !== "/portal/school.png" ? logo : "",
+    headerBanner: branding.headerBanner || "",
+  };
+};
+
+export const getPrintBrandingDefaults = () => ({ ...activeBrandingDefaults });
+
 export const formatBDT = (amount) => {
   const num = Number(amount || 0);
   return `৳ ${num.toLocaleString("en-US")}`;
@@ -26,26 +56,164 @@ export const exportToCSV = ({ filename, headers, rows, totalRow = null }) => {
   URL.revokeObjectURL(url);
 };
 
-const escapeHtml = (val) =>
+export const escapeHtml = (val) =>
   String(val ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
-export const printHtmlReport = ({
-  title,
-  subtitle = "",
-  madrasaName = "মাদ্রাসা ব্যবস্থাপনা",
-  madrasaAddress = "",
-  summaryItems = [],
-  columns = [],
-  rows = [],
-}) => {
+export const buildPrintBrandingHeaderHtml = ({
+  title = "",
+  madrasaName,
+  englishName,
+  arabicName,
+  madrasaAddress,
+  madrasaPhone,
+  logo,
+  headerBanner,
+} = {}) => {
+  const defaults = activeBrandingDefaults;
+  const resolvedName = madrasaName || defaults.madrasaName || "মাদ্রাসা ব্যবস্থাপনা";
+  const resolvedEnglish = englishName ?? defaults.englishName;
+  const resolvedArabic = arabicName ?? defaults.arabicName;
+  const resolvedAddress = madrasaAddress ?? defaults.madrasaAddress;
+  const resolvedPhone = madrasaPhone ?? defaults.madrasaPhone;
+  const resolvedLogo = logo ?? defaults.logo;
+  const resolvedBanner = headerBanner ?? defaults.headerBanner;
+
+  const fallbackHeaderHtml = `
+    <div class="header-branding">
+      ${
+        resolvedLogo
+          ? `<img src="${escapeHtml(resolvedLogo)}" alt="${escapeHtml(resolvedName)}" class="header-logo" onerror="this.style.display='none'" />`
+          : ""
+      }
+      <div class="header-text">
+        ${resolvedArabic ? `<div class="arabic-name" dir="rtl">${escapeHtml(resolvedArabic)}</div>` : ""}
+        <h1>${escapeHtml(resolvedName)}</h1>
+        ${
+          resolvedEnglish && resolvedEnglish !== resolvedName
+            ? `<div class="eng-name">${escapeHtml(resolvedEnglish)}</div>`
+            : ""
+        }
+        ${
+          resolvedAddress || resolvedPhone
+            ? `<div class="addr">${escapeHtml(resolvedAddress || "")}${
+                resolvedAddress && resolvedPhone ? " • " : ""
+              }${resolvedPhone ? `ফোন: ${escapeHtml(resolvedPhone)}` : ""}</div>`
+            : ""
+        }
+      </div>
+    </div>
+  `;
+
+  const brandBlock = resolvedBanner
+    ? `
+      <div class="header-banner-wrap">
+        <img
+          src="${escapeHtml(resolvedBanner)}"
+          alt="${escapeHtml(resolvedName)}"
+          class="header-banner"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
+        />
+        <div class="header-fallback" style="display:none;justify-content:center;">
+          ${fallbackHeaderHtml}
+        </div>
+      </div>
+    `
+    : fallbackHeaderHtml;
+
+  return `
+    <div class="header">
+      ${brandBlock}
+      ${title ? `<div class="report-title">${escapeHtml(title)}</div>` : ""}
+    </div>
+  `;
+};
+
+export const PRINT_BRANDING_CSS = `
+  .header { text-align: center; border-bottom: 2px solid #1C7D5A; padding-bottom: 10px; margin-bottom: 14px; }
+  .header-banner-wrap { margin-bottom: 8px; display: flex; flex-direction: column; align-items: center; }
+  .header-banner { max-height: 92px; width: auto; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
+  .header-branding { display: inline-flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 6px; }
+  .header-logo { width: 58px; height: 58px; object-fit: contain; flex-shrink: 0; }
+  .header-text { text-align: center; }
+  .header h1 { margin: 0; font-size: 20px; color: #0f172a; line-height: 1.25; }
+  .header .arabic-name { font-size: 16px; font-weight: 700; color: #123628; margin-bottom: 2px; }
+  .header .eng-name { font-size: 12px; font-weight: 700; color: #334155; margin-top: 1px; }
+  .header .addr { margin: 3px 0 4px; font-size: 11px; color: #475569; }
+  .header .report-title { display: inline-block; background: #1C7D5A; color: #fff; padding: 4px 14px; border-radius: 999px; font-weight: 700; font-size: 12px; margin-top: 4px; }
+`;
+
+export const printDocumentWithWait = (html, delayFallbackMs = 1500) => {
   const iframe = document.createElement("iframe");
   iframe.style.display = "none";
   document.body.appendChild(iframe);
 
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  let printed = false;
+  const triggerPrint = () => {
+    if (printed) return;
+    printed = true;
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } finally {
+      setTimeout(() => {
+        if (iframe.parentNode) {
+          iframe.parentNode.removeChild(iframe);
+        }
+      }, 1000);
+    }
+  };
+
+  const imgs = Array.from(doc.images || []);
+  if (imgs.length === 0) {
+    setTimeout(triggerPrint, 250);
+    return;
+  }
+
+  let settled = 0;
+  const onSettled = () => {
+    settled += 1;
+    if (settled >= imgs.length) {
+      setTimeout(triggerPrint, 120);
+    }
+  };
+
+  imgs.forEach((img) => {
+    if (img.complete) {
+      onSettled();
+    } else {
+      img.addEventListener("load", onSettled, { once: true });
+      img.addEventListener("error", onSettled, { once: true });
+    }
+  });
+
+  setTimeout(triggerPrint, delayFallbackMs);
+};
+
+export const printHtmlReport = ({
+  title,
+  subtitle = "",
+  madrasaName,
+  madrasaAddress,
+  madrasaPhone,
+  englishName,
+  arabicName,
+  logo,
+  headerBanner,
+  summaryItems = [],
+  columns = [],
+  rows = [],
+  signatureLabel = "স্বাক্ষর (হিসাবরক্ষক / মুহতামিম)",
+  orientation = "landscape",
+}) => {
   const summaryHtml =
     summaryItems.length > 0
       ? `<div class="summary-grid">${summaryItems
@@ -78,20 +246,26 @@ export const printHtmlReport = ({
     )
     .join("");
 
-  const doc = iframe.contentWindow.document;
-  doc.open();
-  doc.write(`
+  const brandingHeaderHtml = buildPrintBrandingHeaderHtml({
+    title,
+    madrasaName,
+    englishName,
+    arabicName,
+    madrasaAddress,
+    madrasaPhone,
+    logo,
+    headerBanner,
+  });
+
+  const html = `
     <!DOCTYPE html>
     <html>
       <head>
         <title>${escapeHtml(title)}</title>
         <style>
-          @page { size: A4 landscape; margin: 12mm; }
+          @page { size: A4 ${orientation === "portrait" ? "portrait" : "landscape"}; margin: 12mm; }
           body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; color: #1e293b; margin: 0; padding: 0; font-size: 12px; }
-          .header { text-align: center; border-bottom: 2px solid #1C7D5A; padding-bottom: 10px; margin-bottom: 14px; }
-          .header h1 { margin: 0; font-size: 20px; color: #0f172a; }
-          .header .addr { margin: 2px 0 6px; font-size: 11px; color: #475569; }
-          .header .report-title { display: inline-block; background: #1C7D5A; color: #fff; padding: 4px 14px; border-radius: 999px; font-weight: 700; font-size: 12px; }
+          ${PRINT_BRANDING_CSS}
           .meta { display: flex; justify-content: space-between; font-size: 11px; color: #64748b; margin-bottom: 12px; }
           .summary-grid { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
           .summary-box { flex: 1; min-width: 140px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; background: #f8fafc; }
@@ -105,11 +279,7 @@ export const printHtmlReport = ({
         </style>
       </head>
       <body>
-        <div class="header">
-          <h1>${escapeHtml(madrasaName)}</h1>
-          ${madrasaAddress ? `<div class="addr">${escapeHtml(madrasaAddress)}</div>` : ""}
-          <div class="report-title">${escapeHtml(title)}</div>
-        </div>
+        ${brandingHeaderHtml}
         <div class="meta">
           <span>${escapeHtml(subtitle)}</span>
           <span>প্রিন্ট তারিখ: ${new Date().toLocaleDateString("bn-BD")}</span>
@@ -121,20 +291,13 @@ export const printHtmlReport = ({
         </table>
         <div class="footer">
           <span>মোট রেকর্ড: ${rows.length} টি</span>
-          <span>স্বাক্ষর (হিসাবরক্ষক / মুহতামিম): ______________________</span>
+          <span>${escapeHtml(signatureLabel)}: ______________________</span>
         </div>
       </body>
     </html>
-  `);
-  doc.close();
+  `;
 
-  setTimeout(() => {
-    iframe.contentWindow.focus();
-    iframe.contentWindow.print();
-    setTimeout(() => {
-      document.body.removeChild(iframe);
-    }, 1000);
-  }, 300);
+  printDocumentWithWait(html);
 };
 
 export const MONTH_OPTIONS = [

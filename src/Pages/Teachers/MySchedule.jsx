@@ -1,6 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
-  Calendar,
   Clock,
   MapPin,
   Download,
@@ -11,11 +10,12 @@ import {
   User,
   ArrowLeft,
 } from "lucide-react";
+import { toPng } from "html-to-image";
 import jsPDF from "jspdf";
-import "jspdf-autotable";
 import { toast } from "react-hot-toast";
 import teacherService from "../../services/teacherService";
-import { useAuth } from "../../context/AuthContext";
+import PrintLetterhead from "../../components/PrintLetterhead";
+import { printHtmlReport } from "../../utils/reportExport";
 
 const DAYS_ORDER = [
   { key: "Saturday", bn: "শনিবার" },
@@ -28,13 +28,14 @@ const DAYS_ORDER = [
 ];
 
 const MySchedule = () => {
-  const { currentMadrasa } = useAuth();
   const [periods, setPeriods] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [selectedTeacherId, setSelectedTeacherId] = useState("");
   const [scope, setScope] = useState("mine");
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [selectedPeriod, setSelectedPeriod] = useState(null);
+  const pdfCaptureRef = useRef(null);
 
   const fetchSchedule = useCallback(async () => {
     try {
@@ -78,49 +79,86 @@ const MySchedule = () => {
     new Date().getDay()
   ];
 
-  const handleDownloadPDF = () => {
-    const doc = new jsPDF({ orientation: "landscape" });
-    doc.setFontSize(16);
-    doc.setTextColor(18, 54, 40);
-    doc.text(currentMadrasa?.name || "Madrasa Teacher Routine", 14, 15);
-    doc.setFontSize(10);
-    doc.setTextColor(100);
-    doc.text("Weekly Class Schedule", 14, 22);
+  const selectedTeacherName = useMemo(() => {
+    if (scope === "all") return "মাদ্রাসার সকল ক্লাস";
+    if (selectedTeacherId) {
+      return teachers.find((t) => String(t.id) === String(selectedTeacherId))?.name || "নির্বাচিত শিক্ষক";
+    }
+    return "আমার ক্লাস রুটিন";
+  }, [scope, selectedTeacherId, teachers]);
 
-    const rows = [];
-    DAYS_ORDER.forEach((day) => {
-      const dayPeriods = groupedByDay.get(day.key) || [];
-      if (dayPeriods.length === 0) {
-        rows.push([day.key, "-", "-", "-", "-"]);
-      } else {
+  const handleDownloadPDF = async () => {
+    if (!periods.length) {
+      toast.error("ডাউনলোড করার মতো কোনো ক্লাস রুটিন নেই");
+      return;
+    }
+
+    if (!pdfCaptureRef.current) return;
+
+    try {
+      setExporting(true);
+      const dataUrl = await toPng(pdfCaptureRef.current, {
+        pixelRatio: 2,
+        backgroundColor: "#ffffff",
+      });
+
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "px",
+        format: "a4",
+      });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const imgProps = pdf.getImageProperties(dataUrl);
+      const ratio = Math.min(pageWidth / imgProps.width, pageHeight / imgProps.height);
+
+      pdf.addImage(dataUrl, "PNG", 0, 0, imgProps.width * ratio, imgProps.height * ratio);
+      pdf.save("My_Class_Routine.pdf");
+      toast.success("ক্লাস রুটিন PDF ডাউনলোড হয়েছে");
+    } catch (err) {
+      console.error("Failed to generate routine PDF:", err);
+      const rows = [];
+      DAYS_ORDER.forEach((day) => {
+        const dayPeriods = groupedByDay.get(day.key) || [];
         dayPeriods.forEach((p) => {
           rows.push([
-            day.key,
+            `${day.bn} (${day.key})`,
             `${p.startTime} - ${p.endTime}`,
-            p.subjectName,
-            `${p.className}${p.sectionName ? ` (${p.sectionName})` : ""}`,
-            p.roomNumber || "-",
+            p.subjectName || "—",
+            `${p.className || "—"}${p.sectionName ? ` (${p.sectionName})` : ""}`,
+            p.teacherName || "—",
+            p.roomNumber || "—",
           ]);
         });
-      }
-    });
-
-    doc.autoTable({
-      head: [["Day", "Time", "Subject", "Class / Section", "Room"]],
-      body: rows,
-      startY: 28,
-      styles: { fontSize: 9, cellPadding: 3 },
-      headStyles: { fillColor: [28, 125, 90], textColor: 255, fontStyle: "bold" },
-      theme: "grid",
-    });
-
-    doc.save("My_Class_Routine.pdf");
+      });
+      printHtmlReport({
+        title: "সাপ্তাহিক ক্লাস রুটিন",
+        subtitle: `${selectedTeacherName} (${periods.length}টি পিরিয়ড)`,
+        signatureLabel: "স্বাক্ষর (শিক্ষক / মুহতামিম)",
+        columns: [
+          { label: "বার", align: "left" },
+          { label: "সময়", align: "center" },
+          { label: "বিষয়", align: "left" },
+          { label: "শ্রেণি ও শাখা", align: "left" },
+          { label: "শিক্ষক", align: "left" },
+          { label: "কক্ষ", align: "center" },
+        ],
+        rows,
+      });
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
+      <PrintLetterhead
+        title="সাপ্তাহিক ক্লাস রুটিন"
+        subtitle={`${selectedTeacherName} • মোট ${periods.length}টি পিরিয়ড`}
+      />
+
       {/* Header */}
-      <div className="flex items-center justify-between gap-4 ">
+      <div className="flex items-center justify-between gap-4 print:hidden">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
             <ArrowLeft className="w-5 h-5" />
@@ -184,9 +222,10 @@ const MySchedule = () => {
           <button
             type="button"
             onClick={handleDownloadPDF}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer"
+            disabled={exporting || loading || periods.length === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <Download className="w-4 h-4" />
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             PDF
           </button>
         </div>
@@ -280,6 +319,65 @@ const MySchedule = () => {
           })}
         </div>
       )}
+
+      {/* Off-screen Printable Routine for High-Resolution PDF */}
+      <div
+        aria-hidden="true"
+        className="fixed -left-[9999px] top-0 pointer-events-none"
+      >
+        <div ref={pdfCaptureRef} className="w-[794px] bg-white text-slate-900 p-8">
+          <PrintLetterhead
+            alwaysVisible
+            title="সাপ্তাহিক ক্লাস রুটিন"
+            subtitle={`${selectedTeacherName} • মোট ${periods.length}টি পিরিয়ড`}
+          />
+
+          <table className="w-full border-collapse border border-[#123628] text-xs mt-2">
+            <thead>
+              <tr className="bg-[#1C7D5A] text-white">
+                <th className="p-2.5 border border-[#123628] text-left w-32">বার</th>
+                <th className="p-2.5 border border-[#123628] text-center w-32">সময়</th>
+                <th className="p-2.5 border border-[#123628] text-left">বিষয়</th>
+                <th className="p-2.5 border border-[#123628] text-left">শ্রেণি ও শাখা</th>
+                {scope === "all" && <th className="p-2.5 border border-[#123628] text-left">শিক্ষক</th>}
+                <th className="p-2.5 border border-[#123628] text-center w-20">কক্ষ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {DAYS_ORDER.map((day) => {
+                const dayPeriods = groupedByDay.get(day.key) || [];
+                if (dayPeriods.length === 0) return null;
+                return dayPeriods.map((p, idx) => (
+                  <tr key={`${day.key}-pdf-${idx}`} className="border-b border-slate-200">
+                    {idx === 0 && (
+                      <td
+                        rowSpan={dayPeriods.length}
+                        className="p-2.5 border border-slate-300 font-bold text-[#123628] bg-[#e8f5f0]/40 align-middle"
+                      >
+                        {day.bn} ({day.key})
+                      </td>
+                    )}
+                    <td className="p-2 border border-slate-300 text-center font-semibold">
+                      {p.startTime} - {p.endTime}
+                    </td>
+                    <td className="p-2 border border-slate-300 font-bold">{p.subjectName}</td>
+                    <td className="p-2 border border-slate-300">
+                      {p.className}
+                      {p.sectionName ? ` (${p.sectionName})` : ""}
+                    </td>
+                    {scope === "all" && (
+                      <td className="p-2 border border-slate-300">{p.teacherName || "—"}</td>
+                    )}
+                    <td className="p-2 border border-slate-300 text-center">
+                      {p.roomNumber || "—"}
+                    </td>
+                  </tr>
+                ));
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       {/* Period Details Modal */}
       {selectedPeriod && (

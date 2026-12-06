@@ -33,12 +33,14 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import guardianService from "../../services/guardianService";
+import SignatureField from "../../components/SignatureField";
 
 const GuardianProfile = () => {
   const { user, activeChild, selectChild, refreshUserSession } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingSignature, setSavingSignature] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState("children");
 
@@ -59,6 +61,7 @@ const GuardianProfile = () => {
     fatherPhoto: "",
     motherPhoto: "",
     guardianNID: "",
+    signature: "",
   });
 
   const [passwordForm, setPasswordForm] = useState({
@@ -82,6 +85,7 @@ const GuardianProfile = () => {
       fatherPhoto: p?.fatherPhoto || "",
       motherPhoto: p?.motherPhoto || "",
       guardianNID: p?.guardianNID || "",
+      signature: p?.signature || "",
     });
   };
 
@@ -119,6 +123,22 @@ const GuardianProfile = () => {
       setFormData((prev) => ({ ...prev, [field]: reader.result }));
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleSaveSignature = async (nextSig) => {
+    try {
+      setSavingSignature(true);
+      const res = await guardianService.updateProfile({ signature: nextSig });
+      if (res?.success) {
+        toast.success(nextSig ? "অভিভাবকের স্বাক্ষর সংরক্ষণ করা হয়েছে" : "স্বাক্ষর মুছে ফেলা হয়েছে");
+        setProfile((prev) => (prev ? { ...prev, signature: nextSig } : prev));
+        await refreshUserSession?.();
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "স্বাক্ষর সংরক্ষণ করতে সমস্যা হয়েছে");
+    } finally {
+      setSavingSignature(false);
+    }
   };
 
   const handleSaveProfile = async (e) => {
@@ -191,6 +211,7 @@ const GuardianProfile = () => {
   const tabs = [
     { id: "children", label: `সন্তানদের তালিকা (${children.length})`, icon: Users },
     { id: "family", label: "পারিবারিক ও যোগাযোগ তথ্য", icon: User },
+    { id: "signature", label: "ডিজিটাল স্বাক্ষর", icon: Edit3 },
     { id: "security", label: "নিরাপত্তা ও প্রতিষ্ঠান সহায়তা", icon: ShieldCheck },
   ];
 
@@ -259,6 +280,14 @@ const GuardianProfile = () => {
                   <ExternalLink className="w-3.5 h-3.5" />
                 </Link>
               )}
+              <button
+                type="button"
+                onClick={() => setActiveTab("signature")}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                <FileCheck className="w-4 h-4 text-[#EAB33C]" />
+                {formData.signature ? "স্বাক্ষর পরিবর্তন" : "স্বাক্ষর যুক্ত করুন"}
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -784,7 +813,59 @@ const GuardianProfile = () => {
               ))}
             </div>
           </div>
+
+          <SignatureField
+            saving={savingSignature}
+            label="অভিভাবকের স্বাক্ষর (Guardian Signature)"
+            description="ছুটির আবেদন, ভর্তি ফরম ও সম্মতিপত্রে ব্যবহারের জন্য আপনার স্বাক্ষর আঁকুন বা আপলোড করুন (সাথে সাথেই সংরক্ষণ হবে)।"
+            value={formData.signature}
+            onChange={(sig) => setFormData((prev) => ({ ...prev, signature: sig }))}
+            onSave={handleSaveSignature}
+          />
+
+          {isEditing && (
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => {
+                  hydrateForm(profile);
+                  setIsEditing(false);
+                }}
+                className="px-4 py-2 rounded-xl bg-background border border-border text-xs font-semibold text-fg-muted hover:text-fg-main cursor-pointer"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                সংরক্ষণ করুন
+              </button>
+            </div>
+          )}
         </form>
+      )}
+
+      {/* TAB: DEDICATED SIGNATURE TAB */}
+      {activeTab === "signature" && (
+        <div className="bg-surface border border-border rounded-2xl p-5 md:p-6 shadow-xs space-y-4">
+          <div>
+            <h2 className="text-base font-bold text-fg-main">অভিভাবকের ডিজিটাল স্বাক্ষর</h2>
+            <p className="text-xs text-fg-muted mt-0.5">
+              হাতে আঁকা অথবা ছবির মাধ্যমে আপনার স্বাক্ষর যুক্ত করুন — সেভ করার সাথে সাথেই প্রোফাইলে সংরক্ষিত হবে।
+            </p>
+          </div>
+          <SignatureField
+            saving={savingSignature}
+            label="অভিভাবকের স্বাক্ষর (Guardian Signature)"
+            description="ছুটির আবেদন, ভর্তি ফরম ও সম্মতিপত্রে ব্যবহারের জন্য আপনার স্বাক্ষর যুক্ত করুন।"
+            value={formData.signature}
+            onChange={(sig) => setFormData((prev) => ({ ...prev, signature: sig }))}
+            onSave={handleSaveSignature}
+          />
+        </div>
       )}
 
       {/* TAB 3: SECURITY & INSTITUTION SUPPORT */}

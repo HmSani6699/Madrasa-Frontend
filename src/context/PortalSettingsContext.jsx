@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import axiosInstance from "../api/axiosInstance";
 import { compressImageDataUrl, estimateByteSize } from "../utils/imageUpload";
+import { setPrintBrandingDefaults } from "../utils/reportExport";
+import { useAuth } from "./AuthContext";
 
 const NON_PERSISTED_SETTING_KEYS = new Set([
   "_id",
@@ -203,6 +205,7 @@ const defaultSettings = {
     phone: "",
     adminName: "",
     adminPhoto: "",
+    adminSignature: "",
     designation: "মুহতামিম / অধ্যক্ষ",
   },
 };
@@ -363,6 +366,7 @@ const mergePortalData = (remoteSettings = {}, madrasa = null) => {
 };
 
 export const PortalSettingsProvider = ({ children }) => {
+  const { user, currentMadrasa } = useAuth();
   const [settings, setSettings] = useState(defaultSettings);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -422,14 +426,34 @@ export const PortalSettingsProvider = ({ children }) => {
     }
   }, []);
 
+  const activeMadrasaSlug = currentMadrasa?.slug || user?.madrasa_slug || "";
+  const isPortalManagerRole = ["admin", "mohtamim"].includes(user?.role);
+
+  useEffect(() => {
+    setPrintBrandingDefaults(settings, currentMadrasa);
+  }, [settings, currentMadrasa]);
+
   useEffect(() => {
     const firstSegment = window.location.pathname.split("/")[1];
     if (firstSegment && !RESERVED_PATHS.has(firstSegment)) {
       loadPortalBySlug(firstSegment);
-    } else if (localStorage.getItem("accessToken")) {
-      loadManagedSettings();
+      return;
     }
-  }, [loadPortalBySlug, loadManagedSettings]);
+    if (!localStorage.getItem("accessToken") || !user) return;
+
+    if (isPortalManagerRole) {
+      loadManagedSettings();
+    } else if (activeMadrasaSlug) {
+      loadPortalBySlug(activeMadrasaSlug);
+    }
+  }, [
+    user,
+    isPortalManagerRole,
+    activeMadrasaSlug,
+    currentMadrasa?._id,
+    loadPortalBySlug,
+    loadManagedSettings,
+  ]);
 
   const updateSettings = async (newSettings) => {
     const previousSettings = settings;

@@ -5,6 +5,7 @@ import {
   toBanglaDigits,
   formatBanglaMonthYear,
 } from "./hifzUtils";
+import { getPrintBrandingDefaults } from "../../../utils/reportExport";
 
 const escapeHtml = (str) => {
   if (str === null || str === undefined) return "";
@@ -54,26 +55,44 @@ const renderSingleKhataPageHtml = ({
     return escapeHtml(val);
   };
 
-  return `
-    <div class="khata-page">
-      <div class="madrasa-banner">
+  const brandingDefaults = getPrintBrandingDefaults();
+  const resolvedHeaderBanner = madrasa?.headerBanner || brandingDefaults.headerBanner || "";
+  const resolvedLogo = madrasa?.logo || brandingDefaults.logo || "";
+  const resolvedName = madrasa?.name || brandingDefaults.madrasaName || "হিফজ বিভাগ — তথ্য খাতা";
+  const resolvedAddress = madrasa?.address || brandingDefaults.madrasaAddress || "";
+  const resolvedPhone = madrasa?.phone || brandingDefaults.madrasaPhone || "";
+
+  const fallbackBrandHtml = `
         <div class="madrasa-brand">
           ${
-            madrasa?.logo
-              ? `<img src="${escapeHtml(madrasa.logo)}" alt="Logo" class="logo" onerror="this.style.display='none'" />`
+            resolvedLogo
+              ? `<img src="${escapeHtml(resolvedLogo)}" alt="Logo" class="logo" onerror="this.style.display='none'" />`
               : ""
           }
           <div>
-            <div class="madrasa-name">${escapeHtml(madrasa?.name || "হিফজ বিভাগ — তথ্য খাতা")}</div>
+            <div class="madrasa-name">${escapeHtml(resolvedName)}</div>
             ${
-              madrasa?.address || madrasa?.phone
-                ? `<div class="madrasa-sub">${escapeHtml(madrasa?.address || "")} ${
-                    madrasa?.phone ? `| ফোন: ${escapeHtml(madrasa.phone)}` : ""
+              resolvedAddress || resolvedPhone
+                ? `<div class="madrasa-sub">${escapeHtml(resolvedAddress)} ${
+                    resolvedPhone ? `| ফোন: ${escapeHtml(resolvedPhone)}` : ""
                   }</div>`
                 : ""
             }
           </div>
         </div>
+  `;
+
+  return `
+    <div class="khata-page">
+      <div class="madrasa-banner">
+        ${
+          resolvedHeaderBanner
+            ? `<div class="madrasa-header-img-wrap">
+                 <img src="${escapeHtml(resolvedHeaderBanner)}" alt="${escapeHtml(resolvedName)}" class="madrasa-header-img" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+                 <div style="display:none">${fallbackBrandHtml}</div>
+               </div>`
+            : fallbackBrandHtml
+        }
         ${className ? `<div class="class-badge">ক্লাস: ${escapeHtml(className)}</div>` : ""}
       </div>
 
@@ -249,6 +268,8 @@ const openKhataPrintWindow = (title, pagesHtml) => {
           margin-bottom: 8px;
         }
         .madrasa-brand { display: flex; align-items: center; gap: 10px; }
+        .madrasa-header-img-wrap { flex: 1; display: flex; align-items: center; }
+        .madrasa-header-img { max-height: 54px; width: auto; max-width: 100%; object-fit: contain; }
         .logo { width: 34px; height: 34px; object-fit: contain; border-radius: 6px; }
         .madrasa-name { font-size: 16px; font-weight: 700; color: #123628; }
         .madrasa-sub { font-size: 11px; color: #475569; }

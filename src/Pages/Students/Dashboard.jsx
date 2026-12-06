@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { Link } from "react-router-dom";
 import { 
   Calendar, 
   Clock, 
@@ -13,14 +14,37 @@ import {
   Star,
   Zap
 } from "lucide-react";
+import eventService from "../../services/eventService";
+import PanelNoticesCard from "../../components/Dashboard/PanelNoticesCard";
 
 const StudentDashboard = () => {
+  const [latestNotice, setLatestNotice] = useState(null);
   const [greeting] = useState(() => {
     const hour = new Date().getHours();
     if (hour < 12) return "Good Morning";
     if (hour < 18) return "Good Afternoon";
     return "Good Evening";
   });
+
+  const fetchLatestNotice = useCallback(async () => {
+    try {
+      const res = await eventService.getFeed({ limit: 1 });
+      if (res?.success && res.data?.length > 0) {
+        setLatestNotice(res.data[0]);
+      } else {
+        setLatestNotice(null);
+      }
+    } catch (err) {
+      console.error("Student dashboard notice fetch failed:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLatestNotice();
+    const onUpdated = () => fetchLatestNotice();
+    window.addEventListener("madrasa:events-updated", onUpdated);
+    return () => window.removeEventListener("madrasa:events-updated", onUpdated);
+  }, [fetchLatestNotice]);
 
   return (
     <div className="min-h-screen bg-slate-50/50 p-4 md:p-8 animate-in fade-in duration-500">
@@ -110,12 +134,25 @@ const StudentDashboard = () => {
                     <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4 flex items-center gap-2">
                        <span className="w-1.5 h-1.5 bg-indigo-400 rounded-full"></span> Latest Notice
                     </p>
-                    <p className="text-sm font-black text-white uppercase tracking-tight leading-relaxed mb-1">Annual Sports Registration Started</p>
-                    <p className="text-[9px] font-bold text-slate-600 uppercase">Released Today</p>
+                    <p className="text-sm font-black text-white uppercase tracking-tight leading-relaxed mb-1 line-clamp-2">
+                       {latestNotice ? latestNotice.title : "No New Notices"}
+                    </p>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase">
+                       {latestNotice?.date
+                         ? new Date(
+                             String(latestNotice.date).includes("T")
+                               ? latestNotice.date
+                               : `${latestNotice.date}T00:00:00`
+                           ).toLocaleDateString("bn-BD")
+                         : "Check Notice Board"}
+                    </p>
                  </div>
-                 <button className="w-full mt-8 py-3 bg-white/5 hover:bg-white/10 text-white border border-white/5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all backdrop-blur-md">
+                 <Link
+                    to="/student/notice"
+                    className="w-full mt-8 py-3 bg-white/5 hover:bg-white/10 text-white border border-white/5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all backdrop-blur-md text-center block"
+                 >
                     Read More
-                 </button>
+                 </Link>
               </div>
            </div>
         </div>
@@ -176,6 +213,7 @@ const StudentDashboard = () => {
 
            {/* Quick Resources */}
            <div className="space-y-8">
+              <PanelNoticesCard title="নোটিশ ও ইভেন্ট" viewAllPath="/student/notice" limit={4} />
               <div className="bg-white rounded-[2rem] md:rounded-[3rem] p-8 md:p-10 border border-slate-200 shadow-sm">
                  <h3 className="text-xl font-black uppercase tracking-tight mb-8">Access Resources</h3>
                  <div className="grid grid-cols-2 gap-4">

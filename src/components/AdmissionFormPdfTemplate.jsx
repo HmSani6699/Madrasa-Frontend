@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Building2 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { usePortalSettings } from "../context/PortalSettingsContext";
 
 const useSafeImageSrc = (url) => {
   const [fetched, setFetched] = useState({ url: null, dataUrl: null });
@@ -396,24 +398,8 @@ const AdmissionFormPdfTemplate = React.forwardRef(
           </div>
 
           {/* Signatures Footer */}
-          <div className="pt-8 mt-4">
-            <div className="grid grid-cols-3 gap-8 text-center text-[11.5px] font-bold text-[#123628]">
-              <div>
-                <div className="border-t border-slate-500 pt-1.5">
-                  শিক্ষার্থীর স্বাক্ষর
-                </div>
-              </div>
-              <div>
-                <div className="border-t border-slate-500 pt-1.5">
-                  অভিভাবকের স্বাক্ষর ও তারিখ
-                </div>
-              </div>
-              <div>
-                <div className="border-t border-slate-500 pt-1.5">
-                  ভর্তি কমিটি / মুহতামিমের স্বাক্ষর
-                </div>
-              </div>
-            </div>
+          <div className="pt-4 mt-4">
+            <AdmissionSignaturesFooter madrasa={madrasa} />
           </div>
         </div>
       </div>
@@ -422,5 +408,42 @@ const AdmissionFormPdfTemplate = React.forwardRef(
 );
 
 AdmissionFormPdfTemplate.displayName = "AdmissionFormPdfTemplate";
+
+const AdmissionSignaturesFooter = ({ madrasa }) => {
+  const { currentMadrasa } = useAuth();
+  const { settings } = usePortalSettings();
+  const adminSignature =
+    madrasa?.adminSignature ||
+    settings?.profile?.adminSignature ||
+    currentMadrasa?.adminSignature ||
+    "";
+
+  return (
+    <div className="grid grid-cols-3 gap-8 text-center text-[11.5px] font-bold text-[#123628] items-end">
+      <div>
+        <div className="h-10" />
+        <div className="border-t border-slate-500 pt-1.5">শিক্ষার্থীর স্বাক্ষর</div>
+      </div>
+      <div>
+        <div className="h-10" />
+        <div className="border-t border-slate-500 pt-1.5">অভিভাবকের স্বাক্ষর ও তারিখ</div>
+      </div>
+      <div>
+        <div className="h-10 flex items-end justify-center pb-1">
+          {adminSignature && (
+            <img
+              src={adminSignature}
+              alt="Muhtamim Signature"
+              className="max-h-9 max-w-full object-contain"
+            />
+          )}
+        </div>
+        <div className="border-t border-slate-500 pt-1.5">
+          ভর্তি কমিটি / মুহতামিমের স্বাক্ষর
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export default AdmissionFormPdfTemplate;

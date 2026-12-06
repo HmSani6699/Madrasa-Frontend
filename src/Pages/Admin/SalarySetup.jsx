@@ -11,7 +11,8 @@ import {
   User,
   Users,
   Building2,
-  Calendar
+  Calendar,
+  ArrowLeft
 } from "lucide-react";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
@@ -229,12 +230,10 @@ const SalarySetup = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <DollarSign className="w-8 h-8 text-[#1C7D5A]" />
-            Salary Setup (বেতন কাঠামো নির্ধারণ)
+            <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
+            বেতন কাঠামো নির্ধারণ
           </h1>
-          <p className="text-[14px] text-slate-500 font-bold mt-1">
-            Configure Staff Basic Salaries, Allowances, and Compensation Packages
-          </p>
+
         </div>
 
         <button
@@ -245,7 +244,7 @@ const SalarySetup = () => {
           className="px-5 py-2.5 bg-[#1C7D5A] hover:bg-[#123628] text-white rounded-[8px] font-bold text-sm flex items-center gap-2 transition-all shadow-sm cursor-pointer self-start md:self-auto"
         >
           <Plus className="w-4 h-4" />
-          Add Salary Setup (নতুন বেতন নির্ধারণ)
+          নতুন বেতন নির্ধারণ
         </button>
       </div>
 
@@ -307,11 +306,10 @@ const SalarySetup = () => {
             <button
               key={tab.id}
               onClick={() => setTabFilter(tab.id)}
-              className={`px-3 py-1.5 text-xs font-bold rounded-[6px] transition-all cursor-pointer ${
-                tabFilter === tab.id
-                  ? "bg-white text-[#1C7D5A] shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`px-3 py-1.5 text-xs font-bold rounded-[6px] transition-all cursor-pointer ${tabFilter === tab.id
+                ? "bg-white text-[#1C7D5A] shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               {tab.label}
             </button>

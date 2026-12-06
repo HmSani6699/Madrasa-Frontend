@@ -1,6 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
-  ClipboardCheck,
   Calendar,
   Clock,
   MapPin,
@@ -10,14 +9,14 @@ import {
   Loader2,
   ArrowLeft,
 } from "lucide-react";
+import { toPng } from "html-to-image";
 import jsPDF from "jspdf";
-import "jspdf-autotable";
 import { toast } from "react-hot-toast";
-import { useAuth } from "../../context/AuthContext";
 import teacherService from "../../services/teacherService";
+import PrintLetterhead from "../../components/PrintLetterhead";
+import { printHtmlReport } from "../../utils/reportExport";
 
 const TeacherExamSchedule = () => {
-  const { currentMadrasa } = useAuth();
   const [schedules, setSchedules] = useState([]);
   const [examNames, setExamNames] = useState([]);
   const [classes, setClasses] = useState([]);
@@ -25,6 +24,8 @@ const TeacherExamSchedule = () => {
   const [selectedExam, setSelectedExam] = useState("all");
   const [selectedClass, setSelectedClass] = useState("all");
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
+  const pdfCaptureRef = useRef(null);
 
   const fetchSchedule = useCallback(async () => {
     try {
@@ -50,45 +51,82 @@ const TeacherExamSchedule = () => {
     fetchSchedule();
   }, [fetchSchedule]);
 
-  const handleDownloadPDF = () => {
+  const filterSubtitle = useMemo(() => {
+    const examLabel =
+      selectedExam === "all"
+        ? "সকল পরীক্ষা"
+        : examNames.find((e) => String(e.id) === String(selectedExam))?.name || "নির্বাচিত পরীক্ষা";
+    const classLabel =
+      selectedClass === "all"
+        ? "সকল শ্রেণি"
+        : classes.find((c) => String(c.id) === String(selectedClass))?.name || "নির্বাচিত শ্রেণি";
+    return `পরীক্ষা: ${examLabel} • শ্রেণি: ${classLabel}`;
+  }, [selectedExam, selectedClass, examNames, classes]);
+
+  const handleDownloadPDF = async () => {
     if (!schedules.length) {
       toast.error("ডাউনলোড করার মতো কোনো সময়সূচী নেই");
       return;
     }
-    const doc = new jsPDF({ orientation: "landscape" });
-    doc.setFontSize(16);
-    doc.setTextColor(18, 54, 40);
-    doc.text(currentMadrasa?.name || "Madrasa Examination Routine", 148, 15, { align: "center" });
-    doc.setFontSize(10);
-    doc.setTextColor(100);
-    doc.text(currentMadrasa?.address || "Examination Schedule", 148, 22, { align: "center" });
 
-    const rows = schedules.map((s) => [
-      s.examName,
-      s.className,
-      s.subjectName,
-      s.exam_date ? new Date(s.exam_date).toLocaleDateString("en-GB") : "-",
-      `${s.start_time} - ${s.end_time}`,
-      s.room_no || "-",
-      `${s.full_marks} / ${s.pass_marks}`,
-    ]);
+    if (!pdfCaptureRef.current) return;
 
-    doc.autoTable({
-      head: [["Exam", "Class", "Subject", "Date", "Time", "Room", "Full / Pass"]],
-      body: rows,
-      startY: 30,
-      styles: { fontSize: 9, cellPadding: 3 },
-      headStyles: { fillColor: [28, 125, 90], textColor: 255, fontStyle: "bold" },
-      theme: "grid",
-    });
+    try {
+      setExporting(true);
+      const dataUrl = await toPng(pdfCaptureRef.current, {
+        pixelRatio: 2,
+        backgroundColor: "#ffffff",
+      });
 
-    doc.save("Exam_Routine.pdf");
+      const pdf = new jsPDF({
+        orientation: "landscape",
+        unit: "px",
+        format: "a4",
+      });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const imgProps = pdf.getImageProperties(dataUrl);
+      const ratio = Math.min(pageWidth / imgProps.width, pageHeight / imgProps.height);
+
+      pdf.addImage(dataUrl, "PNG", 0, 0, imgProps.width * ratio, imgProps.height * ratio);
+      pdf.save("Exam_Routine.pdf");
+      toast.success("পরীক্ষার সময়সূচী PDF ডাউনলোড হয়েছে");
+    } catch (err) {
+      console.error("Failed to generate exam schedule PDF:", err);
+      printHtmlReport({
+        title: "পরীক্ষার সময়সূচী",
+        subtitle: filterSubtitle,
+        signatureLabel: "স্বাক্ষর (পরীক্ষা নিয়ন্ত্রক / মুহতামিম)",
+        columns: [
+          { label: "পরীক্ষা", align: "left" },
+          { label: "শ্রেণি", align: "left" },
+          { label: "বিষয়", align: "left" },
+          { label: "তারিখ", align: "center" },
+          { label: "সময়", align: "center" },
+          { label: "কক্ষ", align: "center" },
+          { label: "পূর্ণমান / পাস", align: "center" },
+        ],
+        rows: schedules.map((s) => [
+          s.examName || "—",
+          s.className || "—",
+          s.subjectName || "—",
+          s.exam_date ? new Date(s.exam_date).toLocaleDateString("bn-BD") : "—",
+          `${s.start_time} - ${s.end_time}`,
+          s.room_no || "—",
+          `${s.full_marks} / ${s.pass_marks}`,
+        ]),
+      });
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
+      <PrintLetterhead title="পরীক্ষার সময়সূচী" subtitle={filterSubtitle} />
+
       {/* Header */}
-      <div className="flex items-center justify-between ">
+      <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
             <ArrowLeft className="w-5 h-5" />
@@ -140,9 +178,10 @@ const TeacherExamSchedule = () => {
           <button
             type="button"
             onClick={handleDownloadPDF}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold cursor-pointer"
+            disabled={exporting || loading || schedules.length === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <Download className="w-4 h-4" />
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             PDF
           </button>
         </div>
@@ -210,6 +249,49 @@ const TeacherExamSchedule = () => {
             </table>
           </div>
         )}
+      </div>
+
+      {/* Off-screen Printable Exam Routine for PDF */}
+      <div
+        aria-hidden="true"
+        className="fixed -left-[9999px] top-0 pointer-events-none"
+      >
+        <div ref={pdfCaptureRef} className="w-[1060px] bg-white text-slate-900 p-8">
+          <PrintLetterhead alwaysVisible title="পরীক্ষার সময়সূচী" subtitle={filterSubtitle} />
+
+          <table className="w-full border-collapse border border-[#123628] text-xs mt-2">
+            <thead>
+              <tr className="bg-[#1C7D5A] text-white">
+                <th className="p-2.5 border border-[#123628] text-left">পরীক্ষা</th>
+                <th className="p-2.5 border border-[#123628] text-left">শ্রেণি</th>
+                <th className="p-2.5 border border-[#123628] text-left">বিষয়</th>
+                <th className="p-2.5 border border-[#123628] text-center">তারিখ</th>
+                <th className="p-2.5 border border-[#123628] text-center">সময়</th>
+                <th className="p-2.5 border border-[#123628] text-center">কক্ষ</th>
+                <th className="p-2.5 border border-[#123628] text-center">পূর্ণমান / পাস</th>
+              </tr>
+            </thead>
+            <tbody>
+              {schedules.map((sch) => (
+                <tr key={`pdf-${sch.id}`} className="border-b border-slate-200">
+                  <td className="p-2 border border-slate-300 font-bold text-[#123628]">{sch.examName}</td>
+                  <td className="p-2 border border-slate-300">{sch.className}</td>
+                  <td className="p-2 border border-slate-300 font-bold">{sch.subjectName}</td>
+                  <td className="p-2 border border-slate-300 text-center">
+                    {sch.exam_date ? new Date(sch.exam_date).toLocaleDateString("bn-BD") : "—"}
+                  </td>
+                  <td className="p-2 border border-slate-300 text-center">
+                    {sch.start_time} - {sch.end_time}
+                  </td>
+                  <td className="p-2 border border-slate-300 text-center">{sch.room_no || "—"}</td>
+                  <td className="p-2 border border-slate-300 text-center font-bold">
+                    {sch.full_marks} / {sch.pass_marks}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Instructions Card */}

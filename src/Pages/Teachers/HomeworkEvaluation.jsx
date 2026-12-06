@@ -22,6 +22,7 @@ import { toast } from "react-hot-toast";
 import axiosInstance from "../../api/axiosInstance";
 import teacherService from "../../services/teacherService";
 import StudentAvatar from "../../components/StudentAvatar";
+import PrintLetterhead from "../../components/PrintLetterhead";
 import { enrichEvaluationStudentsWithPhotos } from "../../utils/studentPhoto";
 
 const EVAL_STATUSES = [
@@ -415,20 +416,22 @@ const HomeworkEvaluation = () => {
       </div>
 
       {/* Print-only Heading */}
-      <div className="hidden print:block border-b border-slate-300 pb-3 mb-4">
-        <h1 className="text-lg font-bold text-slate-900">
-          {activeTab === "student"
+      <PrintLetterhead
+        title={
+          activeTab === "student"
             ? `বাড়ির কাজ মূল্যায়ন রিপোর্ট — ${selectedHwMeta?.title || evalHomework?.title || ""}`
-            : "বাড়ির কাজ সামগ্রিক মূল্যায়ন রিপোর্ট"}
-        </h1>
-        {activeTab === "student" && selectedHwMeta && (
-          <p className="text-xs text-slate-600 mt-1">
-            শ্রেণি: {selectedHwMeta.className}
-            {selectedHwMeta.sectionName ? ` (${selectedHwMeta.sectionName})` : ""} • বিষয়:{" "}
-            {selectedHwMeta.subjectName} • শেষ তারিখ: {formatDateBn(selectedHwMeta.dueDate)}
-          </p>
-        )}
-      </div>
+            : "বাড়ির কাজ সামগ্রিক মূল্যায়ন রিপোর্ট"
+        }
+        subtitle={
+          activeTab === "student" && selectedHwMeta
+            ? `শ্রেণি: ${selectedHwMeta.className}${
+                selectedHwMeta.sectionName ? ` (${selectedHwMeta.sectionName})` : ""
+              } • বিষয়: ${selectedHwMeta.subjectName} • শেষ তারিখ: ${formatDateBn(
+                selectedHwMeta.dueDate
+              )}`
+            : ""
+        }
+      />
 
       {/* Filter & Report Selector Bar */}
       <div className="bg-surface border border-border rounded-2xl p-4 sm:p-5 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 print:hidden">

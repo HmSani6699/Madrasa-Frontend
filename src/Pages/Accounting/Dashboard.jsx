@@ -12,6 +12,7 @@ import {
     Receipt,
     Search
   } from "lucide-react";
+import PanelNoticesCard from "../../components/Dashboard/PanelNoticesCard";
   
   const AccountingDashboard = () => {
     return (
@@ -113,8 +114,9 @@ import {
                 </div>
              </div>
   
-             {/* Quick Actions */}
+             {/* Quick Actions & Notices */}
              <div className="space-y-6">
+                <PanelNoticesCard title="নোটিশ ও ইভেন্ট" viewAllPath="/accounting/notice" limit={4} />
                 <div className="bg-white rounded-[2.5rem] p-8 border border-slate-200 shadow-sm text-center group hover:border-indigo-200 transition-all cursor-pointer">
                    <div className="w-16 h-16 bg-indigo-50 rounded-3xl flex items-center justify-center text-indigo-600 mx-auto mb-6 group-hover:scale-110 transition-transform">
                       <CreditCard className="w-8 h-8" />

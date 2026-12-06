@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Wallet,
   Calendar,
@@ -9,11 +9,14 @@ import {
   FileText,
   AlertCircle,
   Loader2,
+  ArrowLeft,
+  Download,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import teacherService from "../../services/teacherService";
 import PayslipPrintModal from "../../components/PayslipPrintModal";
+import { exportToCSV } from "../../utils/reportExport";
 
 const MONTHS_BN = [
   "জানুয়ারি",
@@ -33,6 +36,7 @@ const MONTHS_BN = [
 const TeacherPayroll = () => {
   const { currentMadrasa } = useAuth();
   const currentYear = new Date().getFullYear();
+  const [selectedMonth, setSelectedMonth] = useState("all");
   const [selectedYear, setSelectedYear] = useState(String(currentYear));
   const [loading, setLoading] = useState(true);
   const [salaryData, setSalaryData] = useState(null);
@@ -59,19 +63,72 @@ const TeacherPayroll = () => {
 
   const summary = salaryData?.summary || {};
   const setup = salaryData?.salarySetup || null;
-  const records = salaryData?.records || [];
   const staff = salaryData?.staff || {};
   const advanceBalance = salaryData?.advanceBalance || 0;
 
   const yearOptions = [currentYear, currentYear - 1, currentYear - 2].map(String);
 
+  const filteredRecords = useMemo(() => {
+    const records = salaryData?.records || [];
+    if (selectedMonth === "all") return records;
+    return records.filter((rec) => String(rec.month) === String(selectedMonth));
+  }, [salaryData, selectedMonth]);
+
+  const handleExport = () => {
+    if (filteredRecords.length === 0) {
+      toast.error("এক্সপোর্ট করার মতো কোনো তথ্য নেই");
+      return;
+    }
+
+    const headers = [
+      "মাস",
+      "সাল",
+      "মোট বেতন (৳)",
+      "বোনাস (৳)",
+      "কর্তন (৳)",
+      "পরিশোধিত (৳)",
+      "বকেয়া (৳)",
+      "মাধ্যম",
+      "তারিখ",
+      "অবস্থা",
+    ];
+
+    const rows = filteredRecords.map((rec) => {
+      const monthLabel = MONTHS_BN[(Number(rec.month) || 1) - 1] || rec.month;
+      const deductions =
+        (Number(rec.absent_deduction) || 0) + (Number(rec.advance_deduction) || 0);
+      const status = String(rec.status || "unpaid").toLowerCase();
+      const statusLabel =
+        status === "paid" ? "পরিশোধিত" : status === "partial" ? "আংশিক" : "বকেয়া";
+
+      return [
+        monthLabel,
+        rec.year || selectedYear,
+        Number(rec.net_payable || rec.gross_salary || 0),
+        Number(rec.bonus || 0),
+        deductions,
+        Number(rec.paid_amount || 0),
+        Number(rec.remaining_due || 0),
+        rec.payment_method || "—",
+        rec.payment_date ? new Date(rec.payment_date).toLocaleDateString("bn-BD") : "—",
+        statusLabel,
+      ];
+    });
+
+    exportToCSV({
+      filename: `teacher-payroll-${selectedYear}${selectedMonth !== "all" ? `-${selectedMonth}` : ""}`,
+      headers,
+      rows,
+    });
+  };
+
   return (
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
       {/* Header */}
-      <div className="bg-surface border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <Wallet className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-lg md:text-xl font-bold text-fg-main">আমার বেতন ও ভাতা</h1>
@@ -81,17 +138,44 @@ const TeacherPayroll = () => {
           </div>
         </div>
 
-        <select
-          value={selectedYear}
-          onChange={(e) => setSelectedYear(e.target.value)}
-          className="px-4 py-2 rounded-xl border border-border bg-background text-xs font-bold text-fg-main outline-none focus:border-[#1C7D5A] w-fit"
-        >
-          {yearOptions.map((y) => (
-            <option key={y} value={y}>
-              {y} সাল
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            aria-label="মাস নির্বাচন করুন"
+            className="px-4 py-2 rounded-[8px] border border-border bg-background text-xs font-bold text-fg-main outline-none focus:border-[#1C7D5A] w-fit cursor-pointer"
+          >
+            <option value="all">সকল মাস</option>
+            {MONTHS_BN.map((month, idx) => (
+              <option key={idx + 1} value={String(idx + 1)}>
+                {month}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(e.target.value)}
+            aria-label="সাল নির্বাচন করুন"
+            className="px-4 py-2 rounded-[8px] border border-border bg-background text-xs font-bold text-fg-main outline-none focus:border-[#1C7D5A] w-fit cursor-pointer"
+          >
+            {yearOptions.map((y) => (
+              <option key={y} value={y}>
+                {y} সাল
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={loading || filteredRecords.length === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#1C7D5A] hover:bg-[#156347] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export
+          </button>
+        </div>
       </div>
 
       {/* KPI Strip */}
@@ -177,13 +261,17 @@ const TeacherPayroll = () => {
       )}
 
       {/* Payment History Table */}
-      <div className="bg-surface border border-border rounded-2xl shadow-xs overflow-hidden">
+      <div className="bg-surface border border-border rounded-[8px] shadow-xs overflow-hidden">
         <div className="p-4 border-b border-border flex items-center justify-between">
           <h2 className="text-sm font-bold text-fg-main flex items-center gap-2">
             <Calendar className="w-4 h-4 text-[#1C7D5A]" />
-            বেতন পরিশোধের ইতিহাস ({selectedYear})
+            বেতন পরিশোধের ইতিহাস (
+            {selectedMonth !== "all"
+              ? `${MONTHS_BN[Number(selectedMonth) - 1]}, ${selectedYear}`
+              : selectedYear}
+            )
           </h2>
-          <span className="text-xs text-fg-muted">{records.length}টি রেকর্ড</span>
+          <span className="text-xs text-fg-muted">{filteredRecords.length}টি রেকর্ড</span>
         </div>
 
         {loading ? (
@@ -191,9 +279,11 @@ const TeacherPayroll = () => {
             <Loader2 className="w-5 h-5 animate-spin text-[#1C7D5A]" />
             <span>বেতন তালিকা লোড হচ্ছে...</span>
           </div>
-        ) : records.length === 0 ? (
+        ) : filteredRecords.length === 0 ? (
           <div className="py-14 text-center text-xs text-fg-muted">
-            {selectedYear} সালের জন্য এখনো কোনো বেতন রেকর্ড তৈরি হয়নি।
+            {selectedMonth !== "all"
+              ? `${MONTHS_BN[Number(selectedMonth) - 1]}, ${selectedYear} মাসের জন্য কোনো বেতন রেকর্ড পাওয়া যায়নি।`
+              : `${selectedYear} সালের জন্য এখনো কোনো বেতন রেকর্ড তৈরি হয়নি।`}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -211,7 +301,7 @@ const TeacherPayroll = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {records.map((rec) => {
+                {filteredRecords.map((rec) => {
                   const monthLabel = MONTHS_BN[(Number(rec.month) || 1) - 1] || rec.month;
                   const deductions =
                     (Number(rec.absent_deduction) || 0) + (Number(rec.advance_deduction) || 0);
@@ -247,19 +337,18 @@ const TeacherPayroll = () => {
                       </td>
                       <td className="px-4 py-3 text-center">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                            status === "paid"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : status === "partial"
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${status === "paid"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : status === "partial"
                               ? "bg-amber-50 text-amber-700"
                               : "bg-rose-50 text-rose-700"
-                          }`}
+                            }`}
                         >
                           {status === "paid"
                             ? "পরিশোধিত"
                             : status === "partial"
-                            ? "আংশিক"
-                            : "বকেয়া"}
+                              ? "আংশিক"
+                              : "বকেয়া"}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">

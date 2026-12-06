@@ -9,6 +9,7 @@ import {
   getTodayDateStr,
 } from "./boardingConstants";
 import BoardingPageHeader from "./BoardingPageHeader";
+import { buildPrintBrandingHeaderHtml, PRINT_BRANDING_CSS } from "../../../utils/reportExport";
 
 const BoardingReportsPage = () => {
   const [selectedDate, setSelectedDate] = useState(getTodayDateStr());
@@ -43,6 +44,13 @@ const BoardingReportsPage = () => {
     if (!printWin) return toast.error("পপ-আপ ব্লক করা আছে, অনুগ্রহ করে অনুমোদন দিন");
 
     const { counts, menuList, madrasa, date, weekday, guestMeals } = slipData;
+    const headerHtml = buildPrintBrandingHeaderHtml({
+      title: `ডেইলি কিচেন সামারি স্লিপ — ${date} (${WEEKDAYS_BN[weekday] || weekday})`,
+      madrasaName: madrasa?.name,
+      madrasaAddress: madrasa?.address,
+      madrasaPhone: madrasa?.phone,
+      logo: madrasa?.logo,
+    });
     const html = `
       <!DOCTYPE html>
       <html lang="bn">
@@ -51,10 +59,7 @@ const BoardingReportsPage = () => {
         <title>Daily Kitchen Summary Slip - ${date}</title>
         <style>
           body { font-family: 'Baloo Da 2', 'Hind Siliguri', Arial, sans-serif; padding: 24px; color: #0f172a; }
-          .header { text-align: center; border-bottom: 2px solid #123628; padding-bottom: 12px; margin-bottom: 18px; }
-          .header h1 { margin: 0; font-size: 22px; color: #123628; }
-          .header p { margin: 4px 0 0; font-size: 13px; color: #475569; }
-          .badge { display: inline-block; background: #1C7D5A; color: #fff; padding: 4px 12px; border-radius: 4px; font-weight: bold; font-size: 13px; margin-top: 8px; }
+          ${PRINT_BRANDING_CSS}
           table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
           th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
           th { background: #f1f5f9; font-weight: bold; }
@@ -67,11 +72,7 @@ const BoardingReportsPage = () => {
         </style>
       </head>
       <body>
-        <div class="header">
-          <h1>${madrasa?.name || "মাদ্রাসা বোর্ডিং বিভাগ"}</h1>
-          <p>${madrasa?.address || ""} ${madrasa?.phone ? `| ফোন: ${madrasa.phone}` : ""}</p>
-          <div class="badge">ডেইলি কিচেন সামারি স্লিপ — ${date} (${WEEKDAYS_BN[weekday] || weekday})</div>
-        </div>
+        ${headerHtml}
 
         <div class="section-title">১. বেলার খাবারের মোট সংখ্যা (বাবুর্চি শিট)</div>
         <table>

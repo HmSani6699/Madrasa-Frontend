@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { 
     GraduationCap, 
     BookOpen, 
@@ -11,6 +12,7 @@ import {
     FileText,
     Search
   } from "lucide-react";
+import PanelNoticesCard from "../../components/Dashboard/PanelNoticesCard";
   
   const TalimatDashboard = () => {
     return (
@@ -33,10 +35,14 @@ import {
                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-hover:text-indigo-500 transition-colors" />
                  <input className="pl-12 pr-6 py-3 bg-white border border-slate-200 rounded-full text-sm font-bold shadow-sm focus:border-indigo-500 hover:border-slate-300 outline-none transition-all w-64" placeholder="Search student or faculty..." />
               </div>
-              <button className="w-12 h-12 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-400 shadow-sm hover:text-indigo-600 hover:border-indigo-100 transition-all relative">
+              <Link
+                to="/talimat/notice"
+                title="নোটিশ ও ইভেন্ট"
+                className="w-12 h-12 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-400 shadow-sm hover:text-indigo-600 hover:border-indigo-100 transition-all relative"
+              >
                  <Bell className="w-5 h-5" />
                  <span className="absolute top-3 right-3 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-white"></span>
-              </button>
+              </Link>
             </div>
           </div>
   
@@ -118,7 +124,8 @@ import {
   
             {/* Approvals & Notices */}
             <div className="space-y-8">
-               <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm p-8 h-full">
+               <PanelNoticesCard title="নোটিশ ও ইভেন্ট" viewAllPath="/talimat/notice" limit={4} />
+               <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm p-8">
                   <div className="flex items-center gap-4 mb-8">
                      <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center text-amber-600">
                         <FileText className="w-6 h-6" />

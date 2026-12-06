@@ -31,6 +31,7 @@ export const getMadrasaBranding = (currentMadrasa, portalSettings) => {
     phone: profile.phone || currentMadrasa?.phone || "০১৭০০-০০০০০০",
     email: profile.email || currentMadrasa?.email || "",
     logo: currentMadrasa?.logo || "/mlogo.jpg",
+    adminSignature: profile.adminSignature || currentMadrasa?.adminSignature || "",
     code: currentMadrasa?.madrasa_code || "MS-001",
     established: profile.established || currentMadrasa?.established || "২০০০ খ্রি.",
   };
