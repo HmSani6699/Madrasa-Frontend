@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { ClipboardCheck, Calendar, Clock, MapPin, Loader2, Printer } from "lucide-react";
+import { ClipboardCheck, Calendar, Clock, MapPin, Loader2, Printer, ArrowLeft } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
 import guardianService from "../../services/guardianService";
@@ -53,19 +53,19 @@ const GuardianExamSchedule = () => {
         metaItems={
           activeChild
             ? [
-                { label: "শিক্ষার্থী", value: activeChild.name },
-                { label: "শ্রেণি", value: activeChild.class || "—" },
-                ...(activeChild.roll ? [{ label: "রোল", value: activeChild.roll }] : []),
-              ]
+              { label: "শিক্ষার্থী", value: activeChild.name },
+              { label: "শ্রেণি", value: activeChild.class || "—" },
+              ...(activeChild.roll ? [{ label: "রোল", value: activeChild.roll }] : []),
+            ]
             : []
         }
       />
 
       {/* Header */}
-      <div className="print:hidden bg-surface border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="print:hidden flex items-center justify-between ">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <ClipboardCheck className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-lg md:text-xl font-bold text-fg-main">পরীক্ষার সময়সূচী</h1>
@@ -81,7 +81,7 @@ const GuardianExamSchedule = () => {
             <select
               value={selectedExam}
               onChange={(e) => setSelectedExam(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-border bg-background text-xs font-semibold text-fg-main outline-none"
+              className="px-3 py-2 rounded-[8px] border border-border bg-background text-xs font-semibold text-fg-main outline-none"
             >
               <option value="all">সকল পরীক্ষা</option>
               {examOptions.map((name) => (
@@ -94,7 +94,7 @@ const GuardianExamSchedule = () => {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer"
           >
             <Printer className="w-4 h-4" />
             প্রিন্ট
@@ -106,7 +106,7 @@ const GuardianExamSchedule = () => {
       <ChildSelectorBar compact />
 
       {/* Schedule Table */}
-      <div className="bg-surface border border-border rounded-2xl shadow-xs overflow-hidden">
+      <div className="bg-surface border border-border rounded-[8px] shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-14 flex items-center justify-center gap-2 text-fg-muted text-sm">
             <Loader2 className="w-5 h-5 animate-spin text-[#1C7D5A]" />
@@ -141,10 +141,10 @@ const GuardianExamSchedule = () => {
                         <Calendar className="w-3.5 h-3.5 text-[#1C7D5A]" />
                         {sch.exam_date
                           ? new Date(sch.exam_date).toLocaleDateString("bn-BD", {
-                              day: "2-digit",
-                              month: "short",
-                              year: "numeric",
-                            })
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })
                           : "—"}
                       </span>
                     </td>

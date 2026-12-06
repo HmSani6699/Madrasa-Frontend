@@ -8,6 +8,7 @@ import {
   Clock,
   Loader2,
   History,
+  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
@@ -63,10 +64,10 @@ const FeesAndDues = () => {
   return (
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
       {/* Header */}
-      <div className="bg-surface border border-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+      <div className="flex items-center justify-between ">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <Wallet className="w-5 h-5" />
+            <ArrowLeft className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-lg md:text-xl font-bold text-fg-main">ফি এবং বকেয়া</h1>
@@ -77,7 +78,7 @@ const FeesAndDues = () => {
         </div>
         <Link
           to="/guardian/finance/history"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#123628] hover:bg-[#1C7D5A] text-white text-xs font-bold transition-colors self-start sm:self-auto"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-[8px] bg-[#123628] hover:bg-[#1C7D5A] text-white text-xs font-bold transition-colors self-start sm:self-auto"
         >
           <History className="w-4 h-4 text-[#EAB33C]" />
           পেমেন্ট ইতিহাস দেখুন
@@ -97,9 +98,8 @@ const FeesAndDues = () => {
           <div>
             <p className="text-xs font-semibold text-fg-muted">মোট বকেয়া</p>
             <h3
-              className={`text-2xl font-bold mt-1 ${
-                summary.totalDue > 0 ? "text-rose-600" : "text-emerald-600"
-              }`}
+              className={`text-2xl font-bold mt-1 ${summary.totalDue > 0 ? "text-rose-600" : "text-emerald-600"
+                }`}
             >
               ৳ {Number(summary.totalDue || 0).toLocaleString()}
             </h3>
@@ -151,11 +151,10 @@ const FeesAndDues = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  statusFilter === tab.id
-                    ? "bg-[#1C7D5A] text-white"
-                    : "text-fg-muted hover:text-fg-main"
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${statusFilter === tab.id
+                  ? "bg-[#1C7D5A] text-white"
+                  : "text-fg-muted hover:text-fg-main"
+                  }`}
               >
                 {tab.label}
               </button>
@@ -214,13 +213,12 @@ const FeesAndDues = () => {
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                          fee.due === 0
-                            ? "bg-emerald-50 text-emerald-700"
-                            : fee.paid > 0
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${fee.due === 0
+                          ? "bg-emerald-50 text-emerald-700"
+                          : fee.paid > 0
                             ? "bg-amber-50 text-amber-700"
                             : "bg-rose-50 text-rose-700"
-                        }`}
+                          }`}
                       >
                         {fee.due === 0 ? "পরিশোধিত" : fee.paid > 0 ? "আংশিক" : "বকেয়া"}
                       </span>

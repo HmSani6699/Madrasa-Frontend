@@ -255,6 +255,18 @@ const AdmissionFormPdfTemplate = React.forwardRef(
                       : ""
                   }
                 />
+                {(formData?.admissionExamName || formData?.admissionExamResult) && (
+                  <>
+                    <FieldRow
+                      label="ভর্তি পরীক্ষার নাম"
+                      value={formData?.admissionExamName}
+                    />
+                    <FieldRow
+                      label="ভর্তি পরীক্ষার ফলাফল"
+                      value={formData?.admissionExamResult}
+                    />
+                  </>
+                )}
                 {primaryStudent.transport?.required && (
                   <FieldRow
                     label="পরিবহন রুট ও স্টপেজ"

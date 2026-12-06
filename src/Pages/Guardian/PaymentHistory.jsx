@@ -105,7 +105,7 @@ const PaymentHistory = () => {
       />
 
       {/* Transactions Table */}
-      <div className="bg-surface border border-border rounded-2xl shadow-xs overflow-hidden">
+      <div className="bg-surface border border-border rounded-[8pxF] shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-14 flex items-center justify-center gap-2 text-fg-muted text-sm">
             <Loader2 className="w-5 h-5 animate-spin text-[#1C7D5A]" />

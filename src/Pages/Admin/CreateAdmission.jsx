@@ -151,6 +151,8 @@ const CreateAdmission = () => {
           academicYear: studentData.academicYear || "2026",
           admissionDate: studentData.admissionDate ? new Date(studentData.admissionDate).toISOString().split("T")[0] : "",
           position: "Existing", // Assuming existing if editing
+          admissionExamName: studentData.admissionExamName || "",
+          admissionExamResult: studentData.admissionExamResult || "",
           students: [{
             _id: studentData._id,
             firstName: studentData.firstName,
@@ -290,6 +292,8 @@ const CreateAdmission = () => {
     academicYear: "2025-2026",
     admissionDate: new Date().toISOString().split("T")[0],
     position: "New",
+    admissionExamName: "",
+    admissionExamResult: "",
     students: [{ ...initialStudent }],
     guardian: {
       fatherName: "",
@@ -451,6 +455,12 @@ const CreateAdmission = () => {
       }
       if (!formData.position) {
         return { valid: false, message: "অনুগ্রহ করে শিক্ষার্থীর ধরন নির্বাচন করুন" };
+      }
+      if (!formData.admissionExamName?.trim()) {
+        return { valid: false, message: "অনুগ্রহ করে ভর্তি পরীক্ষার নাম লিখুন" };
+      }
+      if (!formData.admissionExamResult?.trim()) {
+        return { valid: false, message: "অনুগ্রহ করে ভর্তি পরীক্ষার ফলাফল লিখুন" };
       }
       return { valid: true };
     }
@@ -677,6 +687,8 @@ const CreateAdmission = () => {
         academicYear: "2025-2026",
         admissionDate: new Date().toISOString().split("T")[0],
         position: "New",
+        admissionExamName: "",
+        admissionExamResult: "",
         students: [{ ...initialStudent, id: Date.now() }],
         guardian: {
           fatherName: "Md Sadiq",
@@ -1004,6 +1016,25 @@ const CreateAdmission = () => {
                 bgColor={"bg-[#1C7D5A18]"}
                 placeholder={"--নির্বাচন করুন--"}
               />
+
+              <div className="col-span-full grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <InputField
+                  title={"ভর্তি পরীক্ষকের নাম "}
+                  value={formData.admissionExamName}
+                  setValue={(val) => handleInputChange(null, "admissionExamName", val)}
+                  type={"text"}
+
+                  placeholder={"ভর্তি পরীক্ষকের নাম  লিখুন"}
+                />
+                <InputField
+                  title={"ভর্তি পরীক্ষার ফলাফল"}
+                  value={formData.admissionExamResult}
+                  setValue={(val) => handleInputChange(null, "admissionExamResult", val)}
+                  type={"text"}
+
+                  placeholder={"ভর্তি পরীক্ষার ফলাফল লিখুন"}
+                />
+              </div>
             </div>
           </div>
         )}
