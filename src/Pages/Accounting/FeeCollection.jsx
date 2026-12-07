@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Search,
   User,
@@ -23,7 +23,14 @@ import {
   FileText,
   Ban,
   AlertTriangle,
-  X
+  X,
+  GraduationCap,
+  Users,
+  ChevronRight,
+  ChevronLeft,
+  ChevronUp,
+  Phone,
+  ArrowLeft
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-hot-toast';
@@ -50,12 +57,26 @@ const FeeCollection = () => {
   const isBangla = t('fee_report.multiple_view') === 'মাল্টিপল ভিউ';
 
   // Search & Student State
+  const [selectionMode, setSelectionMode] = useState('search'); // 'search' | 'class'
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [studentHistory, setStudentHistory] = useState([]);
+
+  // Class-wise Chaining State
+  const [classes, setClasses] = useState([]);
+  const [sections, setSections] = useState([]);
+  const [loadingClasses, setLoadingClasses] = useState(false);
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [selectedSectionId, setSelectedSectionId] = useState('all');
+  const [classStudents, setClassStudents] = useState([]);
+  const [loadingClassStudents, setLoadingClassStudents] = useState(false);
+  const [classStudentFilter, setClassStudentFilter] = useState('');
+  const [isClassBrowserOpen, setIsClassBrowserOpen] = useState(true);
+
+  const skipNextSearchRef = useRef(false);
 
   // System Fee Types & Accounts
   const [systemFeeTypes, setSystemFeeTypes] = useState([]);
@@ -70,7 +91,7 @@ const FeeCollection = () => {
   const currentYear = new Date().getFullYear();
   const [selectedMonths, setSelectedMonths] = useState([ALL_MONTHS[currentMonthIdx].name]);
   const [selectedBaseMonth, setSelectedBaseMonth] = useState(ALL_MONTHS[currentMonthIdx].name);
-  const [selectedYear, setSelectedYear] = useState(currentYear.toString());
+  const [selectedYear] = useState(currentYear.toString());
   const [advanceMonths, setAdvanceMonths] = useState([]); // array of month names e.g. ["October", "November"]
 
   // Active Fee Items
@@ -80,7 +101,6 @@ const FeeCollection = () => {
   // Previous Due state
   const [previousDue, setPreviousDue] = useState(0);
   const [includePreviousDue, setIncludePreviousDue] = useState(true);
-  const [isEditingPreviousDue, setIsEditingPreviousDue] = useState(false);
   const [customPreviousDue, setCustomPreviousDue] = useState('');
 
   // Calculations
@@ -114,7 +134,141 @@ const FeeCollection = () => {
   useEffect(() => {
     fetchAccounts();
     fetchSystemFeeTypes();
+    fetchClassesAndSections();
   }, []);
+
+  const fetchClassesAndSections = async () => {
+    setLoadingClasses(true);
+    try {
+      const [classRes, sectionRes] = await Promise.all([
+        accountantService.getClasses().catch(() => ({ data: [] })),
+        accountantService.getSections().catch(() => ({ data: [] }))
+      ]);
+      if (classRes?.data) {
+        setClasses(Array.isArray(classRes.data) ? classRes.data : []);
+      }
+      if (sectionRes?.data) {
+        setSections(Array.isArray(sectionRes.data) ? sectionRes.data : []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch classes/sections', err);
+    } finally {
+      setLoadingClasses(false);
+    }
+  };
+
+  // Sections belonging to selected class
+  const classSections = useMemo(() => {
+    if (!selectedClassId) return [];
+    const targetId = String(selectedClassId);
+    return sections.filter((s) => {
+      const secClassId = s.class_id?._id || s.class_id || s.classId?._id || s.classId;
+      return secClassId && String(secClassId) === targetId;
+    });
+  }, [sections, selectedClassId]);
+
+  const fetchStudentsByClass = useCallback(async (classId, sectionId = 'all') => {
+    if (!classId) {
+      setClassStudents([]);
+      return;
+    }
+    setLoadingClassStudents(true);
+    try {
+      const params = { class_id: classId, limit: 500 };
+      if (sectionId && sectionId !== 'all') {
+        params.section_id = sectionId;
+      }
+      const res = await accountantService.getStudents(params);
+      if (res?.success || res?.data) {
+        setClassStudents(Array.isArray(res.data) ? res.data : []);
+      } else {
+        setClassStudents([]);
+      }
+    } catch (err) {
+      console.error('Failed to fetch class students', err);
+      toast.error(isBangla ? 'শিক্ষার্থী তালিকা লোড করা সম্ভব হয়নি' : 'Failed to load class students');
+      setClassStudents([]);
+    } finally {
+      setLoadingClassStudents(false);
+    }
+  }, [isBangla]);
+
+  useEffect(() => {
+    if (selectedClassId) {
+      fetchStudentsByClass(selectedClassId, selectedSectionId);
+    } else {
+      setClassStudents([]);
+    }
+  }, [selectedClassId, selectedSectionId, fetchStudentsByClass]);
+
+  const handleSelectClass = (classId) => {
+    setSelectedClassId(classId);
+    setSelectedSectionId('all');
+    setClassStudentFilter('');
+    setIsClassBrowserOpen(true);
+  };
+
+  const sortedClassStudents = useMemo(() => {
+    return [...classStudents].sort((a, b) => {
+      const aActive = (a.admissionStatus || 'Active') === 'Active' ? 0 : 1;
+      const bActive = (b.admissionStatus || 'Active') === 'Active' ? 0 : 1;
+      if (aActive !== bActive) return aActive - bActive;
+
+      const rollA = String(a.roll_number || '');
+      const rollB = String(b.roll_number || '');
+      if (rollA && rollB) {
+        const cmp = rollA.localeCompare(rollB, undefined, { numeric: true, sensitivity: 'base' });
+        if (cmp !== 0) return cmp;
+      } else if (rollA || rollB) {
+        return rollA ? -1 : 1;
+      }
+
+      const nameA = `${a.firstName || ''} ${a.lastName || ''}`.trim();
+      const nameB = `${b.firstName || ''} ${b.lastName || ''}`.trim();
+      return nameA.localeCompare(nameB);
+    });
+  }, [classStudents]);
+
+  const filteredClassStudents = useMemo(() => {
+    const q = classStudentFilter.trim().toLowerCase();
+    if (!q) return sortedClassStudents;
+    return sortedClassStudents.filter((s) => {
+      const fullName = `${s.firstName || ''} ${s.lastName || ''}`.toLowerCase();
+      const studentCode = String(s.student_id || s.id || '').toLowerCase();
+      const roll = String(s.roll_number || '').toLowerCase();
+      const guardian = String(s.guardian?.fatherName || s.guardian?.motherName || '').toLowerCase();
+      const phone = String(s.guardian?.phone || s.guardian?.contact || s.contactNumber || '').toLowerCase();
+      return (
+        fullName.includes(q) ||
+        studentCode.includes(q) ||
+        roll.includes(q) ||
+        guardian.includes(q) ||
+        phone.includes(q)
+      );
+    });
+  }, [sortedClassStudents, classStudentFilter]);
+
+  const selectedClassObj = useMemo(
+    () => classes.find((c) => c._id === selectedClassId) || null,
+    [classes, selectedClassId]
+  );
+
+  const selectedSectionObj = useMemo(
+    () => classSections.find((s) => s._id === selectedSectionId) || null,
+    [classSections, selectedSectionId]
+  );
+
+  const selectedClassStudentIdx = useMemo(() => {
+    if (!selectedStudent || sortedClassStudents.length === 0) return -1;
+    const targetId = String(selectedStudent._id || selectedStudent.student_id || '');
+    return sortedClassStudents.findIndex((s) => String(s._id || s.student_id || '') === targetId);
+  }, [selectedStudent, sortedClassStudents]);
+
+  const prevClassStudent = selectedClassStudentIdx > 0 ? sortedClassStudents[selectedClassStudentIdx - 1] : null;
+  const nextClassStudent =
+    selectedClassStudentIdx >= 0 && selectedClassStudentIdx < sortedClassStudents.length - 1
+      ? sortedClassStudents[selectedClassStudentIdx + 1]
+      : null;
 
   const fetchAccounts = async () => {
     try {
@@ -143,6 +297,11 @@ const FeeCollection = () => {
 
   // Live Student Search
   useEffect(() => {
+    if (skipNextSearchRef.current) {
+      skipNextSearchRef.current = false;
+      return;
+    }
+
     const query = searchTerm.trim();
     if (!query) {
       setSearchResults([]);
@@ -385,6 +544,7 @@ const FeeCollection = () => {
   // Select Student and Load History & Assigned Fees
   const selectStudent = async (student) => {
     setSelectedStudent(student);
+    skipNextSearchRef.current = true;
     setSearchTerm(`${student.firstName || ''} ${student.lastName || ''}`.trim());
     setShowSearchDropdown(false);
     setDiscount('');
@@ -640,11 +800,6 @@ const FeeCollection = () => {
     buildFeeItems(selectedStudent, '', [], studentHistory);
   };
 
-  // Toggle single advance month chip (legacy support)
-  const toggleAdvanceMonth = (monthName) => {
-    handleMonthToggle(monthName);
-  };
-
   // Change Base Month
   const handleBaseMonthChange = (monthName) => {
     setSelectedMonths([monthName]);
@@ -811,6 +966,15 @@ const FeeCollection = () => {
         // Refresh data
         fetchAccounts();
         await selectStudent(selectedStudent);
+        if (selectedClassId) {
+          setClassStudents((prev) =>
+            prev.map((s) =>
+              (s._id || s.student_id) === (selectedStudent._id || selectedStudent.student_id)
+                ? { ...s, pendingDue: effectiveDueVal }
+                : s
+            )
+          );
+        }
       }
     } catch (err) {
       console.error('Payment collection error:', err);
@@ -840,6 +1004,9 @@ const FeeCollection = () => {
         if (selectedStudent) {
           await selectStudent(selectedStudent);
         }
+        if (selectedClassId) {
+          fetchStudentsByClass(selectedClassId, selectedSectionId);
+        }
       }
     } catch (err) {
       console.error('Failed to void transaction', err);
@@ -857,102 +1024,438 @@ const FeeCollection = () => {
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-[#1C7D5A] text-white flex items-center justify-center shadow-md shadow-[#1C7D5A]/20">
-              <CreditCard className="w-5 h-5" />
+              <ArrowLeft className="w-5 h-5" />
             </div>
             {isBangla ? 'শিক্ষার্থী ফি কালেকশন ও রিসিট' : 'Student Fee Collection & Receipt'}
           </h1>
-          <p className="text-xs font-semibold text-slate-500 mt-1">
-            {isBangla ? 'শিক্ষার্থী খুঁজুন, বকেয়া ও অগ্রিম ফি হিসাব করুন এবং ডিজিটাল রশিদ প্রিন্ট করুন।' : 'Search student, manage past dues and advance collections with instant vouchers.'}
-          </p>
+
         </div>
 
         {selectedStudent && (
           <button
             onClick={() => {
               setSelectedStudent(null);
+              skipNextSearchRef.current = true;
               setSearchTerm('');
+              setStudentHistory([]);
+              setPreviousDue(0);
+              setCustomPreviousDue('0');
               setFeeItems([]);
+              setDiscount('');
+              setPaidAmount('');
+              if (selectionMode === 'class') {
+                setIsClassBrowserOpen(true);
+              }
             }}
             className="px-4 py-2 text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            {isBangla ? 'অন্য শিক্ষার্থী খুঁজুন' : 'Search Another Student'}
+            {selectionMode === 'class'
+              ? (isBangla ? 'অন্য শিক্ষার্থী বাছুন' : 'Change Student')
+              : (isBangla ? 'অন্য শিক্ষার্থী খুঁজুন' : 'Search Another Student')}
           </button>
         )}
       </div>
 
-      {/* Search Header Card */}
-      <div className="bg-white rounded-xl shadow-md border border-slate-200/80 p-5 mb-6 relative">
-        <div className="flex flex-col md:flex-row gap-3 items-center">
-          <div ref={searchContainerRef} className="relative flex-1 w-full">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              className="w-full pl-10 pr-10 py-3 bg-slate-50/70 border border-slate-200 text-slate-900 rounded-lg outline-none focus:bg-white focus:ring-2 focus:ring-[#1C7D5A]/20 focus:border-[#1C7D5A] transition-all font-semibold text-sm placeholder:text-slate-400"
-              placeholder={isBangla ? 'শিক্ষার্থী আইডি (যেমন TS2548), পুরো নাম অথবা রোল নম্বর দ্বারা খুঁজুন...' : 'Search by Student ID (e.g. TS2548), Name, or Roll number...'}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onFocus={() => {
-                if (searchResults.length > 0) setShowSearchDropdown(true);
+      {/* Student Selector Card (Quick Search + Class-wise Chaining) */}
+      <div className="bg-white rounded-xl shadow-md border border-slate-200/80 p-4 sm:p-5 mb-6 relative">
+        {/* Mode Switcher Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+          <div className="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200/70 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectionMode('search');
+                setShowSearchDropdown(false);
               }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSearchSubmit(e);
+              className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${selectionMode === 'search'
+                ? 'bg-[#1C7D5A] text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
+            >
+              <Search className="w-3.5 h-3.5" />
+              {isBangla ? 'দ্রুত সার্চ (Search)' : 'Quick Search'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectionMode('class');
+                setShowSearchDropdown(false);
+                setIsClassBrowserOpen(true);
               }}
-            />
-            {isSearching && (
-              <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#1C7D5A] animate-spin" />
-            )}
+              className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-2 cursor-pointer ${selectionMode === 'class'
+                ? 'bg-[#1C7D5A] text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
+            >
+              <GraduationCap className="w-3.5 h-3.5" />
+              {isBangla ? 'ক্লাস ভিত্তিক নির্বাচন' : 'Class-wise Browse'}
+            </button>
+          </div>
 
-            {/* Live Autocomplete Dropdown */}
-            {showSearchDropdown && searchResults.length > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden max-h-72 overflow-y-auto">
-                <div className="p-2 bg-slate-50 border-b border-slate-100 text-[11px] font-black text-slate-500 uppercase tracking-wider flex justify-between">
-                  <span>{isBangla ? 'প্রাপ্ত ফলাফল' : 'Matching Students'} ({searchResults.length})</span>
-                  <span>{isBangla ? 'ক্লিক করে নির্বাচন করুন' : 'Click to select'}</span>
-                </div>
-                {searchResults.map((s) => (
-                  <div
-                    key={s._id || s.student_id}
-                    onClick={() => selectStudent(s)}
-                    className="p-3 hover:bg-[#1C7D5A]/5 transition-colors cursor-pointer border-b border-slate-50 flex items-center justify-between gap-3 group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[#1C7D5A] font-black text-sm overflow-hidden flex-shrink-0">
-                        {s.photo ? (
-                          <img src={s.photo} alt={s.firstName} className="w-full h-full object-cover" />
-                        ) : (
-                          <User className="w-5 h-5 opacity-60" />
-                        )}
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-slate-900 text-sm group-hover:text-[#1C7D5A] transition-colors">
-                          {`${s.firstName || ''} ${s.lastName || ''}`.trim()}
-                        </h4>
-                        <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-500 font-medium">
-                          <span className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono font-bold">
-                            {s.student_id || s.id || 'N/A'}
-                          </span>
-                          {s.roll_number && <span>Roll: {s.roll_number}</span>}
-                          <span>Class: {s.classInfo?.name || s.class_name || s.class || 'N/A'}</span>
+          <p className="text-[11px] font-semibold text-slate-500">
+            {selectionMode === 'search'
+              ? (isBangla ? 'নাম, রোল বা আইডি লিখে সরাসরি শিক্ষার্থী খুঁজুন' : 'Type ID, name or roll to find a student instantly')
+              : (isBangla ? 'ক্লাস → শাখা → শিক্ষার্থী নির্বাচন করে সহজেই ফি নিন' : 'Pick Class → Section → Student to collect fees')}
+          </p>
+        </div>
+
+        {/* Mode 1: Quick Search */}
+        {selectionMode === 'search' && (
+          <div className="flex flex-col md:flex-row gap-3 items-center">
+            <div ref={searchContainerRef} className="relative flex-1 w-full">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                className="w-full pl-10 pr-10 py-3 bg-slate-50/70 border border-slate-200 text-slate-900 rounded-lg outline-none focus:bg-white focus:ring-2 focus:ring-[#1C7D5A]/20 focus:border-[#1C7D5A] transition-all font-semibold text-sm placeholder:text-slate-400"
+                placeholder={isBangla ? 'শিক্ষার্থী আইডি (যেমন TS2548), পুরো নাম অথবা রোল নম্বর দ্বারা খুঁজুন...' : 'Search by Student ID (e.g. TS2548), Name, or Roll number...'}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                onFocus={() => {
+                  if (searchResults.length > 0) setShowSearchDropdown(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSearchSubmit(e);
+                }}
+              />
+              {isSearching && (
+                <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#1C7D5A] animate-spin" />
+              )}
+
+              {/* Live Autocomplete Dropdown */}
+              {showSearchDropdown && searchResults.length > 0 && (
+                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden max-h-72 overflow-y-auto">
+                  <div className="p-2 bg-slate-50 border-b border-slate-100 text-[11px] font-black text-slate-500 uppercase tracking-wider flex justify-between">
+                    <span>{isBangla ? 'প্রাপ্ত ফলাফল' : 'Matching Students'} ({searchResults.length})</span>
+                    <span>{isBangla ? 'ক্লিক করে নির্বাচন করুন' : 'Click to select'}</span>
+                  </div>
+                  {searchResults.map((s) => (
+                    <div
+                      key={s._id || s.student_id}
+                      onClick={() => selectStudent(s)}
+                      className="p-3 hover:bg-[#1C7D5A]/5 transition-colors cursor-pointer border-b border-slate-50 flex items-center justify-between gap-3 group"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[#1C7D5A] font-black text-sm overflow-hidden flex-shrink-0">
+                          {s.photo ? (
+                            <img src={s.photo} alt={s.firstName} className="w-full h-full object-cover" />
+                          ) : (
+                            <User className="w-5 h-5 opacity-60" />
+                          )}
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-slate-900 text-sm group-hover:text-[#1C7D5A] transition-colors">
+                            {`${s.firstName || ''} ${s.lastName || ''}`.trim()}
+                          </h4>
+                          <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-500 font-medium">
+                            <span className="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono font-bold">
+                              {s.student_id || s.id || 'N/A'}
+                            </span>
+                            {s.roll_number && <span>Roll: {s.roll_number}</span>}
+                            <span>Class: {s.classInfo?.name || s.class_name || s.class || 'N/A'}</span>
+                          </div>
                         </div>
                       </div>
+                      <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#1C7D5A] group-hover:translate-x-1 transition-all" />
                     </div>
-                    <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#1C7D5A] group-hover:translate-x-1 transition-all" />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={handleSearchSubmit}
+              disabled={isSearching}
+              className="px-6 py-3 bg-[#1C7D5A] text-white font-bold rounded-lg hover:bg-[#002140] transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-50 flex-shrink-0 w-full md:w-auto"
+            >
+              {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+              {isBangla ? 'শিক্ষার্থী খুঁজুন' : 'Find Student'}
+            </button>
+          </div>
+        )}
+
+        {/* Mode 2: Class-wise Chaining Browser */}
+        {selectionMode === 'class' && (
+          <div>
+            {/* Compact Bar when a student is selected & browser is collapsed */}
+            {selectedStudent && !isClassBrowserOpen ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/60 border border-emerald-200/80 rounded-xl p-3">
+                <div className="flex items-center gap-2 flex-wrap text-xs">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#1C7D5A] text-white font-black flex items-center gap-1.5">
+                    <GraduationCap className="w-3.5 h-3.5" />
+                    {selectedClassObj?.name || (isBangla ? 'ক্লাস' : 'Class')}
+                  </span>
+                  {selectedSectionObj && (
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-900 font-bold">
+                      {selectedSectionObj.name}
+                    </span>
+                  )}
+                  <span className="text-slate-600 font-bold">
+                    {selectedClassStudentIdx >= 0
+                      ? (isBangla
+                        ? `শিক্ষার্থী ${selectedClassStudentIdx + 1} / ${sortedClassStudents.length}`
+                        : `Student ${selectedClassStudentIdx + 1} of ${sortedClassStudents.length}`)
+                      : `${sortedClassStudents.length} ${isBangla ? 'জন শিক্ষার্থী' : 'students'}`}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    disabled={!prevClassStudent}
+                    onClick={() => prevClassStudent && selectStudent(prevClassStudent)}
+                    className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                    title={prevClassStudent ? `${prevClassStudent.firstName || ''} ${prevClassStudent.lastName || ''}`.trim() : ''}
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    {isBangla ? 'পূর্ববর্তী' : 'Prev'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!nextClassStudent}
+                    onClick={() => nextClassStudent && selectStudent(nextClassStudent)}
+                    className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                    title={nextClassStudent ? `${nextClassStudent.firstName || ''} ${nextClassStudent.lastName || ''}`.trim() : ''}
+                  >
+                    {isBangla ? 'পরবর্তী' : 'Next'}
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsClassBrowserOpen(true)}
+                    className="px-3 py-1.5 rounded-lg bg-[#1C7D5A] text-white hover:bg-[#002140] text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    {isBangla ? 'তালিকা দেখুন / ক্লাস বদলান' : 'Show List / Switch Class'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* Step 1: Select Class */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                      <span className="w-5 h-5 rounded-full bg-[#1C7D5A] text-white inline-flex items-center justify-center text-[10px]">১</span>
+                      {isBangla ? 'ক্লাস / জামাত নির্বাচন করুন' : 'Step 1: Select Class'}
+                    </span>
+                    {selectedStudent && (
+                      <button
+                        type="button"
+                        onClick={() => setIsClassBrowserOpen(false)}
+                        className="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1 cursor-pointer"
+                      >
+                        <ChevronUp className="w-3.5 h-3.5" />
+                        {isBangla ? 'তালিকা লুকান' : 'Collapse'}
+                      </button>
+                    )}
                   </div>
-                ))}
+
+                  {loadingClasses ? (
+                    <div className="flex items-center gap-2 text-xs text-slate-500 py-2">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#1C7D5A]" />
+                      {isBangla ? 'ক্লাস তালিকা লোড হচ্ছে...' : 'Loading classes...'}
+                    </div>
+                  ) : classes.length === 0 ? (
+                    <p className="text-xs text-slate-400 font-semibold py-2">
+                      {isBangla ? 'কোনো ক্লাস পাওয়া যায়নি' : 'No classes found'}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {classes.map((cls) => {
+                        const isActive = selectedClassId === cls._id;
+                        return (
+                          <button
+                            key={cls._id}
+                            type="button"
+                            onClick={() => handleSelectClass(cls._id)}
+                            className={`px-3.5 py-2 rounded-lg text-xs font-black transition-all cursor-pointer border flex items-center gap-1.5 ${isActive
+                              ? 'bg-[#1C7D5A] text-white border-[#1C7D5A] shadow-sm ring-2 ring-[#1C7D5A]/20'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-[#1C7D5A]/5 hover:border-[#1C7D5A]/40 hover:text-[#1C7D5A]'
+                              }`}
+                          >
+                            <GraduationCap className="w-3.5 h-3.5" />
+                            <span>{cls.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Step 2: Select Section (shown if the selected class has sections) */}
+                {selectedClassId && classSections.length > 0 && (
+                  <div className="pt-3 border-t border-slate-100">
+                    <span className="text-[11px] font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+                      <span className="w-5 h-5 rounded-full bg-[#1C7D5A]/15 text-[#1C7D5A] inline-flex items-center justify-center text-[10px]">২</span>
+                      {isBangla ? 'শাখা / সেকশন (ঐচ্ছিক)' : 'Step 2: Section (Optional)'}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSectionId('all')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${selectedSectionId === 'all'
+                          ? 'bg-slate-800 text-white border-slate-800 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                          }`}
+                      >
+                        {isBangla ? 'সকল শাখা' : 'All Sections'}
+                      </button>
+                      {classSections.map((sec) => {
+                        const isActive = selectedSectionId === sec._id;
+                        return (
+                          <button
+                            key={sec._id}
+                            type="button"
+                            onClick={() => setSelectedSectionId(sec._id)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${isActive
+                              ? 'bg-slate-800 text-white border-slate-800 shadow-xs'
+                              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                              }`}
+                          >
+                            {sec.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 3: Student List in Selected Class/Section */}
+                {selectedClassId && (
+                  <div className="pt-3 border-t border-slate-100">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] font-black text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="w-5 h-5 rounded-full bg-[#1C7D5A]/15 text-[#1C7D5A] inline-flex items-center justify-center text-[10px]">
+                            {classSections.length > 0 ? '৩' : '২'}
+                          </span>
+                          {isBangla ? 'শিক্ষার্থী নির্বাচন করুন' : 'Select Student'}
+                        </span>
+                        <span className="text-[11px] font-black bg-[#1C7D5A]/10 text-[#1C7D5A] px-2 py-0.5 rounded-full">
+                          {filteredClassStudents.length} {isBangla ? 'জন' : 'students'}
+                        </span>
+                      </div>
+
+                      {/* Quick filter inside selected class */}
+                      {sortedClassStudents.length > 0 && (
+                        <div className="relative w-full sm:w-64">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={classStudentFilter}
+                            onChange={(e) => setClassStudentFilter(e.target.value)}
+                            placeholder={isBangla ? 'নাম, রোল বা আইডি ফিল্টার...' : 'Filter by name, roll or ID...'}
+                            className="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-[#1C7D5A]"
+                          />
+                          {classStudentFilter && (
+                            <button
+                              type="button"
+                              onClick={() => setClassStudentFilter('')}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {loadingClassStudents ? (
+                      <div className="py-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+                        <Loader2 className="w-4 h-4 animate-spin text-[#1C7D5A]" />
+                        {isBangla ? 'ক্লাসের শিক্ষার্থী তালিকা লোড হচ্ছে...' : 'Loading students...'}
+                      </div>
+                    ) : filteredClassStudents.length === 0 ? (
+                      <div className="py-6 text-center bg-slate-50/70 rounded-xl border border-dashed border-slate-200 text-xs font-bold text-slate-400">
+                        {classStudentFilter
+                          ? (isBangla ? 'ফিল্টারের সাথে কোনো শিক্ষার্থী মেলেনি' : 'No students match your filter')
+                          : (isBangla ? 'এই ক্লাসে কোনো শিক্ষার্থী পাওয়া যায়নি' : 'No students found in this class')}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1">
+                        {filteredClassStudents.map((s) => {
+                          const isCurrent =
+                            selectedStudent &&
+                            String(selectedStudent._id || selectedStudent.student_id || '') ===
+                            String(s._id || s.student_id || '');
+                          const dueAmt = Number(s.pendingDue) || 0;
+                          const guardianPhone = s.guardian?.phone || s.guardian?.contact || s.contactNumber || '';
+                          const guardianName = s.guardian?.fatherName || s.guardian?.motherName || '';
+
+                          return (
+                            <button
+                              key={s._id || s.student_id}
+                              type="button"
+                              onClick={() => {
+                                selectStudent(s);
+                                setIsClassBrowserOpen(false);
+                              }}
+                              className={`text-left p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2.5 group ${isCurrent
+                                ? 'bg-[#1C7D5A]/10 border-[#1C7D5A] ring-2 ring-[#1C7D5A]/20'
+                                : 'bg-white border-slate-200 hover:border-[#1C7D5A]/60 hover:bg-emerald-50/30'
+                                }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-[#1C7D5A] font-black text-xs overflow-hidden flex-shrink-0">
+                                  {s.photo ? (
+                                    <img src={s.photo} alt={s.firstName} className="w-full h-full object-cover" />
+                                  ) : (
+                                    <User className="w-4 h-4 opacity-60" />
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <h4 className="font-black text-slate-900 text-xs truncate group-hover:text-[#1C7D5A] transition-colors">
+                                      {`${s.firstName || ''} ${s.lastName || ''}`.trim()}
+                                    </h4>
+                                    {dueAmt > 0 && (
+                                      <span className="text-[10px] font-black bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
+                                        ৳{dueAmt.toLocaleString()}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-500 font-semibold flex-wrap">
+                                    {s.roll_number && (
+                                      <span className="bg-slate-100 text-slate-800 px-1.5 py-0.2 rounded font-bold">
+                                        {isBangla ? `রোল: ${s.roll_number}` : `Roll: ${s.roll_number}`}
+                                      </span>
+                                    )}
+                                    <span className="font-mono text-[10px] text-slate-500">
+                                      {s.student_id || s.id || ''}
+                                    </span>
+                                    {selectedSectionId === 'all' && s.sectionInfo?.name && (
+                                      <span className="text-[10px] text-emerald-700 font-bold">
+                                        • {s.sectionInfo.name}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {(guardianName || guardianPhone) && (
+                                    <p className="text-[10px] text-slate-400 truncate mt-0.5 flex items-center gap-1">
+                                      {guardianName && <span>{guardianName}</span>}
+                                      {guardianPhone && (
+                                        <span className="inline-flex items-center gap-0.5">
+                                          {guardianName ? '•' : ''}
+                                          <Phone className="w-2.5 h-2.5" />
+                                          {guardianPhone}
+                                        </span>
+                                      )}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-[#1C7D5A] group-hover:translate-x-0.5 transition-all flex-shrink-0" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
-
-          <button
-            onClick={handleSearchSubmit}
-            disabled={isSearching}
-            className="px-6 py-3 bg-[#1C7D5A] text-white font-bold rounded-lg hover:bg-[#002140] transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-50 flex-shrink-0 w-full md:w-auto"
-          >
-            {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
-            {isBangla ? 'শিক্ষার্থী খুঁজুন' : 'Find Student'}
-          </button>
-        </div>
+        )}
       </div>
 
       {selectedStudent && (
@@ -998,7 +1501,7 @@ const FeeCollection = () => {
                   {selectedStudent.guardian?.fatherName || selectedStudent.guardian?.motherName || selectedStudent.guardian || 'N/A'}
                 </p>
                 <p className="text-xs text-slate-500 font-medium">
-                  {selectedStudent.guardian?.phone || selectedStudent.contactNumber || 'N/A'}
+                  {selectedStudent.guardian?.phone || selectedStudent.guardian?.contact || selectedStudent.contactNumber || 'N/A'}
                 </p>
               </div>
 
@@ -1028,17 +1531,7 @@ const FeeCollection = () => {
 
               {/* Month Selection & Advance Selector Card */}
               <div className="bg-white rounded-xl shadow-md border border-slate-200 p-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-[#1C7D5A]" />
-                      {isBangla ? 'মাস ও অগ্রিম ফি নির্বাচন (Advance Collection)' : 'Billing Month & Advance Selection'}
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {isBangla ? 'বর্তমান ফি এর মাস নির্ধারণ করুন এবং প্রয়োজনে অগ্রিম মাস যোগ করুন।' : 'Select active billing month and optionally include upcoming months in advance.'}
-                    </p>
-                  </div>
-                </div>
+
 
                 {/* Status Indicator Banner for Selected Base Month */}
                 {selectedMonths.length <= 1 && currentBaseMonthStatus.status === 'Paid' && (
@@ -1194,7 +1687,7 @@ const FeeCollection = () => {
                 )}
 
                 {/* 12 Months Status Bar & Navigation */}
-                <div className="mt-4 pt-3 border-t border-slate-100">
+                <div className="">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-2.5 w-full">
                     <div>
                       <div className="flex items-center gap-2">
@@ -1203,9 +1696,7 @@ const FeeCollection = () => {
                         </span>
 
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        {isBangla ? 'এক বা একাধিক মাসের উপর ক্লিক করে নির্বাচন বা বাতিল করুন।' : 'Click any month to select or deselect for fee collection.'}
-                      </p>
+
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap justify-end ml-auto">
@@ -1301,53 +1792,6 @@ const FeeCollection = () => {
                   </div>
                 </div>
 
-                {/* Advance Month Presets */}
-                <div className="mt-4 pt-3 border-t border-slate-100">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-black text-slate-600 uppercase tracking-wider">
-                      {isBangla ? 'অগ্রিম মাস যোগ করার শর্টকাট (Quick Advance Options)' : 'Quick Advance Options'}
-                    </span>
-                    {selectedMonths.length > 1 && (
-                      <button
-                        onClick={() => handleQuickAdvancePreset(0)}
-                        className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
-                      >
-                        {isBangla ? 'অগ্রিম বাতিল করুন' : 'Clear Advance'}
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickAdvancePreset(0)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${selectedMonths.length <= 1 ? 'bg-[#1C7D5A] text-white border-[#1C7D5A] shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}`}
-                    >
-                      {isBangla ? 'শুধু ১ মাস' : 'Only 1 Month'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickAdvancePreset(1)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-50 text-slate-700 border border-slate-200 hover:bg-[#1C7D5A]/10 hover:text-[#1C7D5A] transition-all cursor-pointer"
-                    >
-                      +১ মাস অগ্রিম (+1 Month)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickAdvancePreset(2)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-50 text-slate-700 border border-slate-200 hover:bg-[#1C7D5A]/10 hover:text-[#1C7D5A] transition-all cursor-pointer"
-                    >
-                      +২ মাস অগ্রিম (+2 Months)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickAdvancePreset(3)}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-50 text-slate-700 border border-slate-200 hover:bg-[#1C7D5A]/10 hover:text-[#1C7D5A] transition-all cursor-pointer"
-                    >
-                      +৩ মাস অগ্রিম (+3 Months)
-                    </button>
-                  </div>
-                </div>
               </div>
 
               {/* Itemized Assigned Fee List Table */}
@@ -1358,9 +1802,7 @@ const FeeCollection = () => {
                       <Layers className="w-4 h-4 text-[#1C7D5A]" />
                       {isBangla ? 'নির্ধারিত ফি তালিকা (Fee Breakdown)' : 'Assigned Fee Breakdown'}
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {isBangla ? 'শিক্ষার্থীর ফি সমূহ  প্রয়োজনে পরিমাণ পরিবর্তন বা ফি যোগ করতে পারেন।' : 'Auto-loaded from student fee package. You can customize amounts or add fees.'}
-                    </p>
+
                   </div>
 
                   {/* Add Extra Fee Dropdown */}
@@ -1936,11 +2378,10 @@ const FeeCollection = () => {
                                   });
                                   setShowVoucher(true);
                                 }}
-                                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1 ${
-                                  isTxVoided
-                                    ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                    : 'bg-[#1C7D5A]/10 hover:bg-[#1C7D5A] hover:text-white text-[#1C7D5A]'
-                                }`}
+                                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1 ${isTxVoided
+                                  ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                  : 'bg-[#1C7D5A]/10 hover:bg-[#1C7D5A] hover:text-white text-[#1C7D5A]'
+                                  }`}
                               >
                                 <Receipt className="w-3.5 h-3.5" />
                                 {isBangla ? 'রশিদ' : 'Receipt'}
