@@ -1,13 +1,13 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { 
-  Search, 
-  Printer, 
-  FileSpreadsheet, 
-  Filter, 
-  Users, 
+import {
+  Search,
+  Printer,
+  FileSpreadsheet,
+  Filter,
+  Users,
   Calendar,
   FileText,
-  ChevronLeft, 
+  ChevronLeft,
   ChevronRight,
   ChevronDown,
   X,
@@ -15,19 +15,21 @@ import {
   CheckCircle,
   XCircle,
   Clock,
-  Coffee
+  Coffee,
+  ArrowLeft
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import axiosInstance from "../../api/axiosInstance";
 import PrintLetterhead from "../../components/PrintLetterhead";
 import { toast } from "react-hot-toast";
+import { printMonthlyAttendanceReport } from "../../utils/reportExport";
 
 const StudentAttendanceReport = () => {
   const { t } = useTranslation();
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
-  
+
   const [classes, setClasses] = useState([]);
   const [sections, setSections] = useState([]);
   const [selectedClassId, setSelectedClassId] = useState("");
@@ -117,7 +119,7 @@ const StudentAttendanceReport = () => {
 
       const startDateStr = `${y}-${String(m).padStart(2, '0')}-01`;
       const endDateStr = `${y}-${String(m).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
-      
+
       const generatedDays = Array.from({ length: daysInMonth }, (_, i) => {
         const d = new Date(y, m - 1, i + 1);
         return {
@@ -129,7 +131,7 @@ const StudentAttendanceReport = () => {
       const [studentsRes, attendanceRes] = await Promise.all([
         axiosInstance.get("/v1/students", {
           params: {
-            class_id: selectedClassId,  
+            class_id: selectedClassId,
             section_id: selectedSectionId
           }
         }),
@@ -153,7 +155,7 @@ const StudentAttendanceReport = () => {
         const mappedStudents = studentList.map(student => {
           const stuAttendance = {};
           let stats = { w: 0, p: 0, a: 0, h: 0, l: 0, hd: 0, perc: '0%' };
-          
+
           let totalWorkingDays = 0;
           let presentDays = 0;
 
@@ -168,10 +170,10 @@ const StudentAttendanceReport = () => {
             }
           });
 
-          const studentRecords = attendanceRecords.filter(r => 
+          const studentRecords = attendanceRecords.filter(r =>
             r.student_id === student._id || r.student_id?._id === student._id
           );
-          
+
           studentRecords.forEach(r => {
             let dayNum;
             if (typeof r.date === 'string' && r.date.includes('-')) {
@@ -180,17 +182,17 @@ const StudentAttendanceReport = () => {
             } else {
               dayNum = new Date(r.date).getDate();
             }
-            
+
             const statusStr = (r.status || '').toUpperCase();
-            
+
             let code = 'P';
             if (statusStr === 'PRESENT') { code = 'P'; stats.p++; totals.p++; presentDays++; }
             else if (statusStr === 'ABSENT') { code = 'A'; stats.a++; totals.a++; }
-            else if (statusStr === 'LATE') { code = 'L'; stats.l++; totals.l++; presentDays++; } 
-            else if (statusStr === 'LEAVE') { code = 'A'; stats.a++; totals.a++; } 
-            else if (statusStr === 'HOLIDAY') { code = 'H'; stats.h++; totals.h++; } 
-            else if (statusStr === 'HALF_DAY') { code = 'HD'; stats.hd++; totals.hd++; presentDays += 0.5; } 
-            
+            else if (statusStr === 'LATE') { code = 'L'; stats.l++; totals.l++; presentDays++; }
+            else if (statusStr === 'LEAVE') { code = 'A'; stats.a++; totals.a++; }
+            else if (statusStr === 'HOLIDAY') { code = 'H'; stats.h++; totals.h++; }
+            else if (statusStr === 'HALF_DAY') { code = 'HD'; stats.hd++; totals.hd++; presentDays += 0.5; }
+
             if (stuAttendance[dayNum] !== 'W') {
               stuAttendance[dayNum] = code;
             }
@@ -231,7 +233,7 @@ const StudentAttendanceReport = () => {
 
   const filteredStudents = useMemo(() => {
     if (!reportData?.students) return [];
-    return reportData.students.filter(stu => 
+    return reportData.students.filter(stu =>
       stu.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       String(stu.roll).toLowerCase().includes(searchTerm.toLowerCase())
     );
@@ -277,7 +279,44 @@ const StudentAttendanceReport = () => {
       toast.error("No report data to print");
       return;
     }
-    window.print();
+
+    const subtitle = `Class: ${selectedClassName || "All"} • Section: ${selectedSectionName || "All"} • Month: ${selectedMonth}`;
+    printMonthlyAttendanceReport({
+      documentTitle: `Student Attendance Report - ${selectedMonth || ""}`,
+      reportTitle: "Student Attendance Report",
+      filterItems: [
+        { label: "Class", value: selectedClassName || "All" },
+        { label: "Section", value: selectedSectionName || "All" },
+        { label: "Month", value: selectedMonth },
+      ],
+      totalLabel: "Total Students",
+      nameHeader: t("common.student_name") || "Student Name",
+      days: reportData.days,
+      rows: filteredStudents,
+      statColumns: [
+        { key: "perc", label: "(%)", cls: "perc" },
+        { key: "w", label: "W", cls: "w" },
+        { key: "p", label: "P", cls: "p" },
+        { key: "a", label: "A", cls: "a" },
+        { key: "l", label: "L", cls: "l" },
+        { key: "hd", label: "HD", cls: "hd" },
+      ],
+      legendText: "W = Weekend • P = Present • A = Absent • L = Late • HD = Half Day",
+      footerRightText: subtitle,
+    });
+  };
+
+  const hasActiveFilters = Boolean(
+    selectedClassId || selectedSectionId || selectedMonth || reportData || searchTerm
+  );
+
+  const handleResetFilters = () => {
+    setSelectedClassId("");
+    setSelectedSectionId("");
+    setSelectedMonth("");
+    setSearchTerm("");
+    setCurrentPage(1);
+    setReportData(null);
   };
 
   return (
@@ -294,20 +333,34 @@ const StudentAttendanceReport = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-3 print:hidden">
         <div>
-          <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <FileSpreadsheet className="w-8 h-8 text-[#1C7D5A]" />
-            Student Attendance Report
-          </h1>
-          <p className="text-[14px] text-slate-500 font-bold mt-1">
-            Generate, view, and export monthly student attendance ledgers
-          </p>
+          <button
+            type="button"
+            className="flex items-center gap-2 text-[18px] font-semibold"
+          >
+            <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
+            <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
+              Student Report
+            </h1>
+          </button>
         </div>
 
         {/* Filter Trigger & Applied Badges */}
         <div className="flex flex-wrap items-center gap-2.5 relative" ref={filterRef}>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              title="Reset Filters"
+              className="px-3.5 py-2 rounded-[8px] text-xs md:text-sm font-bold flex items-center gap-1.5 transition-all  bg-white text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 shadow-sm cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
+
           {/* Active Summary Pills when report data is loaded */}
           {reportData && selectedClassName && (
-            <div className="hidden sm:flex items-center gap-2 bg-white border border-slate-200 px-3 py-1.5 rounded-[8px] text-xs font-bold text-slate-600 shadow-sm">
+            <div className="hidden sm:flex items-center gap-2 bg-white  px-3 py-2.5 rounded-[8px] text-xs font-bold text-slate-600 shadow-sm">
               <span className="text-slate-400">Class:</span>
               <span className="text-[#1C7D5A] font-black">{selectedClassName}</span>
               <span className="text-slate-300">•</span>
@@ -323,11 +376,10 @@ const StudentAttendanceReport = () => {
           <button
             type="button"
             onClick={() => setShowFilter((prev) => !prev)}
-            className={`px-4 py-2.5 rounded-[8px] text-xs md:text-sm font-black flex items-center gap-2 transition-all border shadow-sm cursor-pointer ${
-              showFilter || reportData
-                ? "bg-[#1C7D5A] text-white border-[#1C7D5A] hover:bg-[#123628]"
-                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
-            }`}
+            className={`px-4 py-2 rounded-[8px] text-xs md:text-sm font-black flex items-center gap-2 transition-all border shadow-sm cursor-pointer ${showFilter || reportData
+              ? "bg-[#1C7D5A] text-white border-[#1C7D5A] hover:bg-[#123628]"
+              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
+              }`}
           >
             <Filter className={`w-4 h-4 ${showFilter || reportData ? "text-white" : "text-[#1C7D5A]"}`} />
             <span>Filter</span>
@@ -335,9 +387,8 @@ const StudentAttendanceReport = () => {
               <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
             )}
             <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                showFilter ? "rotate-180" : ""
-              }`}
+              className={`w-3.5 h-3.5 transition-transform duration-200 ${showFilter ? "rotate-180" : ""
+                }`}
             />
           </button>
 
@@ -345,32 +396,14 @@ const StudentAttendanceReport = () => {
           {showFilter && (
             <div className="absolute right-0 top-full mt-2 w-[320px] sm:w-[400px] max-w-[90vw] bg-white rounded-[10px] shadow-2xl border border-slate-200 p-4 sm:p-5 z-50 animate-in fade-in zoom-in-95 duration-150">
               {/* Dropdown Header */}
-              <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-md bg-[#1C7D5A]/10 flex items-center justify-center">
-                    <Filter className="w-4 h-4 text-[#1C7D5A]" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-800">Filter Attendance Report</h3>
-                    <p className="text-[11px] font-bold text-slate-400">Select class, section, and month</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowFilter(false)}
-                  className="p-1 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
-                  title="Close"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+
 
               {/* Form Controls */}
               <div className="space-y-3.5">
                 {/* Class */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-black text-slate-600 uppercase flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-[#1C7D5A]" />
+
                     {t("common.class") || "Class"} <span className="text-rose-500">*</span>
                   </label>
                   <select
@@ -392,7 +425,7 @@ const StudentAttendanceReport = () => {
                 {/* Section */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-black text-slate-600 uppercase flex items-center gap-1.5">
-                    <Filter className="w-3.5 h-3.5 text-[#1C7D5A]" />
+
                     {t("common.section") || "Section"} <span className="text-rose-500">*</span>
                   </label>
                   <select
@@ -415,7 +448,7 @@ const StudentAttendanceReport = () => {
                 {/* Month */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-black text-slate-600 uppercase flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#1C7D5A]" />
+
                     {t("common.month") || "Month"} <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -433,13 +466,8 @@ const StudentAttendanceReport = () => {
               <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedClassId("");
-                    setSelectedSectionId("");
-                    setSelectedMonth("");
-                    setReportData(null);
-                  }}
-                  className="px-3 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+                  onClick={handleResetFilters}
+                  className="px-3 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-[4px] transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Reset
@@ -449,7 +477,7 @@ const StudentAttendanceReport = () => {
                   <button
                     type="button"
                     onClick={() => setShowFilter(false)}
-                    className="px-3.5 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-[8px] transition-colors cursor-pointer"
+                    className="px-3.5 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-[4px] transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -495,7 +523,7 @@ const StudentAttendanceReport = () => {
           ].map((stat, idx) => (
             <div
               key={idx}
-              className="bg-white rounded-[8px] p-4 flex flex-col justify-between shadow-sm border border-slate-200 relative overflow-hidden"
+              className="bg-white rounded-[8px] p-4 flex flex-col justify-between shadow-sm  relative overflow-hidden"
             >
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-slate-500 uppercase">{stat.label}</p>
@@ -560,9 +588,8 @@ const StudentAttendanceReport = () => {
                   {reportData.days.map((d) => (
                     <th
                       key={d.num}
-                      className={`p-2 border-b border-r border-slate-200 text-center min-w-[42px] ${
-                        d.day === "Fri" ? "text-rose-600 bg-[#ffe8e8]/60" : ""
-                      }`}
+                      className={`p-2 border-b border-r border-slate-200 text-center min-w-[42px] ${d.day === "Fri" ? "text-rose-600 bg-[#ffe8e8]/60" : ""
+                        }`}
                     >
                       <div className="flex flex-col items-center">
                         <span className="text-[10px] text-slate-500 font-bold">{d.day}</span>
@@ -593,28 +620,26 @@ const StudentAttendanceReport = () => {
                         return (
                           <td
                             key={d.num}
-                            className={`border-b border-r border-slate-200 p-1 text-center ${
-                              d.day === "Fri" ? "bg-rose-50/20" : ""
-                            }`}
+                            className={`border-b border-r border-slate-200 p-1 text-center ${d.day === "Fri" ? "bg-rose-50/20" : ""
+                              }`}
                           >
                             <div className="w-full h-8 flex items-center justify-center">
                               {status ? (
                                 <span
-                                  className={`w-7 h-7 flex items-center justify-center font-black text-[10px] rounded-[6px] ${
-                                    status === "W"
-                                      ? "bg-slate-100 text-slate-500"
-                                      : status === "P"
+                                  className={`w-7 h-7 flex items-center justify-center font-black text-[10px] rounded-[6px] ${status === "W"
+                                    ? "bg-slate-100 text-slate-500"
+                                    : status === "P"
                                       ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
                                       : status === "A"
-                                      ? "bg-rose-50 text-rose-600 border border-rose-200"
-                                      : status === "L"
-                                      ? "bg-amber-50 text-amber-600 border border-amber-200"
-                                      : status === "H"
-                                      ? "bg-cyan-50 text-cyan-600 border border-cyan-200"
-                                      : status === "HD"
-                                      ? "bg-indigo-50 text-indigo-600 border border-indigo-200"
-                                      : "bg-blue-50 text-blue-600 border border-blue-200"
-                                  }`}
+                                        ? "bg-rose-50 text-rose-600 border border-rose-200"
+                                        : status === "L"
+                                          ? "bg-amber-50 text-amber-600 border border-amber-200"
+                                          : status === "H"
+                                            ? "bg-cyan-50 text-cyan-600 border border-cyan-200"
+                                            : status === "HD"
+                                              ? "bg-indigo-50 text-indigo-600 border border-indigo-200"
+                                              : "bg-blue-50 text-blue-600 border border-blue-200"
+                                    }`}
                                 >
                                   {status}
                                 </span>
@@ -666,12 +691,8 @@ const StudentAttendanceReport = () => {
 
           {/* Pagination Bar */}
           {filteredStudents.length > 0 && (
-            <div className="p-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white">
-              <p className="text-xs font-bold text-slate-500">
-                Showing {(currentPage - 1) * itemsPerPage + 1} to{" "}
-                {Math.min(currentPage * itemsPerPage, filteredStudents.length)} of{" "}
-                {filteredStudents.length} students
-              </p>
+            <div className="p-4 border-t border-slate-200 flex flex-col sm:flex-row items-end justify-end gap-4 bg-white">
+
 
               <div className="flex items-center gap-2">
                 <button
@@ -686,11 +707,10 @@ const StudentAttendanceReport = () => {
                     <button
                       key={i + 1}
                       onClick={() => setCurrentPage(i + 1)}
-                      className={`w-8 h-8 rounded-[8px] text-xs font-black transition-all border ${
-                        currentPage === i + 1
-                          ? "bg-[#1C7D5A] border-[#1C7D5A] text-white cursor-pointer"
-                          : "bg-white border-slate-200 text-slate-600 hover:border-[#1C7D5A] hover:text-[#1C7D5A] cursor-pointer"
-                      }`}
+                      className={`w-8 h-8 rounded-[8px] text-xs font-black transition-all border ${currentPage === i + 1
+                        ? "bg-[#1C7D5A] border-[#1C7D5A] text-white cursor-pointer"
+                        : "bg-white border-slate-200 text-slate-600 hover:border-[#1C7D5A] hover:text-[#1C7D5A] cursor-pointer"
+                        }`}
                     >
                       {i + 1}
                     </button>
@@ -715,9 +735,11 @@ const StudentAttendanceReport = () => {
           <div className="w-16 h-16 bg-[#1C7D5A18] rounded-full flex items-center justify-center mb-4">
             <FileSpreadsheet className="w-8 h-8 text-[#1C7D5A]" />
           </div>
-          <h3 className="text-base font-black text-slate-800 mb-1">No Report Generated Yet</h3>
+          <h3 className="text-base font-black text-slate-800 mb-1">
+            এখনো কোনো হাজিরা রিপোর্ট তৈরি করা হয়নি
+          </h3>
           <p className="text-sm font-bold text-slate-500 max-w-sm mb-4">
-            Please click on the filter button above to select class, section, and month, and generate the attendance ledger.
+            শিক্ষার্থীদের মাসিক হাজিরার রিপোর্ট দেখতে অনুগ্রহ করে ফিল্টার থেকে শ্রেণি, শাখা এবং মাস নির্বাচন করুন।
           </p>
           <button
             type="button"
@@ -725,7 +747,7 @@ const StudentAttendanceReport = () => {
             className="px-5 py-2.5 bg-[#1C7D5A] text-white rounded-[8px] text-xs font-black hover:bg-[#123628] active:scale-95 transition-all flex items-center gap-2 cursor-pointer shadow-md shadow-slate-200"
           >
             <Filter className="w-4 h-4" />
-            Open Filter
+            ফিল্টার খুলুন
           </button>
         </div>
       )}

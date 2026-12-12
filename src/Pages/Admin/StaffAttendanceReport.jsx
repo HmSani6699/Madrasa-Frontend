@@ -1,21 +1,23 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { 
-  Search, 
-  Printer, 
-  FileSpreadsheet, 
-  Filter, 
-  Users, 
+import {
+  Search,
+  Printer,
+  FileSpreadsheet,
+  Filter,
+  Users,
   Calendar,
-  ChevronLeft, 
+  ChevronLeft,
   ChevronRight,
   ChevronDown,
   X,
   RotateCcw,
-  Briefcase
+  Briefcase,
+  ArrowLeft
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
+import { printMonthlyAttendanceReport } from "../../utils/reportExport";
 
 const StaffAttendanceReport = () => {
   const { t } = useTranslation();
@@ -401,28 +403,83 @@ const StaffAttendanceReport = () => {
       toast.error("No report data to print");
       return;
     }
-    window.print();
+
+    const subtitle = `Dept: ${selectedDepartmentName} • Month: ${selectedMonth}`;
+    printMonthlyAttendanceReport({
+      documentTitle: `Staff Attendance Report - ${selectedMonth || ""}`,
+      reportTitle: t("reports_page.staff_attendance") || "Staff Attendance Report",
+      filterItems: [
+        { label: "Dept", value: selectedDepartmentName },
+        { label: "Month", value: selectedMonth },
+      ],
+      totalLabel: "Total Staff",
+      nameHeader: t("common.staff_name") || "Staff Name",
+      days: reportData.days,
+      rows: filteredStaff.map((s) => ({
+        name: s.name,
+        subtitle: s.designation,
+        attendance: s.attendance,
+        stats: s.stats,
+      })),
+      statColumns: [
+        { key: "perc", label: "(%)", cls: "perc" },
+        { key: "w", label: "W", cls: "w" },
+        { key: "p", label: "P", cls: "p" },
+        { key: "a", label: "A", cls: "a" },
+        { key: "l", label: "L", cls: "l" },
+      ],
+      legendText: "W = Weekend • P = Present • A = Absent • L = Late",
+      footerRightText: subtitle,
+    });
+  };
+
+  const defaultMonth = new Date().toISOString().slice(0, 7);
+  const hasActiveFilters = Boolean(
+    selectedDepartment !== "all" ||
+    selectedMonth !== defaultMonth ||
+    reportData ||
+    searchTerm
+  );
+
+  const handleResetFilters = () => {
+    setSelectedDepartment("all");
+    setSelectedMonth(new Date().toISOString().slice(0, 7));
+    setSearchTerm("");
+    setCurrentPage(1);
+    setReportData(null);
   };
 
   return (
     <div className="animate-in fade-in duration-500 space-y-5">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-3">
-        <div>
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <Users className="w-8 h-8 text-[#1C7D5A]" />
-            {t("reports_page.staff_attendance") || "Staff Attendance Report"}
+            Employee Attendance
           </h1>
-          <p className="text-[14px] text-slate-500 font-bold mt-1">
-            Generate, view, and export monthly staff attendance ledgers
-          </p>
-        </div>
+        </button>
 
         {/* Filter Trigger & Applied Badges */}
         <div className="flex flex-wrap items-center gap-2.5 relative" ref={filterRef}>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              title="Reset Filters"
+              className="px-3.5 py-2 rounded-[8px] text-xs md:text-sm font-bold flex items-center gap-1.5 transition-all  bg-white text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 shadow-sm cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
+
           {/* Active Summary Pills when report data is loaded */}
           {reportData && (
-            <div className="hidden sm:flex items-center gap-2 bg-white border border-slate-200 px-3 py-1.5 rounded-[8px] text-xs font-bold text-slate-600 shadow-sm">
+            <div className="hidden sm:flex items-center gap-2 bg-white 0 px-3 py-2.5 rounded-[8px] text-xs font-bold text-slate-600 shadow-sm">
               <span className="text-slate-400">Dept:</span>
               <span className="text-[#1C7D5A] font-black">{selectedDepartmentName}</span>
               <span className="text-slate-300">•</span>
@@ -435,25 +492,22 @@ const StaffAttendanceReport = () => {
           <button
             type="button"
             onClick={() => setShowFilter((prev) => !prev)}
-            className={`px-4 py-2.5 rounded-[8px] text-xs md:text-sm font-black flex items-center gap-2 transition-all border shadow-sm cursor-pointer ${
-              showFilter || reportData
-                ? "bg-[#1C7D5A] text-white border-[#1C7D5A] hover:bg-[#123628]"
-                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
-            }`}
+            className={`px-4 py-2 rounded-[8px] text-xs md:text-sm font-black flex items-center gap-2 transition-all border shadow-sm cursor-pointer ${showFilter || reportData
+              ? "bg-[#1C7D5A] text-white border-[#1C7D5A] hover:bg-[#123628]"
+              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
+              }`}
           >
             <Filter
-              className={`w-4 h-4 ${
-                showFilter || reportData ? "text-white" : "text-[#1C7D5A]"
-              }`}
+              className={`w-4 h-4 ${showFilter || reportData ? "text-white" : "text-[#1C7D5A]"
+                }`}
             />
             <span>Filter</span>
             {selectedMonth && (
               <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
             )}
             <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                showFilter ? "rotate-180" : ""
-              }`}
+              className={`w-3.5 h-3.5 transition-transform duration-200 ${showFilter ? "rotate-180" : ""
+                }`}
             />
           </button>
 
@@ -461,36 +515,14 @@ const StaffAttendanceReport = () => {
           {showFilter && (
             <div className="absolute right-0 top-full mt-2 w-[320px] sm:w-[400px] max-w-[90vw] bg-white rounded-[10px] shadow-2xl border border-slate-200 p-4 sm:p-5 z-50 animate-in fade-in zoom-in-95 duration-150">
               {/* Dropdown Header */}
-              <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-md bg-[#1C7D5A]/10 flex items-center justify-center">
-                    <Filter className="w-4 h-4 text-[#1C7D5A]" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-800">
-                      Filter Staff Attendance
-                    </h3>
-                    <p className="text-[11px] font-bold text-slate-400">
-                      Select department and month
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowFilter(false)}
-                  className="p-1 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
-                  title="Close"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+
 
               {/* Form Controls */}
               <div className="space-y-3.5">
                 {/* Department */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-black text-slate-600 uppercase flex items-center gap-1.5">
-                    <Briefcase className="w-3.5 h-3.5 text-[#1C7D5A]" />
+
                     {t("reports_page.staff_dept") || "Department / Role"}
                   </label>
                   <select
@@ -510,7 +542,7 @@ const StaffAttendanceReport = () => {
                 {/* Month */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-black text-slate-600 uppercase flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#1C7D5A]" />
+
                     {t("common.month") || "Month"} <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -526,11 +558,8 @@ const StaffAttendanceReport = () => {
               <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedDepartment("all");
-                    setSelectedMonth(new Date().toISOString().slice(0, 7));
-                  }}
-                  className="px-3 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+                  onClick={handleResetFilters}
+                  className="px-3 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-[4px] transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Reset
@@ -540,7 +569,7 @@ const StaffAttendanceReport = () => {
                   <button
                     type="button"
                     onClick={() => setShowFilter(false)}
-                    className="px-3.5 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-[8px] transition-colors cursor-pointer"
+                    className="px-3.5 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-[4px] transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -553,7 +582,7 @@ const StaffAttendanceReport = () => {
                       }
                     }}
                     disabled={loading || !selectedMonth}
-                    className="px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] text-xs font-black hover:bg-[#123628] active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-slate-200"
+                    className="px-4 py-2 bg-[#1C7D5A] text-white rounded-[4px] text-xs font-black hover:bg-[#123628] active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-slate-200"
                   >
                     <Filter className="w-3.5 h-3.5" />
                     {loading
@@ -612,7 +641,7 @@ const StaffAttendanceReport = () => {
           ].map((stat, idx) => (
             <div
               key={idx}
-              className="bg-white rounded-[8px] p-4 flex flex-col justify-between shadow-sm border border-slate-200 relative overflow-hidden"
+              className="bg-white rounded-[8px] p-4 flex flex-col justify-between shadow-sm  relative overflow-hidden"
             >
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-slate-500 uppercase">
@@ -696,9 +725,8 @@ const StaffAttendanceReport = () => {
                   {reportData.days.map((d) => (
                     <th
                       key={d.num}
-                      className={`border-b border-r border-slate-200 p-1.5 text-center min-w-[36px] ${
-                        d.day === "Fri" ? "bg-rose-50/40 text-rose-600" : ""
-                      }`}
+                      className={`border-b border-r border-slate-200 p-1.5 text-center min-w-[36px] ${d.day === "Fri" ? "bg-rose-50/40 text-rose-600" : ""
+                        }`}
                     >
                       <span className="block text-[9px] font-bold text-slate-400">
                         {d.day}
@@ -744,24 +772,22 @@ const StaffAttendanceReport = () => {
                         return (
                           <td
                             key={d.num}
-                            className={`border-b border-r border-slate-200 p-1 text-center ${
-                              d.day === "Fri" ? "bg-rose-50/20" : ""
-                            }`}
+                            className={`border-b border-r border-slate-200 p-1 text-center ${d.day === "Fri" ? "bg-rose-50/20" : ""
+                              }`}
                           >
                             <div className="w-full h-8 flex items-center justify-center">
                               {status ? (
                                 <span
-                                  className={`w-7 h-7 flex items-center justify-center font-black text-[10px] rounded-[6px] ${
-                                    status === "W"
-                                      ? "bg-slate-100 text-slate-500"
-                                      : status === "P"
+                                  className={`w-7 h-7 flex items-center justify-center font-black text-[10px] rounded-[6px] ${status === "W"
+                                    ? "bg-slate-100 text-slate-500"
+                                    : status === "P"
                                       ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
                                       : status === "A"
-                                      ? "bg-rose-50 text-rose-600 border border-rose-200"
-                                      : status === "L"
-                                      ? "bg-amber-50 text-amber-600 border border-amber-200"
-                                      : "bg-blue-50 text-blue-600 border border-blue-200"
-                                  }`}
+                                        ? "bg-rose-50 text-rose-600 border border-rose-200"
+                                        : status === "L"
+                                          ? "bg-amber-50 text-amber-600 border border-amber-200"
+                                          : "bg-blue-50 text-blue-600 border border-blue-200"
+                                    }`}
                                 >
                                   {status}
                                 </span>
@@ -812,12 +838,8 @@ const StaffAttendanceReport = () => {
 
           {/* Pagination Bar */}
           {filteredStaff.length > 0 && (
-            <div className="p-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white">
-              <p className="text-xs font-bold text-slate-500">
-                Showing {(currentPage - 1) * itemsPerPage + 1} to{" "}
-                {Math.min(currentPage * itemsPerPage, filteredStaff.length)} of{" "}
-                {filteredStaff.length} staff members
-              </p>
+            <div className="p-4 border-t border-slate-200 flex flex-col sm:flex-row items-end justify-end gap-4 bg-white">
+
 
               <div className="flex items-center gap-2">
                 <button
@@ -832,11 +854,10 @@ const StaffAttendanceReport = () => {
                     <button
                       key={i + 1}
                       onClick={() => setCurrentPage(i + 1)}
-                      className={`w-8 h-8 rounded-[8px] text-xs font-black transition-all border ${
-                        currentPage === i + 1
-                          ? "bg-[#1C7D5A] border-[#1C7D5A] text-white cursor-pointer"
-                          : "bg-white border-slate-200 text-slate-600 hover:border-[#1C7D5A] hover:text-[#1C7D5A] cursor-pointer"
-                      }`}
+                      className={`w-8 h-8 rounded-[8px] text-xs font-black transition-all border ${currentPage === i + 1
+                        ? "bg-[#1C7D5A] border-[#1C7D5A] text-white cursor-pointer"
+                        : "bg-white border-slate-200 text-slate-600 hover:border-[#1C7D5A] hover:text-[#1C7D5A] cursor-pointer"
+                        }`}
                     >
                       {i + 1}
                     </button>

@@ -21,17 +21,17 @@ import {
   Trash2,
   Edit,
   Plus,
-  Phone
+  Phone,
+  ArrowLeft
 } from "lucide-react";
 
-import jsPDF from "jspdf";
-import "jspdf-autotable";
 import * as XLSX from "xlsx";
 
 import SelectInputField from "../../components/SelectInputField";
 import { Link, useNavigate } from "react-router";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
+import { printAdmissionReport } from "../../utils/reportExport";
 
 const AdmissionReports = () => {
   const navigate = useNavigate();
@@ -51,6 +51,7 @@ const AdmissionReports = () => {
   const [admissions, setAdmissions] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [printingPdf, setPrintingPdf] = useState(false);
   const [classes, setClasses] = useState([]);
   const [showFilter, setShowFilter] = useState(false);
 
@@ -133,33 +134,76 @@ const AdmissionReports = () => {
     }
   };
 
-  const handleExportPDF = () => {
-    const doc = new jsPDF();
-    const tableColumn = ["Student ID", "Full Name", "Class", "Guardian Contact", "Admission Date"];
-    const tableRows = admissions.map(student => [
-      student.student_id || student._id.toString().slice(-6).toUpperCase(),
-      student.firstName,
-      student.classInfo?.name || "N/A",
-      student.guardian?.contact || "N/A",
-      new Date(student.admissionDate).toLocaleDateString()
-    ]);
+  const handleExportPDF = async () => {
+    if (!admissions.length) {
+      toast.error("No admission records available to export");
+      return;
+    }
 
-    doc.setFontSize(18);
-    doc.text("Admission Report", 14, 22);
-    doc.setFontSize(11);
-    doc.setTextColor(100);
-    doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 30);
+    setPrintingPdf(true);
+    try {
+      let exportRows = admissions;
+      if (totalItems > admissions.length) {
+        const params = new URLSearchParams({
+          page: 1,
+          limit: Math.max(totalItems, 1000),
+          search: searchTerm,
+          academicYear: filters.academicYear === "All" ? "" : filters.academicYear,
+          class_id: filters.class_id === "All" ? "" : filters.class_id,
+          gender: filters.gender === "All" ? "" : filters.gender,
+          bloodGroup: filters.bloodGroup === "All" ? "" : filters.bloodGroup,
+          religion: filters.religion === "All" ? "" : filters.religion,
+          startDate: filters.startDate || "",
+          endDate: filters.endDate || "",
+        });
+        const res = await axiosInstance.get(`/v1/admission?${params.toString()}`);
+        if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length) {
+          exportRows = res.data.data;
+        }
+      }
 
-    doc.autoTable({
-      head: [tableColumn],
-      body: tableRows,
-      startY: 35,
-      styles: { fontSize: 9, cellPadding: 3 },
-      headStyles: { fillStyle: '#1C7D5A', textColor: [255, 255, 255] },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-    });
+      const selectedClassLabel =
+        filters.class_id === "All"
+          ? "All"
+          : classes.find((c) => c.value === filters.class_id)?.label || "All";
 
-    doc.save(`Admission_Report_${new Date().getTime()}.pdf`);
+      const filterItems = [
+        { label: "Year", value: filters.academicYear },
+        { label: "Class", value: selectedClassLabel },
+      ];
+      if (filters.gender !== "All") {
+        filterItems.push({ label: "Gender", value: filters.gender });
+      }
+      if (filters.bloodGroup !== "All") {
+        filterItems.push({ label: "Blood", value: filters.bloodGroup });
+      }
+      if (filters.religion !== "All") {
+        filterItems.push({ label: "Religion", value: filters.religion });
+      }
+      if (filters.startDate || filters.endDate) {
+        filterItems.push({
+          label: "Date",
+          value: `${filters.startDate || "..."} to ${filters.endDate || "..."}`,
+        });
+      }
+      if (searchTerm.trim()) {
+        filterItems.push({ label: "Search", value: searchTerm.trim() });
+      }
+
+      printAdmissionReport({
+        documentTitle: `Admission Report - ${filters.academicYear}`,
+        reportTitle: "Admission Report",
+        filterItems,
+        rows: exportRows,
+        footerLeftText: "Admission Detailed Records",
+        footerRightText: `Year: ${filters.academicYear} • Class: ${selectedClassLabel}`,
+      });
+    } catch (err) {
+      console.error("Error preparing admission PDF report:", err);
+      toast.error("Failed to prepare PDF report");
+    } finally {
+      setPrintingPdf(false);
+    }
   };
 
   const handleExportExcel = () => {
@@ -198,10 +242,19 @@ const AdmissionReports = () => {
         {/* Header */}
         <div className="flex items-center justify-between mb-5 w-full">
           <div>
-            <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-              <FileText className="w-8 h-8 text-[#1C7D5A]" />
-              Admission Report
-            </h1>
+            <button
+              type="button"
+              className="flex items-center gap-2 text-[18px] font-semibold"
+            >
+              <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
+              <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
+
+                Admission Report
+              </h1>
+            </button>
+
+
+
 
           </div>
 
@@ -364,11 +417,13 @@ const AdmissionReports = () => {
 
               <div className="flex items-center gap-4 w-full lg:w-auto relative z-10">
                 <button
+                  type="button"
                   onClick={handleExportPDF}
-                  className="flex items-center gap-2 border border-gray-100 px-4 py-2 rounded-[8px]"
+                  disabled={printingPdf || loading}
+                  className="flex items-center gap-2 border border-gray-100 px-4 py-2 rounded-[8px] hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <Printer className="w-4 h-4" />
-                  PDF
+                  <Printer className="w-4 h-4 text-[#1C7D5A]" />
+                  {printingPdf ? "Preparing..." : "PDF"}
                 </button>
                 <button
                   onClick={handleExportExcel}
@@ -462,19 +517,8 @@ const AdmissionReports = () => {
           </div>
 
           {/* Pagination Controls */}
-          <div className="bg-slate-50/50 px-6 py-4 border-t-2 border-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-              Showing{" "}
-              <span className="text-slate-900">
-                {totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}
-              </span>{" "}
-              to{" "}
-              <span className="text-slate-900">
-                {Math.min(currentPage * itemsPerPage, totalItems)}
-              </span>{" "}
-              of <span className="text-slate-900">{totalItems}</span>{" "}
-              students
-            </p>
+          <div className="bg-slate-50/50 px-6 py-4 border-t-2 border-slate-50 flex flex-col sm:flex-row items-end justify-end gap-4">
+
             <div className="flex items-center gap-2">
               <button
                 disabled={currentPage === 1}

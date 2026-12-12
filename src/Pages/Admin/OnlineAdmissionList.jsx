@@ -18,6 +18,7 @@ import {
   FileText,
   X,
   Plus,
+  ArrowLeft,
 } from "lucide-react";
 import SelectInputField from "../../components/SelectInputField";
 import { useEffect } from "react";
@@ -155,10 +156,17 @@ const OnlineAdmissionList = () => {
 
 
 
-        <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-          <FileText className="w-8 h-8 text-[#1C7D5A]" />
-          Online Admission Applications
-        </h1>
+
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
+          <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
+
+            Online Admission
+          </h1>
+        </button>
 
 
         <div className="flex items-center justify-between gap-4">

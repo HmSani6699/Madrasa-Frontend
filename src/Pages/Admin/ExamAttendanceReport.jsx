@@ -16,12 +16,14 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  MapPin
+  MapPin,
+  ArrowLeft
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import axiosInstance from "../../api/axiosInstance";
 import PrintLetterhead from "../../components/PrintLetterhead";
 import { toast } from "react-hot-toast";
+import { printExamAttendanceReport } from "../../utils/reportExport";
 
 const ExamAttendanceReport = () => {
   const { t } = useTranslation();
@@ -287,7 +289,55 @@ const ExamAttendanceReport = () => {
       toast.error("No report data to print");
       return;
     }
-    window.print();
+
+    const presentCount = filteredCandidates.filter((c) => c.status === "Present").length;
+    const absentCount = filteredCandidates.length - presentCount;
+    const subtitle = `Exam: ${selectedExamName} • Class: ${selectedClassName} • Section: ${selectedSectionName} • Date: ${selectedDate}`;
+
+    printExamAttendanceReport({
+      documentTitle: `Exam Attendance Report - ${selectedDate || ""}`,
+      reportTitle: t("reports_page.exam_attendance") || "Exam Attendance Report",
+      filterItems: [
+        { label: "Exam", value: selectedExamName },
+        { label: "Class", value: selectedClassName },
+        { label: "Section", value: selectedSectionName },
+        { label: "Date", value: selectedDate },
+      ],
+      headers: {
+        roll: t("common.roll_no") || "Roll No",
+        candidate: t("reports_page.candidate_specs") || "Candidate Details",
+        hall: t("reports_page.exam_hall") || "Examination Hall",
+        time: t("reports_page.entry_time") || "Entry Time",
+        status: t("reports_page.attendance_status") || "Attendance Status",
+      },
+      rows: filteredCandidates.map((c) => ({
+        ...c,
+        statusLabel: t(`reports_page.${c.status.toLowerCase()}`) || c.status,
+      })),
+      footerLeftText: `Present: ${presentCount} • Absent: ${absentCount}`,
+      footerRightText: subtitle,
+    });
+  };
+
+  const defaultDate = new Date().toISOString().split("T")[0];
+  const defaultExamId = exams[0]?._id || exams[0]?.name || "";
+  const hasActiveFilters = Boolean(
+    (selectedExamId && selectedExamId !== defaultExamId) ||
+    selectedClassId ||
+    selectedSectionId ||
+    selectedDate !== defaultDate ||
+    reportData ||
+    searchTerm
+  );
+
+  const handleResetFilters = () => {
+    setSelectedExamId(exams[0]?._id || exams[0]?.name || "");
+    setSelectedClassId("");
+    setSelectedSectionId("");
+    setSelectedDate(new Date().toISOString().split("T")[0]);
+    setSearchTerm("");
+    setCurrentPage(1);
+    setReportData(null);
   };
 
   const handleCopy = () => {
@@ -310,21 +360,34 @@ const ExamAttendanceReport = () => {
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-3 print:hidden">
-        <div>
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <GraduationCap className="w-8 h-8 text-[#1C7D5A]" />
-            {t("reports_page.exam_attendance") || "Exam Attendance Report"}
+            Exam Attendance
+
           </h1>
-          <p className="text-[14px] text-slate-500 font-bold mt-1">
-            student examination attendance records
-          </p>
-        </div>
+        </button>
 
         {/* Filter Trigger & Applied Badges */}
         <div className="flex flex-wrap items-center gap-2.5 relative" ref={filterRef}>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              title="Reset Filters"
+              className="px-3.5 py-2 rounded-[8px] text-xs md:text-sm font-bold flex items-center gap-1.5 transition-all  bg-white text-slate-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 shadow-sm cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
+
           {/* Active Summary Pills when report data is loaded */}
           {reportData && (
-            <div className="hidden sm:flex items-center gap-2 bg-white border border-slate-200 px-3 py-1.5 rounded-[8px] text-xs font-bold text-slate-600 shadow-sm">
+            <div className="hidden sm:flex items-center gap-2 bg-white  px-3 py-2.5 rounded-[8px] text-xs font-bold text-slate-600 shadow-sm">
               <span className="text-slate-400">Exam:</span>
               <span className="text-[#1C7D5A] font-black">{selectedExamName}</span>
               <span className="text-slate-300">•</span>
@@ -340,9 +403,9 @@ const ExamAttendanceReport = () => {
           <button
             type="button"
             onClick={() => setShowFilter((prev) => !prev)}
-            className={`px-4 py-2.5 rounded-[8px] text-xs md:text-sm font-black flex items-center gap-2 transition-all border shadow-sm cursor-pointer ${showFilter || reportData
-                ? "bg-[#1C7D5A] text-white border-[#1C7D5A] hover:bg-[#123628]"
-                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
+            className={`px-4 py-2 rounded-[8px] text-xs md:text-sm font-black flex items-center gap-2 transition-all border shadow-sm cursor-pointer ${showFilter || reportData
+              ? "bg-[#1C7D5A] text-white border-[#1C7D5A] hover:bg-[#123628]"
+              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
               }`}
           >
             <Filter
@@ -362,37 +425,14 @@ const ExamAttendanceReport = () => {
           {/* Dropdown Filter Panel */}
           {showFilter && (
             <div className="absolute right-0 top-full mt-2 w-[320px] sm:w-[420px] max-w-[90vw] bg-white rounded-[10px] shadow-2xl border border-slate-200 p-4 sm:p-5 z-50 animate-in fade-in zoom-in-95 duration-150">
-              {/* Dropdown Header */}
-              <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-md bg-[#1C7D5A]/10 flex items-center justify-center">
-                    <GraduationCap className="w-4 h-4 text-[#1C7D5A]" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black text-slate-800">
-                      Filter Exam Attendance
-                    </h3>
-                    <p className="text-[11px] font-bold text-slate-400">
-                      Select examination, class, and date
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowFilter(false)}
-                  className="p-1 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100 transition-colors cursor-pointer"
-                  title="Close"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+
 
               {/* Form Controls */}
               <div className="space-y-3.5">
                 {/* Exam Name */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-black text-slate-600 uppercase flex items-center gap-1.5">
-                    <GraduationCap className="w-3.5 h-3.5 text-[#1C7D5A]" />
+
                     {t("reports_page.exam_name") || "Exam Name"} <span className="text-rose-500">*</span>
                   </label>
                   <select
@@ -409,50 +449,56 @@ const ExamAttendanceReport = () => {
                   </select>
                 </div>
 
-                {/* Class */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-600 uppercase flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-[#1C7D5A]" />
-                    {t("common.class") || "Class"}
-                  </label>
-                  <select
-                    value={selectedClassId}
-                    onChange={(e) => setSelectedClassId(e.target.value)}
-                    className="w-full px-3.5 py-2 bg-white border border-slate-200 text-slate-900 rounded-[8px] text-sm font-bold outline-none focus:ring-0.5 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                  >
-                    <option value="">All Classes</option>
-                    {classes.map((c) => (
-                      <option key={c._id} value={c._id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+
+
+                <div className="flex gap-4 items-center justify-between">
+                  {/* Class */}
+                  <div className="space-y-1.5 w-full">
+                    <label className="text-xs font-black text-slate-600 uppercase flex items-center gap-1.5">
+
+                      {t("common.class") || "Class"}
+                    </label>
+                    <select
+                      value={selectedClassId}
+                      onChange={(e) => setSelectedClassId(e.target.value)}
+                      className="w-full px-3.5 py-2 bg-white border border-slate-200 text-slate-900 rounded-[8px] text-sm font-bold outline-none focus:ring-0.5 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                    >
+                      <option value="">All Classes</option>
+                      {classes.map((c) => (
+                        <option key={c._id} value={c._id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Section */}
+                  <div className="space-y-1.5 w-full">
+                    <label className="text-xs font-black text-slate-600 uppercase flex items-center gap-1.5">
+
+                      {t("common.section") || "Section"}
+                    </label>
+                    <select
+                      value={selectedSectionId}
+                      onChange={(e) => setSelectedSectionId(e.target.value)}
+                      className="w-full px-3.5 py-2 bg-white border border-slate-200 text-slate-900 rounded-[8px] text-sm font-bold outline-none focus:ring-0.5 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
+                    >
+                      <option value="">All Sections</option>
+                      {sections.map((s) => (
+                        <option key={s._id} value={s._id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
-                {/* Section */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-black text-slate-600 uppercase flex items-center gap-1.5">
-                    <Filter className="w-3.5 h-3.5 text-[#1C7D5A]" />
-                    {t("common.section") || "Section"}
-                  </label>
-                  <select
-                    value={selectedSectionId}
-                    onChange={(e) => setSelectedSectionId(e.target.value)}
-                    className="w-full px-3.5 py-2 bg-white border border-slate-200 text-slate-900 rounded-[8px] text-sm font-bold outline-none focus:ring-0.5 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                  >
-                    <option value="">All Sections</option>
-                    {sections.map((s) => (
-                      <option key={s._id} value={s._id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+
 
                 {/* Exam Date */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-black text-slate-600 uppercase flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#1C7D5A]" />
+
                     {t("reports_page.exam_date") || "Exam Date"} <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -468,13 +514,8 @@ const ExamAttendanceReport = () => {
               <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedExamId(exams[0]?._id || "");
-                    setSelectedClassId("");
-                    setSelectedSectionId("");
-                    setSelectedDate(new Date().toISOString().split("T")[0]);
-                  }}
-                  className="px-3 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+                  onClick={handleResetFilters}
+                  className="px-3 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-[4px] transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Reset
@@ -484,7 +525,7 @@ const ExamAttendanceReport = () => {
                   <button
                     type="button"
                     onClick={() => setShowFilter(false)}
-                    className="px-3.5 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-[8px] transition-colors cursor-pointer"
+                    className="px-3.5 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-[4px] transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -497,7 +538,7 @@ const ExamAttendanceReport = () => {
                       }
                     }}
                     disabled={loading || !selectedDate}
-                    className="px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] text-xs font-black hover:bg-[#123628] active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-slate-200"
+                    className="px-4 py-2 bg-[#1C7D5A] text-white rounded-[4px] text-xs font-black hover:bg-[#123628] active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-slate-200"
                   >
                     <Filter className="w-3.5 h-3.5" />
                     {loading
@@ -668,8 +709,8 @@ const ExamAttendanceReport = () => {
                       <td className="border-b border-slate-200 p-3.5 text-center">
                         <span
                           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[6px] text-xs font-black border ${item.status === "Present"
-                              ? "bg-emerald-50 text-emerald-600 border-emerald-200"
-                              : "bg-rose-50 text-rose-600 border-rose-200"
+                            ? "bg-emerald-50 text-emerald-600 border-emerald-200"
+                            : "bg-rose-50 text-rose-600 border-rose-200"
                             }`}
                         >
                           {item.status === "Present" ? (
@@ -702,12 +743,8 @@ const ExamAttendanceReport = () => {
 
           {/* Pagination Bar */}
           {filteredCandidates.length > 0 && (
-            <div className="p-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white">
-              <p className="text-xs font-bold text-slate-500">
-                Showing {(currentPage - 1) * itemsPerPage + 1} to{" "}
-                {Math.min(currentPage * itemsPerPage, filteredCandidates.length)} of{" "}
-                {filteredCandidates.length} candidates
-              </p>
+            <div className="p-4 border-t border-slate-200 flex flex-col sm:flex-row items-end justify-end gap-4 bg-white">
+
 
               <div className="flex items-center gap-2">
                 <button
@@ -723,8 +760,8 @@ const ExamAttendanceReport = () => {
                       key={i + 1}
                       onClick={() => setCurrentPage(i + 1)}
                       className={`w-8 h-8 rounded-[8px] text-xs font-black transition-all border ${currentPage === i + 1
-                          ? "bg-[#1C7D5A] border-[#1C7D5A] text-white cursor-pointer"
-                          : "bg-white border-slate-200 text-slate-600 hover:border-[#1C7D5A] hover:text-[#1C7D5A] cursor-pointer"
+                        ? "bg-[#1C7D5A] border-[#1C7D5A] text-white cursor-pointer"
+                        : "bg-white border-slate-200 text-slate-600 hover:border-[#1C7D5A] hover:text-[#1C7D5A] cursor-pointer"
                         }`}
                     >
                       {i + 1}

@@ -1,19 +1,20 @@
 import { useState, useEffect } from "react";
-import { 
-  Search, 
-  Filter, 
-  Calendar, 
+import {
+  Search,
+  Filter,
+  Calendar,
   GraduationCap,
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
+  CheckCircle2,
+  XCircle,
+  Clock,
   FileText,
   Upload,
   RefreshCw,
   Fingerprint,
   Save,
   MapPin,
-  Info
+  Info,
+  ArrowLeft
 } from "lucide-react";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
@@ -120,33 +121,37 @@ const ExamAttendance = () => {
     <div className="animate-in fade-in duration-500">
       {/* Header Section */}
       <div className="rounded-[8px] mb-4 flex flex-col md:flex-row justify-between items-center gap-6">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-black text-slate-800 flex items-center gap-3">
-            <GraduationCap className="w-8 h-8 text-[#1C7D5A]" />
+
+
+
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
+          <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
             Exam Attendance
           </h1>
-          <p className="text-slate-500 font-bold mt-1">Verify student presence during examinations</p>
-        </div>
+        </button>
+
 
         <div className="flex bg-slate-100 p-1.5 rounded-2xl w-full md:w-auto">
-          <button 
+          <button
             onClick={() => setAttendanceMode("manual")}
-            className={`flex-1 md:flex-none px-6 py-2.5 rounded-[8px] text-sm font-black transition-all flex items-center justify-center gap-2 ${
-              attendanceMode === "manual" 
-                ? "bg-white text-slate-800 shadow-md" 
+            className={`flex-1 md:flex-none px-6 py-2.5 rounded-[8px] text-sm font-black transition-all flex items-center justify-center gap-2 ${attendanceMode === "manual"
+                ? "bg-white text-slate-800 shadow-md"
                 : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
-            }`}
+              }`}
           >
             <FileText className="w-4 h-4" />
             Manual
           </button>
-          <button 
+          <button
             onClick={() => setAttendanceMode("biometric")}
-            className={`flex-1 md:flex-none px-6 py-2.5 rounded-[8px] text-sm font-black transition-all flex items-center justify-center gap-2 ${
-              attendanceMode === "biometric" 
-                ? "bg-white text-slate-800 shadow-md" 
+            className={`flex-1 md:flex-none px-6 py-2.5 rounded-[8px] text-sm font-black transition-all flex items-center justify-center gap-2 ${attendanceMode === "biometric"
+                ? "bg-white text-slate-800 shadow-md"
                 : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
-            }`}
+              }`}
           >
             <Fingerprint className="w-4 h-4" />
             Biometric
@@ -161,8 +166,8 @@ const ExamAttendance = () => {
             <label className="text-xs font-black text-slate-500 uppercase flex items-center gap-2">
               <GraduationCap className="w-3.5 h-3.5" /> Exam
             </label>
-            <select 
-              value={selectedExamId} 
+            <select
+              value={selectedExamId}
               onChange={(e) => setSelectedExamId(e.target.value)}
               className="w-full bg-[#1C7D5A18] border-none rounded-[8px] px-4 py-2.5 text-sm font-bold focus:ring-1 focus:ring-[#1C7D5A] outline-none transition-all"
             >
@@ -174,8 +179,8 @@ const ExamAttendance = () => {
             <label className="text-xs font-black text-slate-500 uppercase flex items-center gap-2">
               <Filter className="w-3.5 h-3.5" /> Class
             </label>
-            <select 
-              value={selectedClassId} 
+            <select
+              value={selectedClassId}
               onChange={(e) => setSelectedClassId(e.target.value)}
               className="w-full bg-[#1C7D5A18] border-none rounded-[8px] px-4 py-2.5 text-sm font-bold focus:ring-1 focus:ring-[#1C7D5A] outline-none transition-all"
             >
@@ -187,8 +192,8 @@ const ExamAttendance = () => {
             <label className="text-xs font-black text-slate-500 uppercase flex items-center gap-2">
               <Filter className="w-3.5 h-3.5" /> Section
             </label>
-            <select 
-              value={selectedSectionId} 
+            <select
+              value={selectedSectionId}
               onChange={(e) => setSelectedSectionId(e.target.value)}
               className="w-full bg-[#1C7D5A18] border-none rounded-[8px] px-4 py-2.5 text-sm font-bold focus:ring-1 focus:ring-[#1C7D5A] outline-none transition-all"
             >
@@ -205,8 +210,8 @@ const ExamAttendance = () => {
             <label className="text-xs font-black text-slate-500 uppercase flex items-center gap-2">
               <MapPin className="w-3.5 h-3.5" /> Hall
             </label>
-            <select 
-              value={selectedHall} 
+            <select
+              value={selectedHall}
               onChange={(e) => setSelectedHall(e.target.value)}
               className="w-full bg-[#1C7D5A18] border-none rounded-[8px] px-4 py-2.5 text-sm font-bold focus:ring-1 focus:ring-[#1C7D5A] outline-none transition-all"
             >
@@ -217,15 +222,15 @@ const ExamAttendance = () => {
             <label className="text-xs font-black text-slate-500 uppercase flex items-center gap-2">
               <Calendar className="w-3.5 h-3.5" /> Date
             </label>
-            <input 
-              type="date" 
+            <input
+              type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full bg-[#1C7D5A18] border-none rounded-[8px] px-4 py-2.5 text-sm font-bold focus:ring-1 focus:ring-[#1C7D5A] outline-none transition-all" 
+              className="w-full bg-[#1C7D5A18] border-none rounded-[8px] px-4 py-2.5 text-sm font-bold focus:ring-1 focus:ring-[#1C7D5A] outline-none transition-all"
             />
           </div>
           <div className="space-y-2 flex justify-end items-end">
-            <button 
+            <button
               onClick={fetchData}
               disabled={loading}
               className="w-full px-4 py-2.5 cursor-pointer bg-[#1C7D5A] text-white font-black rounded-[8px] shadow-lg shadow-slate-200 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
@@ -238,14 +243,14 @@ const ExamAttendance = () => {
 
       {attendanceMode === "manual" ? (
         <div className="bg-white rounded-[8px] border-2 border-slate-100 shadow-xl shadow-slate-100/50 overflow-hidden relative">
-          
+
           {students.length > 0 ? (
             <div>
               {/* Action Bar */}
               <div className="bg-slate-50 py-4 px-6 flex flex-col md:flex-row justify-between items-center gap-4 border-b-2 border-slate-100">
                 <div className="relative w-full md:w-64">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input 
+                  <input
                     placeholder="Search candidates..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -254,7 +259,7 @@ const ExamAttendance = () => {
                 </div>
 
                 <div className="flex gap-2 w-full md:w-auto">
-                  <button 
+                  <button
                     onClick={handleSave}
                     disabled={loading}
                     className="flex-1 md:flex-none px-6 py-2.5 text-xs font-black bg-[#1C7D5A] text-white rounded-[8px] shadow-lg shadow-slate-200 flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50"
@@ -297,11 +302,10 @@ const ExamAttendance = () => {
                               <button
                                 key={status.key}
                                 onClick={() => handleStatusChange(student._id, status.key)}
-                                className={`px-3 py-1.5 rounded-[8px] text-xs font-black border-2 transition-all flex items-center justify-center ${
-                                  attendanceData[student._id] === status.key 
-                                    ? `${status.color} border-transparent text-white shadow-lg` 
+                                className={`px-3 py-1.5 rounded-[8px] text-xs font-black border-2 transition-all flex items-center justify-center ${attendanceData[student._id] === status.key
+                                    ? `${status.color} border-transparent text-white shadow-lg`
                                     : `border-slate-100 text-slate-400 ${status.bg} hover:border-slate-300`
-                                }`}
+                                  }`}
                               >
                                 {status.label}
                               </button>
@@ -326,7 +330,7 @@ const ExamAttendance = () => {
           <div className="w-24 h-24 bg-[#1C7D5A18] rounded-full flex items-center justify-center animate-pulse">
             <Fingerprint className="w-12 h-12 text-[#1C7D5A]" />
           </div>
-          
+
           <div className="max-w-md space-y-4">
             <h2 className="text-2xl font-black text-slate-800 tracking-tight">Exam Hall Biometric Sync</h2>
             <p className="text-slate-500 font-bold leading-relaxed">

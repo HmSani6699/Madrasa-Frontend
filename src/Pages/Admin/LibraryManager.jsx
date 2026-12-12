@@ -11,6 +11,8 @@ import {
   Trash2,
   X,
   RotateCcw,
+  ArrowRight,
+  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import InputField from "../../components/InputField";
@@ -192,17 +194,17 @@ const LibraryManager = () => {
         prev.map((b) =>
           b.id === selectedBook.id
             ? {
-                ...b,
-                title: formData.title.trim(),
-                author: formData.author.trim(),
-                category: formData.category || "General",
-                isbn: formData.isbn.trim() || "N/A",
-                location: formData.location.trim() || "N/A",
-                status: formData.status || "available",
-                ...(formData.status !== "borrowed"
-                  ? { borrower: undefined, dueDate: undefined }
-                  : {}),
-              }
+              ...b,
+              title: formData.title.trim(),
+              author: formData.author.trim(),
+              category: formData.category || "General",
+              isbn: formData.isbn.trim() || "N/A",
+              location: formData.location.trim() || "N/A",
+              status: formData.status || "available",
+              ...(formData.status !== "borrowed"
+                ? { borrower: undefined, dueDate: undefined }
+                : {}),
+            }
             : b
         )
       );
@@ -258,11 +260,11 @@ const LibraryManager = () => {
       prev.map((b) =>
         b.id === selectedIssueBook.id
           ? {
-              ...b,
-              status: "borrowed",
-              borrower: borrowerName.trim(),
-              dueDate: dueDate || undefined,
-            }
+            ...b,
+            status: "borrowed",
+            borrower: borrowerName.trim(),
+            dueDate: dueDate || undefined,
+          }
           : b
       )
     );
@@ -288,13 +290,14 @@ const LibraryManager = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 w-full">
         <div>
-          <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <Library className="w-8 h-8 text-[#1C7D5A]" />
+          <button
+            type="button"
+            className="flex items-center gap-2 text-[18px] font-semibold"
+          >
+            <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
             Library Catalog
-          </h1>
-          <p className="text-[14px] text-slate-500 font-bold mt-1">
-            Manage library books, availability, and issue/return records
-          </p>
+          </button>
+
         </div>
 
         <div className="flex items-center gap-3 w-full md:w-auto">
@@ -370,7 +373,7 @@ const LibraryManager = () => {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead className="bg-[#1C7D5A18]">
-              <tr>
+              <tr className="whitespace-nowrap">
                 <th className="px-5 py-3.5 text-left text-[12px] font-black uppercase tracking-wider text-slate-700 w-14">
                   SL
                 </th>
@@ -402,7 +405,7 @@ const LibraryManager = () => {
                 filteredBooks.map((book, index) => (
                   <tr
                     key={book.id}
-                    className="group hover:bg-[#1C7D5A]/5 transition-all duration-200"
+                    className="whitespace-nowrap group hover:bg-[#1C7D5A]/5 transition-all duration-200"
                   >
                     <td className="px-5 py-3.5 text-sm font-bold text-slate-500">
                       {index + 1}
@@ -453,15 +456,13 @@ const LibraryManager = () => {
                     </td>
                     <td className="px-5 py-3.5 text-center">
                       <span
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${
-                          STATUS_BADGE[book.status] ||
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${STATUS_BADGE[book.status] ||
                           "bg-slate-100 text-slate-600 border-slate-200"
-                        }`}
+                          }`}
                       >
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            STATUS_DOT[book.status] || "bg-slate-400"
-                          }`}
+                          className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[book.status] || "bg-slate-400"
+                            }`}
                         />
                         {book.status}
                       </span>
@@ -471,33 +472,32 @@ const LibraryManager = () => {
                         {(book.status === "available" ||
                           book.status === "borrowed" ||
                           book.status === "reserved") && (
-                          <button
-                            type="button"
-                            title={
-                              book.status === "borrowed"
-                                ? "Return Book"
-                                : "Issue Book"
-                            }
-                            onClick={() => openIssueReturnModal(book)}
-                            className={`cursor-pointer px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors ${
-                              book.status === "borrowed"
+                            <button
+                              type="button"
+                              title={
+                                book.status === "borrowed"
+                                  ? "Return Book"
+                                  : "Issue Book"
+                              }
+                              onClick={() => openIssueReturnModal(book)}
+                              className={`cursor-pointer px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors ${book.status === "borrowed"
                                 ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
                                 : "bg-[#1C7D5A]/10 text-[#1C7D5A] hover:bg-[#1C7D5A]/20"
-                            }`}
-                          >
-                            {book.status === "borrowed" ? (
-                              <>
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                Return
-                              </>
-                            ) : (
-                              <>
-                                <ArrowRightLeft className="w-3.5 h-3.5" />
-                                Issue
-                              </>
-                            )}
-                          </button>
-                        )}
+                                }`}
+                            >
+                              {book.status === "borrowed" ? (
+                                <>
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  Return
+                                </>
+                              ) : (
+                                <>
+                                  <ArrowRightLeft className="w-3.5 h-3.5" />
+                                  Issue
+                                </>
+                              )}
+                            </button>
+                          )}
                         <button
                           type="button"
                           title="Edit Book"

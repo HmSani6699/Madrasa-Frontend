@@ -300,6 +300,629 @@ export const printHtmlReport = ({
   printDocumentWithWait(html);
 };
 
+const buildA4PortraitAttendanceShell = ({
+  documentTitle,
+  reportTitle,
+  filterItems = [],
+  totalLabel = "Total",
+  totalCount = 0,
+  extraCss = "",
+  tableHtml = "",
+  footerLeftText = "",
+  footerRightText = "",
+}) => {
+  const brandingHeaderHtml = buildPrintBrandingHeaderHtml({
+    title: reportTitle,
+  });
+
+  const filterBarLeft = filterItems
+    .map(
+      (item) =>
+        `${escapeHtml(item.label)}: <strong>${escapeHtml(item.value || "All")}</strong>`
+    )
+    .join(" &bull; ");
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>${escapeHtml(documentTitle)}</title>
+        <style>
+          @page {
+            size: A4 portrait;
+            margin: 6mm;
+          }
+          * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            background: #ffffff;
+            color: #0f172a;
+            font-family: 'Baloo Da 2', 'Hind Siliguri', 'Nirmala UI', 'Segoe UI', Tahoma, Arial, sans-serif;
+          }
+          ${PRINT_BRANDING_CSS}
+          .header {
+            padding-bottom: 6px;
+            margin-bottom: 6px;
+          }
+          .header-banner {
+            max-height: 70px;
+          }
+          .header-logo {
+            width: 46px;
+            height: 46px;
+          }
+          .header h1 {
+            font-size: 17px;
+          }
+          .header .arabic-name {
+            font-size: 14px;
+          }
+          .header .report-title {
+            font-size: 10.5px;
+            padding: 3px 12px;
+            margin-top: 3px;
+          }
+          .filter-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 9.5px;
+            font-weight: 700;
+            color: #475569;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 5px;
+            padding: 4px 8px;
+            margin-bottom: 7px;
+          }
+          .filter-bar strong {
+            color: #1C7D5A;
+            font-weight: 800;
+          }
+          table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+            border: 1px solid #cbd5e1;
+          }
+          thead {
+            display: table-header-group;
+          }
+          tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          th, td {
+            border: 1px solid #e2e8f0;
+            padding: 0;
+            vertical-align: middle;
+          }
+          thead tr {
+            background: #e8f2ee;
+          }
+          .print-footer {
+            margin-top: 6px;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 8px;
+            color: #64748b;
+            font-weight: 600;
+          }
+          ${extraCss}
+        </style>
+      </head>
+      <body>
+        ${brandingHeaderHtml}
+        <div class="filter-bar">
+          <span>${filterBarLeft}</span>
+          <span>${escapeHtml(totalLabel)}: <strong>${escapeHtml(totalCount)}</strong> &bull; Print Date: ${escapeHtml(new Date().toLocaleDateString("en-GB"))}</span>
+        </div>
+        ${tableHtml}
+        <div class="print-footer">
+          <span>${escapeHtml(footerLeftText)}</span>
+          <span>${escapeHtml(footerRightText)}</span>
+        </div>
+      </body>
+    </html>
+  `;
+};
+
+/**
+ * Print a full-month attendance ledger (Student / Staff) formatted for A4 Portrait.
+ */
+export const printMonthlyAttendanceReport = ({
+  documentTitle,
+  reportTitle,
+  filterItems = [],
+  totalLabel = "Total",
+  nameHeader = "Name",
+  days = [],
+  rows = [],
+  statColumns = [],
+  legendText = "",
+  footerRightText = "",
+}) => {
+  const dayColMm = 4.3;
+  const percColMm = 7.5;
+  const statColMm = 5;
+  const printableWidthMm = 198; // A4 portrait (210mm) minus 6mm left/right margins
+  const fixedStatWidth = statColumns.reduce(
+    (sum, col) => sum + (col.key === "perc" ? percColMm : statColMm),
+    0
+  );
+  const nameColMm = Math.max(
+    28,
+    Number((printableWidthMm - days.length * dayColMm - fixedStatWidth).toFixed(2))
+  );
+
+  const colGroupHtml = `
+    <colgroup>
+      <col style="width: ${nameColMm}mm;" />
+      ${days.map(() => `<col style="width: ${dayColMm}mm;" />`).join("")}
+      ${statColumns
+        .map(
+          (col) =>
+            `<col style="width: ${col.key === "perc" ? percColMm : statColMm}mm;" />`
+        )
+        .join("")}
+    </colgroup>
+  `;
+
+  const dayHeadersHtml = days
+    .map(
+      (d) => `
+        <th class="day-th ${d.day === "Fri" ? "friday-th" : ""}">
+          <div class="day-head">
+            <span class="day-name">${escapeHtml(d.day)}</span>
+            <span class="day-num">${escapeHtml(d.num)}</span>
+          </div>
+        </th>`
+    )
+    .join("");
+
+  const statHeadersHtml = statColumns
+    .map(
+      (col) =>
+        `<th class="stat-th ${escapeHtml(col.cls || col.key)}-th">${escapeHtml(col.label)}</th>`
+    )
+    .join("");
+
+  const rowsHtml = rows
+    .map((row) => {
+      const dayCellsHtml = days
+        .map((d) => {
+          const dayNum = parseInt(d.num, 10);
+          const status = row.attendance?.[dayNum];
+          const badgeClass =
+            status === "W"
+              ? "badge-w"
+              : status === "P"
+                ? "badge-p"
+                : status === "A"
+                  ? "badge-a"
+                  : status === "L"
+                    ? "badge-l"
+                    : status === "H"
+                      ? "badge-h"
+                      : status === "HD"
+                        ? "badge-hd"
+                        : "badge-other";
+
+          const cellContent = status
+            ? `<span class="badge ${badgeClass}">${escapeHtml(status)}</span>`
+            : `<span class="empty-dot"></span>`;
+
+          return `<td class="day-td ${d.day === "Fri" ? "friday-td" : ""}">${cellContent}</td>`;
+        })
+        .join("");
+
+      const statCellsHtml = statColumns
+        .map(
+          (col) =>
+            `<td class="stat-td ${escapeHtml(col.cls || col.key)}-td">${escapeHtml(row.stats?.[col.key] ?? "-")}</td>`
+        )
+        .join("");
+
+      return `
+        <tr>
+          <td class="name-td">
+            <div class="row-name">${escapeHtml(row.name)}</div>
+            ${row.subtitle ? `<div class="row-sub">${escapeHtml(row.subtitle)}</div>` : ""}
+          </td>
+          ${dayCellsHtml}
+          ${statCellsHtml}
+        </tr>
+      `;
+    })
+    .join("");
+
+  const tableHtml = `
+    <table>
+      ${colGroupHtml}
+      <thead>
+        <tr>
+          <th class="name-th">${escapeHtml(nameHeader)}</th>
+          ${dayHeadersHtml}
+          ${statHeadersHtml}
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+  `;
+
+  const extraCss = `
+    th, td { text-align: center; }
+    th.name-th {
+      background: #edf3f8;
+      text-align: left;
+      padding: 4px 5px;
+      font-size: 7.5px;
+      font-weight: 800;
+      color: #1e293b;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+    th.day-th { padding: 2px 0; }
+    th.friday-th { color: #e11d48; background: #ffe8e8; }
+    .day-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+    }
+    .day-name { font-size: 5.3px; font-weight: 700; color: #64748b; }
+    th.friday-th .day-name,
+    th.friday-th .day-num { color: #e11d48; }
+    .day-num { font-size: 6.8px; font-weight: 800; color: #1e293b; }
+    th.stat-th { font-size: 7.5px; font-weight: 800; padding: 3px 1px; }
+    th.perc-th { background: #edf3f8; color: #1e293b; }
+    th.w-th { color: #334155; }
+    th.p-th { color: #059669; }
+    th.a-th { color: #e11d48; }
+    th.l-th { color: #d97706; }
+    th.hd-th { color: #4f46e5; }
+    td.name-td {
+      text-align: left;
+      padding: 3px 5px;
+      line-height: 1.15;
+      white-space: normal;
+      word-break: break-word;
+    }
+    .row-name {
+      font-size: 7px;
+      font-weight: 800;
+      color: #1e293b;
+      text-transform: uppercase;
+    }
+    .row-sub {
+      font-size: 5.8px;
+      font-weight: 700;
+      color: #1C7D5A;
+      text-transform: uppercase;
+      margin-top: 1px;
+    }
+    td.day-td { padding: 2px 0; height: 18px; }
+    td.friday-td { background: #fff5f5; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 12.5px;
+      height: 12.5px;
+      border-radius: 3px;
+      font-size: 6.2px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .badge-w { background: #f1f5f9; color: #64748b; }
+    .badge-p { background: #ecfdf5; color: #059669; border: 0.75px solid #a7f3d0; }
+    .badge-a { background: #fff1f2; color: #e11d48; border: 0.75px solid #fecdd3; }
+    .badge-l { background: #fffbeb; color: #d97706; border: 0.75px solid #fde68a; }
+    .badge-h { background: #ecfeff; color: #0891b2; border: 0.75px solid #a5f3fc; }
+    .badge-hd { background: #eef2ff; color: #4f46e5; border: 0.75px solid #c7d2fe; font-size: 5.4px; }
+    .badge-other { background: #eff6ff; color: #2563eb; border: 0.75px solid #bfdbfe; }
+    .empty-dot {
+      display: inline-block;
+      width: 3px;
+      height: 3px;
+      border-radius: 9999px;
+      background: #cbd5e1;
+    }
+    td.stat-td { font-size: 7px; font-weight: 800; padding: 2px 1px; }
+    .perc-td { color: #334155; }
+    .w-td { color: #475569; }
+    .p-td { color: #059669; }
+    .a-td { color: #e11d48; }
+    .l-td { color: #d97706; }
+    .hd-td { color: #4f46e5; }
+  `;
+
+  const html = buildA4PortraitAttendanceShell({
+    documentTitle,
+    reportTitle,
+    filterItems,
+    totalLabel,
+    totalCount: rows.length,
+    extraCss,
+    tableHtml,
+    footerLeftText: legendText,
+    footerRightText,
+  });
+
+  printDocumentWithWait(html);
+};
+
+/**
+ * Print Exam Attendance report formatted for A4 Portrait.
+ */
+export const printExamAttendanceReport = ({
+  documentTitle,
+  reportTitle,
+  filterItems = [],
+  headers = {},
+  rows = [],
+  footerLeftText = "",
+  footerRightText = "",
+}) => {
+  const rowsHtml = rows
+    .map((item) => {
+      const isPresent = item.status === "Present";
+      return `
+        <tr>
+          <td class="roll-td">#${escapeHtml(item.roll)}</td>
+          <td class="cand-td">
+            <div class="cand-name">${escapeHtml(item.student)}</div>
+            <div class="cand-sub">${escapeHtml(item.class)} &bull; ${escapeHtml(item.section || "Sec A")}</div>
+          </td>
+          <td class="hall-td">
+            <span class="hall-pill">${escapeHtml(item.hall)}</span>
+          </td>
+          <td class="time-td">${escapeHtml(item.time)}</td>
+          <td class="status-td">
+            <span class="status-pill ${isPresent ? "status-present" : "status-absent"}">
+              ${escapeHtml(item.statusLabel || item.status)}
+            </span>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const tableHtml = `
+    <table>
+      <colgroup>
+        <col style="width: 22mm;" />
+        <col style="width: 66mm;" />
+        <col style="width: 44mm;" />
+        <col style="width: 32mm;" />
+        <col style="width: 34mm;" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th class="left-th">${escapeHtml(headers.roll || "Roll No")}</th>
+          <th class="left-th">${escapeHtml(headers.candidate || "Candidate Details")}</th>
+          <th class="center-th">${escapeHtml(headers.hall || "Examination Hall")}</th>
+          <th class="center-th">${escapeHtml(headers.time || "Entry Time")}</th>
+          <th class="center-th">${escapeHtml(headers.status || "Attendance Status")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+  `;
+
+  const extraCss = `
+    th {
+      font-size: 8.5px;
+      font-weight: 800;
+      color: #334155;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 6px 8px;
+      background: #edf3f8;
+    }
+    th.left-th { text-align: left; }
+    th.center-th { text-align: center; }
+    td { padding: 5.5px 8px; font-size: 9px; }
+    tbody tr:nth-child(even) { background: #fafcff; }
+    .roll-td {
+      text-align: left;
+      font-weight: 800;
+      color: #1C7D5A;
+      font-size: 9.5px;
+    }
+    .cand-td { text-align: left; }
+    .cand-name { font-weight: 800; color: #1e293b; font-size: 9px; line-height: 1.2; }
+    .cand-sub { font-weight: 700; color: #64748b; font-size: 7.5px; margin-top: 1px; }
+    .hall-td, .time-td, .status-td { text-align: center; }
+    .hall-pill {
+      display: inline-block;
+      background: #f1f5f9;
+      border: 0.75px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 8px;
+      font-weight: 700;
+      color: #334155;
+    }
+    .time-td {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      color: #475569;
+      font-size: 8.5px;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 8px;
+      font-weight: 800;
+    }
+    .status-present {
+      background: #ecfdf5;
+      color: #059669;
+      border: 0.75px solid #a7f3d0;
+    }
+    .status-absent {
+      background: #fff1f2;
+      color: #e11d48;
+      border: 0.75px solid #fecdd3;
+    }
+  `;
+
+  const html = buildA4PortraitAttendanceShell({
+    documentTitle,
+    reportTitle,
+    filterItems,
+    totalLabel: "Total Candidates",
+    totalCount: rows.length,
+    extraCss,
+    tableHtml,
+    footerLeftText,
+    footerRightText,
+  });
+
+  printDocumentWithWait(html);
+};
+
+/**
+ * Print Admission Report formatted for A4 Portrait.
+ */
+export const printAdmissionReport = ({
+  documentTitle = "Admission Report",
+  reportTitle = "Admission Report",
+  filterItems = [],
+  rows = [],
+  footerLeftText = "",
+  footerRightText = "",
+}) => {
+  const rowsHtml = rows
+    .map((student, idx) => {
+      const studentId =
+        student.student_id || student._id?.toString().slice(-6).toUpperCase() || "-";
+      const fullName =
+        [student.firstName, student.lastName].filter(Boolean).join(" ") ||
+        student.name ||
+        "N/A";
+      const className = student.classInfo?.name || "N/A";
+      const fatherName = student.guardian?.fatherName || "N/A";
+      const contact = student.guardian?.contact || "N/A";
+      const admissionDate = student.admissionDate
+        ? new Date(student.admissionDate).toLocaleDateString("en-GB")
+        : "N/A";
+
+      return `
+        <tr>
+          <td class="sl-td">${idx + 1}</td>
+          <td class="id-td">${escapeHtml(studentId)}</td>
+          <td class="name-td">${escapeHtml(fullName)}</td>
+          <td class="class-td">${escapeHtml(className)}</td>
+          <td class="guard-td">
+            <div class="guard-name">${escapeHtml(fatherName)}</div>
+            <div class="guard-phone">${escapeHtml(contact)}</div>
+          </td>
+          <td class="date-td">${escapeHtml(admissionDate)}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const tableHtml = `
+    <table>
+      <colgroup>
+        <col style="width: 10mm;" />
+        <col style="width: 26mm;" />
+        <col style="width: 44mm;" />
+        <col style="width: 28mm;" />
+        <col style="width: 58mm;" />
+        <col style="width: 32mm;" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th class="center-th">SL</th>
+          <th class="left-th">Student ID</th>
+          <th class="left-th">Full Name</th>
+          <th class="center-th">Class</th>
+          <th class="left-th">Guardian</th>
+          <th class="center-th">Admission Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+  `;
+
+  const extraCss = `
+    th {
+      font-size: 8.5px;
+      font-weight: 800;
+      color: #334155;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 6px 7px;
+      background: #edf3f8;
+    }
+    th.left-th { text-align: left; }
+    th.center-th { text-align: center; }
+    td { padding: 5px 7px; font-size: 8.8px; }
+    tbody tr:nth-child(even) { background: #fafcff; }
+    .sl-td { text-align: center; font-weight: 700; color: #64748b; }
+    .id-td {
+      text-align: left;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 800;
+      color: #1C7D5A;
+      font-size: 8.5px;
+      text-transform: uppercase;
+    }
+    .name-td {
+      text-align: left;
+      font-weight: 800;
+      color: #1e293b;
+      text-transform: uppercase;
+      word-break: break-word;
+    }
+    .class-td {
+      text-align: center;
+      font-weight: 700;
+      color: #334155;
+      text-transform: uppercase;
+    }
+    .guard-td { text-align: left; }
+    .guard-name { font-weight: 700; color: #1e293b; font-size: 8.8px; line-height: 1.2; }
+    .guard-phone { font-weight: 600; color: #475569; font-size: 7.8px; margin-top: 1px; }
+    .date-td { text-align: center; font-weight: 700; color: #475569; }
+  `;
+
+  const html = buildA4PortraitAttendanceShell({
+    documentTitle,
+    reportTitle,
+    filterItems,
+    totalLabel: "Total Admissions",
+    totalCount: rows.length,
+    extraCss,
+    tableHtml,
+    footerLeftText,
+    footerRightText,
+  });
+
+  printDocumentWithWait(html);
+};
+
 export const MONTH_OPTIONS = [
   { value: "all", label: "সকল মাস (All)", num: "all" },
   { value: "01", label: "জানুয়ারি (January)", num: 1 },

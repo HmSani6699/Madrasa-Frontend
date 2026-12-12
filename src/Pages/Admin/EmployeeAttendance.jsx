@@ -12,7 +12,8 @@ import {
   RefreshCw,
   Fingerprint,
   Save,
-  Info
+  Info,
+  ArrowLeft
 } from "lucide-react";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
@@ -141,13 +142,17 @@ const EmployeeAttendance = () => {
     <div className=" animate-in fade-in duration-500 ">
       {/* Header Section */}
       <div className=" rounded-[8px]  mb-4 flex flex-col md:flex-row justify-between items-center gap-6 ">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-black text-slate-800 flex items-center gap-3">
-            <Calendar className="w-8 h-8 text-[#1C7D5A]" />
+
+
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
+          <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
             Employee Attendance
           </h1>
-          <p className="text-slate-500 font-bold mt-1">Manage staff daily attendance</p>
-        </div>
+        </button>
 
         <div className="flex bg-slate-100 p-1.5 rounded-2xl w-full md:w-auto">
           <button

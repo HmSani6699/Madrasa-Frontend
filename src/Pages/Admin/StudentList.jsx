@@ -29,6 +29,7 @@ import {
   Upload,
   Home,
   Calculator,
+  ArrowLeft,
 } from "lucide-react";
 import SelectInputField from "../../components/SelectInputField";
 import axiosInstance from "../../api/axiosInstance";
@@ -115,7 +116,7 @@ const StudentList = () => {
         setFilterSections([]);
         setTempFilters(prev => ({ ...prev, section_id: "all" }));
       } else {
-        const filtered = sections.filter(s => 
+        const filtered = sections.filter(s =>
           (s.class_id?._id === tempFilters.class_id || s.class_id === tempFilters.class_id) ||
           (s.classId?._id === tempFilters.class_id || s.classId === tempFilters.class_id)
         );
@@ -195,8 +196,14 @@ const StudentList = () => {
       <div className="flex items-center justify-between mb-5 w-full">
         <div>
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <Users className="w-8 h-8 text-[#1C7D5A]" />
-            Student Management
+            <button
+              type="button"
+              className="flex items-center gap-2 text-[20px] font-black text-slate-800"
+            >
+              <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
+              Student Management
+            </button>
+
           </h1>
 
         </div>
@@ -482,19 +489,8 @@ const StudentList = () => {
             </div>
 
             {/* Pagination Controls */}
-            <div className="bg-slate-50/50 px-6 py-4 border-t-2 border-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Showing{" "}
-                <span className="text-slate-900">
-                  {(currentPage - 1) * itemsPerPage + 1}
-                </span>{" "}
-                to{" "}
-                <span className="text-slate-900">
-                  {Math.min(currentPage * itemsPerPage, filteredStudents.length)}
-                </span>{" "}
-                of <span className="text-slate-900">{filteredStudents.length}</span>{" "}
-                students
-              </p>
+            <div className="bg-slate-50/50 px-6 py-4 border-t-2 border-slate-50 flex flex-col sm:flex-row items-end justify-end gap-4">
+
               <div className="flex items-center gap-2">
                 <button
                   disabled={currentPage === 1}
@@ -737,7 +733,7 @@ const EditModal = ({ student, classes, sections: allSections, feeTypes, onClose,
               >
                 <option value="">Select Section</option>
                 {allSections
-                  .filter(sec => 
+                  .filter(sec =>
                     (sec.class_id?._id === formData.class_id || sec.class_id === formData.class_id) ||
                     (sec.classId?._id === formData.class_id || sec.classId === formData.class_id)
                   )
