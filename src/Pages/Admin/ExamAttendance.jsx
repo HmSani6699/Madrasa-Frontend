@@ -139,8 +139,8 @@ const ExamAttendance = () => {
           <button
             onClick={() => setAttendanceMode("manual")}
             className={`flex-1 md:flex-none px-6 py-2.5 rounded-[8px] text-sm font-black transition-all flex items-center justify-center gap-2 ${attendanceMode === "manual"
-                ? "bg-white text-slate-800 shadow-md"
-                : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
+              ? "bg-white text-slate-800 shadow-md"
+              : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
               }`}
           >
             <FileText className="w-4 h-4" />
@@ -149,8 +149,8 @@ const ExamAttendance = () => {
           <button
             onClick={() => setAttendanceMode("biometric")}
             className={`flex-1 md:flex-none px-6 py-2.5 rounded-[8px] text-sm font-black transition-all flex items-center justify-center gap-2 ${attendanceMode === "biometric"
-                ? "bg-white text-slate-800 shadow-md"
-                : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
+              ? "bg-white text-slate-800 shadow-md"
+              : "text-slate-500 hover:text-slate-700 hover:bg-white/50"
               }`}
           >
             <Fingerprint className="w-4 h-4" />
@@ -164,7 +164,7 @@ const ExamAttendance = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
           <div className="space-y-2">
             <label className="text-xs font-black text-slate-500 uppercase flex items-center gap-2">
-              <GraduationCap className="w-3.5 h-3.5" /> Exam
+              Exam
             </label>
             <select
               value={selectedExamId}
@@ -177,7 +177,7 @@ const ExamAttendance = () => {
           </div>
           <div className="space-y-2">
             <label className="text-xs font-black text-slate-500 uppercase flex items-center gap-2">
-              <Filter className="w-3.5 h-3.5" /> Class
+              Class
             </label>
             <select
               value={selectedClassId}
@@ -190,7 +190,7 @@ const ExamAttendance = () => {
           </div>
           <div className="space-y-2">
             <label className="text-xs font-black text-slate-500 uppercase flex items-center gap-2">
-              <Filter className="w-3.5 h-3.5" /> Section
+              Section
             </label>
             <select
               value={selectedSectionId}
@@ -208,7 +208,7 @@ const ExamAttendance = () => {
           </div>
           <div className="space-y-2">
             <label className="text-xs font-black text-slate-500 uppercase flex items-center gap-2">
-              <MapPin className="w-3.5 h-3.5" /> Hall
+              Hall
             </label>
             <select
               value={selectedHall}
@@ -220,7 +220,7 @@ const ExamAttendance = () => {
           </div>
           <div className="space-y-2">
             <label className="text-xs font-black text-slate-500 uppercase flex items-center gap-2">
-              <Calendar className="w-3.5 h-3.5" /> Date
+              Date
             </label>
             <input
               type="date"
@@ -303,8 +303,8 @@ const ExamAttendance = () => {
                                 key={status.key}
                                 onClick={() => handleStatusChange(student._id, status.key)}
                                 className={`px-3 py-1.5 rounded-[8px] text-xs font-black border-2 transition-all flex items-center justify-center ${attendanceData[student._id] === status.key
-                                    ? `${status.color} border-transparent text-white shadow-lg`
-                                    : `border-slate-100 text-slate-400 ${status.bg} hover:border-slate-300`
+                                  ? `${status.color} border-transparent text-white shadow-lg`
+                                  : `border-slate-100 text-slate-400 ${status.bg} hover:border-slate-300`
                                   }`}
                               >
                                 {status.label}

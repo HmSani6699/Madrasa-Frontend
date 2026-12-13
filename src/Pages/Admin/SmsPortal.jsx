@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   XCircle,
   History,
+  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import portalService from "../../services/portalService";
@@ -260,30 +261,27 @@ const SmsPortal = () => {
     <div className="space-y-5 animate-in fade-in duration-300">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-[#1C7D5A]/10 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <MessageSquare className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">
-              বার্তা ও এসএমএস
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              শিক্ষার্থী, অভিভাবক ও শিক্ষকদের কাছে বার্তা পাঠান এবং ব্যালেন্স পরিচালনা করুন
-            </p>
-          </div>
-        </div>
+
+
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
+          <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
+            এসএমএস   ও  বার্তা
+          </h1>
+        </button>
 
         {/* Clean Tab Switcher */}
-        <div className="inline-flex p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start sm:self-auto">
+        <div className="inline-flex p-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setActiveTab("send")}
-            className={`px-4 py-2 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === "send"
-                ? "bg-white dark:bg-slate-900 text-[#1C7D5A] shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-            }`}
+            className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${activeTab === "send"
+              ? "bg-white dark:bg-slate-900 text-[#1C7D5A] shadow-sm"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              }`}
           >
             <Send className="w-3.5 h-3.5" />
             বার্তা পাঠান
@@ -291,11 +289,10 @@ const SmsPortal = () => {
           <button
             type="button"
             onClick={() => setActiveTab("recharge")}
-            className={`px-4 py-2 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === "recharge"
-                ? "bg-white dark:bg-slate-900 text-[#1C7D5A] shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-            }`}
+            className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${activeTab === "recharge"
+              ? "bg-white dark:bg-slate-900 text-[#1C7D5A] shadow-sm"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              }`}
           >
             <Wallet className="w-3.5 h-3.5" />
             ওয়ালেট ও রিচার্জ
@@ -308,11 +305,10 @@ const SmsPortal = () => {
           <button
             type="button"
             onClick={() => setActiveTab("logs")}
-            className={`px-4 py-2 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === "logs"
-                ? "bg-white dark:bg-slate-900 text-[#1C7D5A] shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-            }`}
+            className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${activeTab === "logs"
+              ? "bg-white dark:bg-slate-900 text-[#1C7D5A] shadow-sm"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              }`}
           >
             <History className="w-3.5 h-3.5" />
             এসএমএস লগ
@@ -388,11 +384,10 @@ const SmsPortal = () => {
                       setRecipientId("");
                       setClassId("");
                     }}
-                    className={`py-2.5 px-3.5 rounded-lg border text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                      active
-                        ? "border-[#1C7D5A] bg-[#1C7D5A]/8 text-[#1C7D5A] dark:text-emerald-400"
-                        : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    }`}
+                    className={`py-2.5 px-3.5 rounded-lg border text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer ${active
+                      ? "border-[#1C7D5A] bg-[#1C7D5A]/8 text-[#1C7D5A] dark:text-emerald-400"
+                      : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      }`}
                   >
                     <Icon className="w-4 h-4" />
                     {cat.label}
@@ -433,8 +428,8 @@ const SmsPortal = () => {
                     {recipientType === "Student"
                       ? `শিক্ষার্থী (${students.length})`
                       : recipientType === "Parent"
-                      ? `অভিভাবক (${parents.length})`
-                      : `শিক্ষক (${teachers.length})`}
+                        ? `অভিভাবক (${parents.length})`
+                        : `শিক্ষক (${teachers.length})`}
                   </option>
                   {recipientType === "Student" &&
                     students.map((s) => (
@@ -724,11 +719,10 @@ const SmsPortal = () => {
                   key={item.id}
                   type="button"
                   onClick={() => setLogCategoryFilter(item.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                    logCategoryFilter === item.id
-                      ? "bg-[#1C7D5A] text-white border-[#1C7D5A]"
-                      : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
-                  }`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${logCategoryFilter === item.id
+                    ? "bg-[#1C7D5A] text-white border-[#1C7D5A]"
+                    : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
+                    }`}
                 >
                   {item.label}
                 </button>
@@ -764,11 +758,10 @@ const SmsPortal = () => {
                           {log.sentAt ? new Date(log.sentAt).toLocaleString("bn-BD") : "-"}
                         </td>
                         <td className="px-5 py-3.5 whitespace-nowrap">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                            log.category === "attendance"
-                              ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
-                              : "bg-slate-100 text-slate-700 border border-slate-200"
-                          }`}>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${log.category === "attendance"
+                            ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                            : "bg-slate-100 text-slate-700 border border-slate-200"
+                            }`}>
                             {log.category === "attendance" ? `হাজিরা (${log.attendanceStatus || ""})` : "ব্রডকাস্ট"}
                           </span>
                         </td>
@@ -783,11 +776,10 @@ const SmsPortal = () => {
                           ৳ {Number(log.cost || 0).toFixed(2)}
                         </td>
                         <td className="px-5 py-3.5 text-center whitespace-nowrap">
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                            log.status === "failed"
-                              ? "bg-rose-50 text-rose-700 border border-rose-200"
-                              : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                          }`}>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${log.status === "failed"
+                            ? "bg-rose-50 text-rose-700 border border-rose-200"
+                            : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            }`}>
                             {log.status === "failed" ? "ব্যর্থ" : log.status === "simulated" ? "লগড (Sim)" : "প্রেরিত"}
                           </span>
                         </td>

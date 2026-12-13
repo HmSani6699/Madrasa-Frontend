@@ -923,6 +923,399 @@ export const printAdmissionReport = ({
   printDocumentWithWait(html);
 };
 
+/**
+ * Print Employee Directory Report formatted for A4 Portrait.
+ */
+export const printEmployeeReport = ({
+  documentTitle = "Employee List Report",
+  reportTitle = "Employee Directory Report",
+  filterItems = [],
+  rows = [],
+  footerLeftText = "",
+  footerRightText = "",
+}) => {
+  const rowsHtml = rows
+    .map((emp, idx) => {
+      const isActive = (emp.status || "").toLowerCase() === "active";
+      const statusLabel = emp.statusLabel || (isActive ? "Active" : emp.status || "Inactive");
+      const subParts = [emp.designation, emp.role].filter(
+        (v) => v && v !== "-" && v !== "—"
+      );
+
+      return `
+        <tr>
+          <td class="sl-td">${idx + 1}</td>
+          <td class="id-td">${escapeHtml(emp.employeeID || "-")}</td>
+          <td class="emp-td">
+            <div class="emp-name">${escapeHtml(emp.name || "-")}</div>
+            ${subParts.length ? `<div class="emp-sub">${escapeHtml(subParts.join(" • "))}</div>` : ""}
+          </td>
+          <td class="dept-td">
+            <span class="dept-pill">${escapeHtml(emp.department || "-")}</span>
+          </td>
+          <td class="contact-td">
+            <div class="contact-phone">${escapeHtml(emp.phone || "-")}</div>
+            ${emp.email && emp.email !== "-" ? `<div class="contact-email">${escapeHtml(emp.email)}</div>` : ""}
+          </td>
+          <td class="date-td">${escapeHtml(emp.joinDate || "-")}</td>
+          <td class="status-td">
+            <span class="status-pill ${isActive ? "status-active" : "status-inactive"}">
+              ${escapeHtml(statusLabel)}
+            </span>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const tableHtml = `
+    <table>
+      <colgroup>
+        <col style="width: 9mm;" />
+        <col style="width: 23mm;" />
+        <col style="width: 48mm;" />
+        <col style="width: 28mm;" />
+        <col style="width: 44mm;" />
+        <col style="width: 24mm;" />
+        <col style="width: 22mm;" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th class="center-th">SL</th>
+          <th class="left-th">Employee ID</th>
+          <th class="left-th">Employee Info</th>
+          <th class="center-th">Department</th>
+          <th class="left-th">Contact</th>
+          <th class="center-th">Join Date</th>
+          <th class="center-th">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+  `;
+
+  const extraCss = `
+    th {
+      font-size: 8px;
+      font-weight: 800;
+      color: #ffffff;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 6px 6px;
+      background: #1C7D5A;
+      border-color: #166548;
+    }
+    th.left-th { text-align: left; }
+    th.center-th { text-align: center; }
+    td { padding: 5px 6px; font-size: 8.5px; }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    .sl-td { text-align: center; font-weight: 700; color: #64748b; }
+    .id-td {
+      text-align: left;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 800;
+      color: #1C7D5A;
+      font-size: 8.2px;
+      word-break: break-word;
+    }
+    .emp-td { text-align: left; word-break: break-word; }
+    .emp-name { font-weight: 800; color: #0f172a; font-size: 8.8px; line-height: 1.25; }
+    .emp-sub { font-weight: 600; color: #64748b; font-size: 7.4px; margin-top: 1px; }
+    .dept-td { text-align: center; }
+    .dept-pill {
+      display: inline-block;
+      background: #ecfdf5;
+      color: #1C7D5A;
+      border: 0.75px solid #a7f3d0;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 7.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .contact-td { text-align: left; word-break: break-word; }
+    .contact-phone { font-weight: 700; color: #1e293b; font-size: 8.3px; line-height: 1.2; }
+    .contact-email { font-weight: 500; color: #64748b; font-size: 7.2px; margin-top: 1px; }
+    .date-td { text-align: center; font-weight: 700; color: #475569; font-size: 8px; }
+    .status-td { text-align: center; }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 7.3px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .status-active {
+      background: #ecfdf5;
+      color: #059669;
+      border: 0.75px solid #a7f3d0;
+    }
+    .status-inactive {
+      background: #fff1f2;
+      color: #e11d48;
+      border: 0.75px solid #fecdd3;
+    }
+  `;
+
+  const html = buildA4PortraitAttendanceShell({
+    documentTitle,
+    reportTitle,
+    filterItems,
+    totalLabel: "Total Staff",
+    totalCount: rows.length,
+    extraCss,
+    tableHtml,
+    footerLeftText,
+    footerRightText,
+  });
+
+  printDocumentWithWait(html);
+};
+
+/**
+ * Print Salary Setup Report formatted for A4 Landscape with summary KPIs & total row.
+ */
+export const printSalarySetupReport = ({
+  documentTitle = "Salary_Setup_Report",
+  reportTitle = "বেতন কাঠামো নির্ধারণ (Salary Setup Report)",
+  subtitle = "",
+  summaryItems = [],
+  rows = [],
+  totals = {},
+  footerLeftText = "বেতন কাঠামো তালিকা",
+  footerRightText = "",
+  signatureLabel = "স্বাক্ষর (হিসাবরক্ষক / মুহতামিম)",
+}) => {
+  const brandingHeaderHtml = buildPrintBrandingHeaderHtml({
+    title: reportTitle,
+  });
+
+  const summaryHtml =
+    summaryItems.length > 0
+      ? `<div class="summary-grid">${summaryItems
+          .map(
+            (item) => `
+              <div class="summary-box">
+                <div class="summary-label">${escapeHtml(item.label)}</div>
+                <div class="summary-val">${escapeHtml(item.value)}</div>
+              </div>
+            `
+          )
+          .join("")}</div>`
+      : "";
+
+  const rowsHtml = rows
+    .map((r, idx) => {
+      const subParts = [r.employeeID !== "-" ? r.employeeID : "", r.designation]
+        .filter((v) => v && v !== "-");
+
+      return `
+        <tr>
+          <td class="center-td sl-td">${idx + 1}</td>
+          <td class="left-td">
+            <div class="staff-name">${escapeHtml(r.name)}</div>
+            ${subParts.length ? `<div class="staff-sub">${escapeHtml(subParts.join(" • "))}</div>` : ""}
+          </td>
+          <td class="center-td dept-td">${escapeHtml(r.department)}</td>
+          <td class="num-td">${r.hasSetup ? escapeHtml(formatBDT(r.basic)) : "-"}</td>
+          <td class="num-td">${r.hasSetup ? escapeHtml(formatBDT(r.house)) : "-"}</td>
+          <td class="num-td">${r.hasSetup ? escapeHtml(formatBDT(r.medical)) : "-"}</td>
+          <td class="num-td">${r.hasSetup ? escapeHtml(formatBDT(r.transport)) : "-"}</td>
+          <td class="num-td">${r.hasSetup && r.other > 0 ? escapeHtml(formatBDT(r.other)) : "-"}</td>
+          <td class="num-td gross-td">${r.hasSetup ? escapeHtml(formatBDT(r.gross)) : "নির্ধারিত নয়"}</td>
+          <td class="center-td">
+            <span class="status-pill ${r.hasSetup ? "status-configured" : "status-pending"}">
+              ${r.hasSetup ? "Configured" : "Pending"}
+            </span>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>${escapeHtml(documentTitle)}</title>
+        <style>
+          @page { size: A4 landscape; margin: 10mm; }
+          * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          body {
+            font-family: 'Baloo Da 2', 'Hind Siliguri', 'Nirmala UI', 'Segoe UI', Tahoma, Arial, sans-serif;
+            color: #1e293b;
+            margin: 0;
+            padding: 0;
+            font-size: 11px;
+          }
+          ${PRINT_BRANDING_CSS}
+          .meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10.5px;
+            color: #475569;
+            font-weight: 600;
+            margin-bottom: 10px;
+          }
+          .summary-grid {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+          }
+          .summary-box {
+            flex: 1;
+            min-width: 140px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 7px 10px;
+            background: #f8fafc;
+          }
+          .summary-label {
+            font-size: 9.5px;
+            color: #64748b;
+            font-weight: 700;
+          }
+          .summary-val {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+            margin-top: 2px;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 4px;
+          }
+          thead { display: table-header-group; }
+          tr { page-break-inside: avoid; break-inside: avoid; }
+          th {
+            background: #1C7D5A;
+            color: #ffffff;
+            font-weight: 800;
+            padding: 7px 7px;
+            border: 1px solid #166548;
+            font-size: 10px;
+            white-space: nowrap;
+          }
+          td {
+            padding: 6px 7px;
+            border: 1px solid #e2e8f0;
+            font-size: 10px;
+            vertical-align: middle;
+          }
+          tbody tr:nth-child(even) td { background: #f8fafc; }
+          .center-td { text-align: center; }
+          .left-td { text-align: left; }
+          .sl-td { font-weight: 700; color: #64748b; }
+          .staff-name { font-weight: 800; color: #0f172a; font-size: 10.5px; }
+          .staff-sub { font-size: 9px; color: #64748b; font-weight: 600; margin-top: 1px; }
+          .dept-td { font-weight: 700; color: #334155; }
+          .num-td {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            font-weight: 600;
+            color: #334155;
+          }
+          .gross-td {
+            font-weight: 800;
+            color: #1C7D5A;
+          }
+          .status-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 8.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+          }
+          .status-configured {
+            background: #ecfdf5;
+            color: #059669;
+            border: 1px solid #a7f3d0;
+          }
+          .status-pending {
+            background: #fffbeb;
+            color: #d97706;
+            border: 1px solid #fde68a;
+          }
+          tfoot td {
+            background: #e8f3ef !important;
+            font-weight: 800;
+            color: #0f172a;
+            border-top: 2px solid #1C7D5A;
+            padding: 7px 7px;
+            font-size: 10.5px;
+          }
+          .footer {
+            margin-top: 16px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #64748b;
+            border-top: 1px dashed #cbd5e1;
+            padding-top: 8px;
+          }
+        </style>
+      </head>
+      <body>
+        ${brandingHeaderHtml}
+        <div class="meta">
+          <span>${escapeHtml(subtitle)}</span>
+          <span>প্রিন্ট তারিখ: ${new Date().toLocaleDateString("bn-BD")}</span>
+        </div>
+        ${summaryHtml}
+        <table>
+          <thead>
+            <tr>
+              <th style="text-align:center;">#</th>
+              <th style="text-align:left;">কর্মীর তথ্য (Staff Info)</th>
+              <th style="text-align:center;">বিভাগ</th>
+              <th style="text-align:right;">মূল বেতন</th>
+              <th style="text-align:right;">বাড়ি ভাড়া</th>
+              <th style="text-align:right;">চিকিৎসা</th>
+              <th style="text-align:right;">যাতায়াত</th>
+              <th style="text-align:right;">অন্যান্য</th>
+              <th style="text-align:right;">সর্বমোট বেতন</th>
+              <th style="text-align:center;">স্ট্যাটাস</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3" style="text-align:left;">সর্বমোট (${rows.length} জন)</td>
+              <td class="num-td">${escapeHtml(formatBDT(totals.basic || 0))}</td>
+              <td class="num-td">${escapeHtml(formatBDT(totals.house || 0))}</td>
+              <td class="num-td">${escapeHtml(formatBDT(totals.medical || 0))}</td>
+              <td class="num-td">${escapeHtml(formatBDT(totals.transport || 0))}</td>
+              <td class="num-td">${escapeHtml(formatBDT(totals.other || 0))}</td>
+              <td class="num-td" style="color:#1C7D5A;">${escapeHtml(formatBDT(totals.gross || 0))}</td>
+              <td class="center-td">-</td>
+            </tr>
+          </tfoot>
+        </table>
+        <div class="footer">
+          <span>${escapeHtml(footerLeftText)}${footerRightText ? ` • ${escapeHtml(footerRightText)}` : ""}</span>
+          <span>${escapeHtml(signatureLabel)}: ______________________</span>
+        </div>
+      </body>
+    </html>
+  `;
+
+  printDocumentWithWait(html);
+};
+
 export const MONTH_OPTIONS = [
   { value: "all", label: "সকল মাস (All)", num: "all" },
   { value: "01", label: "জানুয়ারি (January)", num: 1 },

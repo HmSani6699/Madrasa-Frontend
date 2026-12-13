@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Search,
@@ -24,6 +24,8 @@ import {
   Briefcase,
   AlertTriangle,
   FileText,
+  FileSpreadsheet,
+  Printer,
   Building2,
   Stethoscope,
   GraduationCap,
@@ -43,17 +45,23 @@ import {
   SquarePen,
   ArrowLeft,
 } from "lucide-react";
+import XLSX from "xlsx-js-style";
 import SelectInputField from "../../components/SelectInputField";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
+import { useAuth } from "../../context/AuthContext";
+import { exportToCSV, printEmployeeReport } from "../../utils/reportExport";
 
 const EmployeeList = () => {
+  const { currentMadrasa } = useAuth();
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [deptFilter, setDeptFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
 
   const [openMenuId, setOpenMenuId] = useState(null);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef(null);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
   const navigate = useNavigate();
@@ -94,6 +102,26 @@ const EmployeeList = () => {
     window.addEventListener("click", handleClickOutside);
     return () => window.removeEventListener("click", handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (!isExportMenuOpen) return;
+    const handleOutside = (event) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target)) {
+        setIsExportMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setIsExportMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isExportMenuOpen]);
 
   const handleAction = (label, emp) => {
     setOpenMenuId(null);
@@ -176,6 +204,275 @@ const EmployeeList = () => {
     "Kitchen",
   ];
 
+  const formatExportDate = (val) => {
+    if (!val) return "-";
+    const parsed = new Date(val);
+    return Number.isNaN(parsed.getTime())
+      ? String(val)
+      : parsed.toLocaleDateString("en-GB");
+  };
+
+  const buildEmployeeExportRows = (list) =>
+    list.map((emp, idx) => {
+      const rawStatus = (emp.status || "").toLowerCase();
+      const statusLabel =
+        rawStatus === "active"
+          ? "Active"
+          : rawStatus === "inactive"
+            ? "Inactive"
+            : emp.status || "-";
+      const resolvedRole =
+        emp.role ||
+        (emp.userId?.role
+          ? emp.userId.role.charAt(0).toUpperCase() + emp.userId.role.slice(1)
+          : "-");
+
+      return {
+        sl: idx + 1,
+        employeeID: emp.employeeID || "-",
+        name: emp.name || "-",
+        designation: emp.designation || "-",
+        department: emp.department || "-",
+        role: resolvedRole,
+        phone: emp.phone || "-",
+        email: emp.email || emp.userId?.email || "-",
+        gender: emp.gender || "-",
+        bloodGroup: emp.bloodGroup || "-",
+        joinDate: formatExportDate(emp.joinDate),
+        address: emp.presentAddress || emp.address || "-",
+        status: emp.status || "",
+        statusLabel,
+      };
+    });
+
+  const getExportSummaryMeta = (rows) => {
+    const activeCount = rows.filter(
+      (r) => (r.status || "").toLowerCase() === "active"
+    ).length;
+    const inactiveCount = rows.filter(
+      (r) => (r.status || "").toLowerCase() === "inactive"
+    ).length;
+    const filterItems = [
+      { label: "Department", value: deptFilter === "all" ? "All" : deptFilter },
+      { label: "Active", value: String(activeCount) },
+      { label: "Inactive", value: String(inactiveCount) },
+    ];
+    if (searchTerm.trim()) {
+      filterItems.push({ label: "Search", value: searchTerm.trim() });
+    }
+    return { activeCount, inactiveCount, filterItems };
+  };
+
+  const handleExportPDF = () => {
+    if (!filteredEmployees.length) {
+      toast.error("No employee records available to export");
+      return;
+    }
+    setIsExportMenuOpen(false);
+    const rows = buildEmployeeExportRows(filteredEmployees);
+    const { activeCount, inactiveCount, filterItems } = getExportSummaryMeta(rows);
+
+    printEmployeeReport({
+      documentTitle: `Employee_List_${new Date().toISOString().split("T")[0]}`,
+      reportTitle: "Employee Directory Report",
+      filterItems,
+      rows,
+      footerLeftText: `Employee Directory • Active: ${activeCount} • Inactive: ${inactiveCount}`,
+      footerRightText: currentMadrasa?.name || "Madrasa Management System",
+    });
+  };
+
+  const handleExportExcel = () => {
+    if (!filteredEmployees.length) {
+      toast.error("No employee records available to export");
+      return;
+    }
+    setIsExportMenuOpen(false);
+    const rows = buildEmployeeExportRows(filteredEmployees);
+    const { activeCount, inactiveCount } = getExportSummaryMeta(rows);
+
+    const headers = [
+      "SL",
+      "Employee ID",
+      "Full Name",
+      "Designation",
+      "Department",
+      "Role",
+      "Phone",
+      "Email",
+      "Gender",
+      "Blood Group",
+      "Joining Date",
+      "Address",
+      "Status",
+    ];
+    const totalCols = headers.length;
+    const borderThin = {
+      top: { style: "thin", color: { rgb: "CBD5E1" } },
+      bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+      left: { style: "thin", color: { rgb: "CBD5E1" } },
+      right: { style: "thin", color: { rgb: "CBD5E1" } },
+    };
+
+    const titleStyle = {
+      font: { bold: true, sz: 14, color: { rgb: "123628" } },
+      fill: { fgColor: { rgb: "ECFDF5" } },
+      alignment: { horizontal: "center", vertical: "center" },
+    };
+    const subtitleStyle = {
+      font: { sz: 10, color: { rgb: "475569" } },
+      fill: { fgColor: { rgb: "F8FAFC" } },
+      alignment: { horizontal: "center", vertical: "center" },
+    };
+    const headerStyle = {
+      font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "1C7D5A" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: borderThin,
+    };
+
+    const subtitleParts = [
+      `Generated: ${new Date().toLocaleDateString("en-GB")}`,
+      `Department: ${deptFilter === "all" ? "All" : deptFilter}`,
+      `Total: ${rows.length}`,
+      `Active: ${activeCount}`,
+      `Inactive: ${inactiveCount}`,
+    ];
+    if (searchTerm.trim()) {
+      subtitleParts.push(`Search: "${searchTerm.trim()}"`);
+    }
+
+    const aoa = [
+      [{ v: `${currentMadrasa?.name || "Madrasa Management"} — Employee Directory`, s: titleStyle }],
+      [{ v: subtitleParts.join("  •  "), s: subtitleStyle }],
+      [],
+      headers.map((h) => ({ v: h, s: headerStyle })),
+      ...rows.map((r, idx) => {
+        const bg = idx % 2 === 1 ? "F8FAFC" : "FFFFFF";
+        const isActive = (r.status || "").toLowerCase() === "active";
+        const cellStyle = (align = "left", wrap = false) => ({
+          font: { sz: 10, color: { rgb: "1E293B" } },
+          fill: { fgColor: { rgb: bg } },
+          alignment: { horizontal: align, vertical: "center", wrapText: wrap },
+          border: borderThin,
+        });
+        const statusStyle = {
+          font: { bold: true, sz: 10, color: { rgb: isActive ? "059669" : "E11D48" } },
+          fill: { fgColor: { rgb: isActive ? "ECFDF5" : "FFF1F2" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          border: borderThin,
+        };
+
+        return [
+          { v: r.sl, t: "n", s: cellStyle("center") },
+          { v: r.employeeID, s: { ...cellStyle("center"), font: { bold: true, sz: 10, color: { rgb: "1C7D5A" } } } },
+          { v: r.name, s: { ...cellStyle("left"), font: { bold: true, sz: 10, color: { rgb: "0F172A" } } } },
+          { v: r.designation, s: cellStyle("left") },
+          { v: r.department, s: cellStyle("center") },
+          { v: r.role, s: cellStyle("center") },
+          { v: r.phone, s: cellStyle("center") },
+          { v: r.email, s: cellStyle("left") },
+          { v: r.gender, s: cellStyle("center") },
+          { v: r.bloodGroup, s: cellStyle("center") },
+          { v: r.joinDate, s: cellStyle("center") },
+          { v: r.address, s: cellStyle("left", true) },
+          { v: r.statusLabel, s: statusStyle },
+        ];
+      }),
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
+    ];
+    ws["!rows"] = [
+      { hpt: 28 },
+      { hpt: 20 },
+      { hpt: 8 },
+      { hpt: 26 },
+      ...rows.map(() => ({ hpt: 22 })),
+    ];
+
+    const minWidths = [6, 14, 22, 18, 16, 12, 15, 24, 10, 13, 14, 28, 12];
+    const maxWidths = [8, 20, 32, 26, 22, 18, 20, 34, 14, 15, 16, 40, 15];
+    const rawValues = rows.map((r) => [
+      String(r.sl),
+      r.employeeID,
+      r.name,
+      r.designation,
+      r.department,
+      r.role,
+      r.phone,
+      r.email,
+      r.gender,
+      r.bloodGroup,
+      r.joinDate,
+      r.address,
+      r.statusLabel,
+    ]);
+    ws["!cols"] = headers.map((header, colIdx) => {
+      const longestCell = rawValues.reduce(
+        (maxLen, row) => Math.max(maxLen, String(row[colIdx] || "").length),
+        header.length
+      );
+      const width = Math.min(maxWidths[colIdx], Math.max(minWidths[colIdx], longestCell + 3));
+      return { wch: width };
+    });
+
+    const lastColLetter = XLSX.utils.encode_col(totalCols - 1);
+    ws["!autofilter"] = { ref: `A4:${lastColLetter}${4 + rows.length}` };
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Employees");
+    const dateStr = new Date().toISOString().split("T")[0];
+    XLSX.writeFile(wb, `Employee_List_${dateStr}.xlsx`);
+    toast.success("Excel file downloaded");
+  };
+
+  const handleExportCSV = () => {
+    if (!filteredEmployees.length) {
+      toast.error("No employee records available to export");
+      return;
+    }
+    setIsExportMenuOpen(false);
+    const rows = buildEmployeeExportRows(filteredEmployees);
+    exportToCSV({
+      filename: "Employee_List",
+      headers: [
+        "SL",
+        "Employee ID",
+        "Full Name",
+        "Designation",
+        "Department",
+        "Role",
+        "Phone",
+        "Email",
+        "Gender",
+        "Blood Group",
+        "Joining Date",
+        "Address",
+        "Status",
+      ],
+      rows: rows.map((r) => [
+        r.sl,
+        r.employeeID,
+        r.name,
+        r.designation,
+        r.department,
+        r.role,
+        r.phone,
+        r.email,
+        r.gender,
+        r.bloodGroup,
+        r.joinDate,
+        r.address,
+        r.statusLabel,
+      ]),
+    });
+    toast.success("CSV file downloaded");
+  };
+
   return (
     <div className="animate-in fade-in duration-500">
       {/* Header */}
@@ -192,7 +489,7 @@ const EmployeeList = () => {
           </h1>
         </button>
 
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -204,7 +501,76 @@ const EmployeeList = () => {
             />
           </div>
 
-          <div className="flex gap-3 w-full md:w-auto">
+          <div className="flex items-center gap-3 w-full md:w-auto">
+            <div className="relative" ref={exportMenuRef}>
+              <button
+                type="button"
+                onClick={() => setIsExportMenuOpen((prev) => !prev)}
+                disabled={loading || filteredEmployees.length === 0}
+                aria-haspopup="menu"
+                aria-expanded={isExportMenuOpen}
+                className="px-4 py-2 bg-white border border-slate-200 text-slate-700 hover:border-[#1C7D5A] hover:text-[#1C7D5A] rounded-[8px] font-semibold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
+              >
+                <Download className="w-4 h-4 text-[#1C7D5A]" />
+                <span>Export</span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    isExportMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {isExportMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 animate-in fade-in zoom-in-95 duration-150"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleExportPDF}
+                    className="w-full px-3.5 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-[#1C7D5A]/10 hover:text-[#1C7D5A] flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Printer className="w-4 h-4 text-rose-500" />
+                      Export PDF
+                    </span>
+                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                      .pdf
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleExportExcel}
+                    className="w-full px-3.5 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-[#1C7D5A]/10 hover:text-[#1C7D5A] flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <FileSpreadsheet className="w-4 h-4 text-[#1C7D5A]" />
+                      Export Excel
+                    </span>
+                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                      .xlsx
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleExportCSV}
+                    className="w-full px-3.5 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-[#1C7D5A]/10 hover:text-[#1C7D5A] flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Download className="w-4 h-4 text-blue-600" />
+                      Export CSV
+                    </span>
+                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                      .csv
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+
             <Link to="/admin/employee/create" className="w-full sm:w-auto">
               <button className="w-full px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer flex items-center gap-2">
                 <Plus className="w-4 h-4" />
@@ -396,19 +762,8 @@ const EmployeeList = () => {
             </div>
 
             {/* Pagination Controls */}
-            <div className="bg-slate-50/50 px-6 py-4 border-t-2 border-slate-50 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Showing{" "}
-                <span className="text-slate-900">
-                  {(currentPage - 1) * itemsPerPage + (currentItems.length > 0 ? 1 : 0)}
-                </span>{" "}
-                to{" "}
-                <span className="text-slate-900">
-                  {(currentPage - 1) * itemsPerPage + currentItems.length}
-                </span>{" "}
-                of <span className="text-slate-900">{filteredEmployees.length}</span>{" "}
-                staff
-              </p>
+            <div className="bg-slate-50/50 px-6 py-4 border-t-2 border-slate-50 flex flex-col sm:flex-row items-end justify-end gap-4">
+
               <div className="flex items-center gap-2">
                 <button
                   disabled={currentPage === 1}
