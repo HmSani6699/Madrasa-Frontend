@@ -5,7 +5,8 @@ import {
   Trash2,
   SquarePen,
   X,
-  GraduationCap
+  GraduationCap,
+  ArrowLeft
 } from "lucide-react";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
@@ -16,7 +17,7 @@ const DesignationList = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [designations, setDesignations] = useState([]);
-  
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalType, setModalType] = useState("add"); // "add" | "edit"
   const [selectedDesignation, setSelectedDesignation] = useState(null);
@@ -36,7 +37,7 @@ const DesignationList = () => {
           ...d,
           title: d.title || d.name,
           level: d.level || "Middle",
-          employeeCount: 0 
+          employeeCount: 0
         })));
       }
     } catch (err) {
@@ -76,8 +77,8 @@ const DesignationList = () => {
     try {
       if (modalType === "add") {
         const response = await axiosInstance.post("/v1/designations", {
-            name: formData.name,
-            level: formData.level
+          name: formData.name,
+          level: formData.level
         });
         if (response.data.success) {
           toast.success("Designation added successfully!");
@@ -85,8 +86,8 @@ const DesignationList = () => {
         }
       } else {
         const response = await axiosInstance.put(`/v1/designations/${selectedDesignation._id}`, {
-            name: formData.name,
-            level: formData.level
+          name: formData.name,
+          level: formData.level
         });
         if (response.data.success) {
           toast.success("Designation updated successfully!");
@@ -132,15 +133,18 @@ const DesignationList = () => {
     <div className=" animate-in fade-in duration-500 ">
       {/* Header */}
       <div className="flex items-center justify-between mb-5 w-full">
-        <div>
+
+
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <GraduationCap className="w-8 h-8 text-[#1C7D5A]" />
-            Designations
-          </h1>
-          <p className=" text-[14px] text-slate-500 font-bold mt-1">
+
             Manage employee designations
-          </p>
-        </div>
+          </h1>
+        </button>
 
         <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
           <div className="flex items-center gap-3 w-full md:w-auto">

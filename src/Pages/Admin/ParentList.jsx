@@ -28,6 +28,7 @@ import {
   Upload,
   ImagePlus,
   SquarePen,
+  ArrowLeft,
 } from "lucide-react";
 import SelectInputField from "../../components/SelectInputField";
 import axiosInstance from "../../api/axiosInstance";
@@ -227,12 +228,16 @@ const ParentList = () => {
 
       {/* Header */}
       <div className="flex items-center justify-between mb-5 w-full">
-        <div>
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <Users className="w-8 h-8 text-[#1C7D5A]" />
-            Parents Management
+
+            Perent List
           </h1>
-        </div>
+        </button>
 
         <div className="flex gap-3  ">
 
@@ -479,19 +484,8 @@ const ParentList = () => {
         </div>
 
         {/* Pagination Controls */}
-        <div className="bg-[#1C7D5A]/5 px-6 py-4 border-t-2 border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-            Showing{" "}
-            <span className="text-slate-900">
-              {(currentPage - 1) * itemsPerPage + 1}
-            </span>{" "}
-            to{" "}
-            <span className="text-slate-900">
-              {Math.min(currentPage * itemsPerPage, totalRecords)}
-            </span>{" "}
-            of <span className="text-slate-900">{totalRecords}</span>{" "}
-            records
-          </p>
+        <div className="bg-[#1C7D5A]/5 px-6 py-4 border-t-2 border-slate-200 flex flex-col sm:flex-row items-end justify-end gap-4">
+
           <div className="flex items-center gap-2">
             <button
               disabled={currentPage === 1}

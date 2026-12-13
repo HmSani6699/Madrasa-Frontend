@@ -41,6 +41,7 @@ import {
   Save,
   ChevronDown,
   SquarePen,
+  ArrowLeft,
 } from "lucide-react";
 import SelectInputField from "../../components/SelectInputField";
 import axiosInstance from "../../api/axiosInstance";
@@ -179,12 +180,17 @@ const EmployeeList = () => {
     <div className="animate-in fade-in duration-500">
       {/* Header */}
       <div className="flex items-center justify-between mb-5 w-full">
-        <div>
+
+
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <Users className="w-8 h-8 text-[#1C7D5A]" />
             Employee Management
           </h1>
-        </div>
+        </button>
 
         <div className="flex items-center justify-between gap-4">
           <div className="relative">
