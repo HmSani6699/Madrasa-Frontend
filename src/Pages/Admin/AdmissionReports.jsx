@@ -1,19 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import {
-  UserPlus,
   Search,
   Filter,
-  Download,
   FileText,
-  Briefcase,
   Calendar,
-  Layers,
-  ChevronDown,
-  Printer,
-  Table as TableIcon,
-  FileSpreadsheet,
-  FileJson,
-  MoreHorizontal,
   Users,
   ChevronRight,
   ChevronLeft,
@@ -25,15 +15,18 @@ import {
   ArrowLeft
 } from "lucide-react";
 
-import * as XLSX from "xlsx";
+import XLSX from "xlsx-js-style";
 
 import SelectInputField from "../../components/SelectInputField";
+import ExportMenu from "../../components/ExportMenu";
 import { Link, useNavigate } from "react-router";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
-import { printAdmissionReport } from "../../utils/reportExport";
+import { useAuth } from "../../context/AuthContext";
+import { exportToCSV, printAdmissionReport } from "../../utils/reportExport";
 
 const AdmissionReports = () => {
+  const { currentMadrasa } = useAuth();
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -134,6 +127,74 @@ const AdmissionReports = () => {
     }
   };
 
+  const fetchAllMatchingAdmissions = async () => {
+    if (totalItems <= admissions.length) return admissions;
+    const params = new URLSearchParams({
+      page: 1,
+      limit: Math.max(totalItems, 1000),
+      search: searchTerm,
+      academicYear: filters.academicYear === "All" ? "" : filters.academicYear,
+      class_id: filters.class_id === "All" ? "" : filters.class_id,
+      gender: filters.gender === "All" ? "" : filters.gender,
+      bloodGroup: filters.bloodGroup === "All" ? "" : filters.bloodGroup,
+      religion: filters.religion === "All" ? "" : filters.religion,
+      startDate: filters.startDate || "",
+      endDate: filters.endDate || "",
+    });
+    const res = await axiosInstance.get(`/v1/admission?${params.toString()}`);
+    if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length) {
+      return res.data.data;
+    }
+    return admissions;
+  };
+
+  const getAdmissionExportMeta = () => {
+    const selectedClassLabel =
+      filters.class_id === "All"
+        ? "All"
+        : classes.find((c) => c.value === filters.class_id)?.label || "All";
+
+    const filterItems = [
+      { label: "Year", value: filters.academicYear },
+      { label: "Class", value: selectedClassLabel },
+    ];
+    if (filters.gender !== "All") {
+      filterItems.push({ label: "Gender", value: filters.gender });
+    }
+    if (filters.bloodGroup !== "All") {
+      filterItems.push({ label: "Blood", value: filters.bloodGroup });
+    }
+    if (filters.religion !== "All") {
+      filterItems.push({ label: "Religion", value: filters.religion });
+    }
+    if (filters.startDate || filters.endDate) {
+      filterItems.push({
+        label: "Date",
+        value: `${filters.startDate || "..."} to ${filters.endDate || "..."}`,
+      });
+    }
+    if (searchTerm.trim()) {
+      filterItems.push({ label: "Search", value: searchTerm.trim() });
+    }
+    return { selectedClassLabel, filterItems };
+  };
+
+  const buildAdmissionExportRows = (list) =>
+    list.map((student, idx) => ({
+      sl: idx + 1,
+      studentId: student.student_id || student._id?.toString().slice(-6).toUpperCase() || "-",
+      fullName:
+        [student.firstName, student.lastName].filter(Boolean).join(" ") ||
+        student.name ||
+        "N/A",
+      className: student.classInfo?.name || "N/A",
+      guardian: student.guardian?.fatherName || "N/A",
+      contact: student.guardian?.contact || "N/A",
+      admissionDate: student.admissionDate
+        ? new Date(student.admissionDate).toLocaleDateString("en-GB")
+        : "N/A",
+    }));
+
   const handleExportPDF = async () => {
     if (!admissions.length) {
       toast.error("No admission records available to export");
@@ -142,53 +203,8 @@ const AdmissionReports = () => {
 
     setPrintingPdf(true);
     try {
-      let exportRows = admissions;
-      if (totalItems > admissions.length) {
-        const params = new URLSearchParams({
-          page: 1,
-          limit: Math.max(totalItems, 1000),
-          search: searchTerm,
-          academicYear: filters.academicYear === "All" ? "" : filters.academicYear,
-          class_id: filters.class_id === "All" ? "" : filters.class_id,
-          gender: filters.gender === "All" ? "" : filters.gender,
-          bloodGroup: filters.bloodGroup === "All" ? "" : filters.bloodGroup,
-          religion: filters.religion === "All" ? "" : filters.religion,
-          startDate: filters.startDate || "",
-          endDate: filters.endDate || "",
-        });
-        const res = await axiosInstance.get(`/v1/admission?${params.toString()}`);
-        if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length) {
-          exportRows = res.data.data;
-        }
-      }
-
-      const selectedClassLabel =
-        filters.class_id === "All"
-          ? "All"
-          : classes.find((c) => c.value === filters.class_id)?.label || "All";
-
-      const filterItems = [
-        { label: "Year", value: filters.academicYear },
-        { label: "Class", value: selectedClassLabel },
-      ];
-      if (filters.gender !== "All") {
-        filterItems.push({ label: "Gender", value: filters.gender });
-      }
-      if (filters.bloodGroup !== "All") {
-        filterItems.push({ label: "Blood", value: filters.bloodGroup });
-      }
-      if (filters.religion !== "All") {
-        filterItems.push({ label: "Religion", value: filters.religion });
-      }
-      if (filters.startDate || filters.endDate) {
-        filterItems.push({
-          label: "Date",
-          value: `${filters.startDate || "..."} to ${filters.endDate || "..."}`,
-        });
-      }
-      if (searchTerm.trim()) {
-        filterItems.push({ label: "Search", value: searchTerm.trim() });
-      }
+      const exportRows = await fetchAllMatchingAdmissions();
+      const { selectedClassLabel, filterItems } = getAdmissionExportMeta();
 
       printAdmissionReport({
         documentTitle: `Admission Report - ${filters.academicYear}`,
@@ -206,34 +222,167 @@ const AdmissionReports = () => {
     }
   };
 
-  const handleExportExcel = () => {
-    const exportData = admissions.map(student => ({
-      "Student ID": student.student_id || student._id.toString().slice(-6).toUpperCase(),
-      "Full Name": student.firstName,
-      "Class": student.classInfo?.name || "N/A",
-      "Guardian": student.guardian?.fatherName || "N/A",
-      "Contact": student.guardian?.contact || "N/A",
-      "Date": new Date(student.admissionDate).toLocaleDateString()
-    }));
-    const worksheet = XLSX.utils.json_to_sheet(exportData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Admission Report");
-    XLSX.writeFile(workbook, `Admission_Report_${new Date().getTime()}.xlsx`);
+  const handleExportExcel = async () => {
+    if (!admissions.length) {
+      toast.error("No admission records available to export");
+      return;
+    }
+
+    try {
+      const rawRows = await fetchAllMatchingAdmissions();
+      const rows = buildAdmissionExportRows(rawRows);
+      const { selectedClassLabel } = getAdmissionExportMeta();
+
+      const headers = [
+        "SL",
+        "Student ID",
+        "Full Name",
+        "Class",
+        "Guardian",
+        "Contact",
+        "Admission Date",
+      ];
+      const totalCols = headers.length;
+      const borderThin = {
+        top: { style: "thin", color: { rgb: "CBD5E1" } },
+        bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+        left: { style: "thin", color: { rgb: "CBD5E1" } },
+        right: { style: "thin", color: { rgb: "CBD5E1" } },
+      };
+      const titleStyle = {
+        font: { bold: true, sz: 14, color: { rgb: "123628" } },
+        fill: { fgColor: { rgb: "ECFDF5" } },
+        alignment: { horizontal: "center", vertical: "center" },
+      };
+      const subtitleStyle = {
+        font: { sz: 10, color: { rgb: "475569" } },
+        fill: { fgColor: { rgb: "F8FAFC" } },
+        alignment: { horizontal: "center", vertical: "center" },
+      };
+      const headerStyle = {
+        font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
+        fill: { fgColor: { rgb: "1C7D5A" } },
+        alignment: { horizontal: "center", vertical: "center", wrapText: true },
+        border: borderThin,
+      };
+
+      const subtitleParts = [
+        `Generated: ${new Date().toLocaleDateString("en-GB")}`,
+        `Year: ${filters.academicYear}`,
+        `Class: ${selectedClassLabel}`,
+        `Total: ${rows.length}`,
+      ];
+      if (searchTerm.trim()) {
+        subtitleParts.push(`Search: "${searchTerm.trim()}"`);
+      }
+
+      const aoa = [
+        [{ v: `${currentMadrasa?.name || "Madrasa Management"} — Admission Report`, s: titleStyle }],
+        [{ v: subtitleParts.join("  •  "), s: subtitleStyle }],
+        [],
+        headers.map((h) => ({ v: h, s: headerStyle })),
+        ...rows.map((r, idx) => {
+          const bg = idx % 2 === 1 ? "F8FAFC" : "FFFFFF";
+          const cellStyle = (align = "left", wrap = false) => ({
+            font: { sz: 10, color: { rgb: "1E293B" } },
+            fill: { fgColor: { rgb: bg } },
+            alignment: { horizontal: align, vertical: "center", wrapText: wrap },
+            border: borderThin,
+          });
+          return [
+            { v: r.sl, t: "n", s: cellStyle("center") },
+            { v: r.studentId, s: { ...cellStyle("center"), font: { bold: true, sz: 10, color: { rgb: "1C7D5A" } } } },
+            { v: r.fullName, s: { ...cellStyle("left"), font: { bold: true, sz: 10, color: { rgb: "0F172A" } } } },
+            { v: r.className, s: cellStyle("center") },
+            { v: r.guardian, s: cellStyle("left") },
+            { v: r.contact, s: cellStyle("center") },
+            { v: r.admissionDate, s: cellStyle("center") },
+          ];
+        }),
+      ];
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws["!merges"] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
+      ];
+      ws["!rows"] = [
+        { hpt: 28 },
+        { hpt: 20 },
+        { hpt: 8 },
+        { hpt: 26 },
+        ...rows.map(() => ({ hpt: 22 })),
+      ];
+
+      const minWidths = [6, 15, 24, 16, 22, 16, 16];
+      const maxWidths = [8, 22, 36, 24, 32, 22, 20];
+      const rawValues = rows.map((r) => [
+        String(r.sl),
+        r.studentId,
+        r.fullName,
+        r.className,
+        r.guardian,
+        r.contact,
+        r.admissionDate,
+      ]);
+      ws["!cols"] = headers.map((header, colIdx) => {
+        const longestCell = rawValues.reduce(
+          (maxLen, row) => Math.max(maxLen, String(row[colIdx] || "").length),
+          header.length
+        );
+        const width = Math.min(maxWidths[colIdx], Math.max(minWidths[colIdx], longestCell + 3));
+        return { wch: width };
+      });
+
+      const lastColLetter = XLSX.utils.encode_col(totalCols - 1);
+      ws["!autofilter"] = { ref: `A4:${lastColLetter}${4 + rows.length}` };
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Admission Report");
+      const dateStr = new Date().toISOString().split("T")[0];
+      XLSX.writeFile(wb, `Admission_Report_${dateStr}.xlsx`);
+      toast.success("Excel file downloaded");
+    } catch (err) {
+      console.error("Error exporting Excel:", err);
+      toast.error("Failed to export Excel file");
+    }
   };
 
-  const handleExportCSV = () => {
-    const exportData = admissions.map(student => ({
-      "Student ID": student.student_id || student._id.toString().slice(-6).toUpperCase(),
-      "Full Name": student.firstName,
-      "Class": student.classInfo?.name || "N/A",
-      "Guardian": student.guardian?.fatherName || "N/A",
-      "Contact": student.guardian?.contact || "N/A",
-      "Date": new Date(student.admissionDate).toLocaleDateString()
-    }));
-    const worksheet = XLSX.utils.json_to_sheet(exportData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Admission Report");
-    XLSX.writeFile(workbook, `Admission_Report_${new Date().getTime()}.csv`);
+  const handleExportCSV = async () => {
+    if (!admissions.length) {
+      toast.error("No admission records available to export");
+      return;
+    }
+
+    try {
+      const rawRows = await fetchAllMatchingAdmissions();
+      const rows = buildAdmissionExportRows(rawRows);
+      exportToCSV({
+        filename: "Admission_Report",
+        headers: [
+          "SL",
+          "Student ID",
+          "Full Name",
+          "Class",
+          "Guardian",
+          "Contact",
+          "Admission Date",
+        ],
+        rows: rows.map((r) => [
+          r.sl,
+          r.studentId,
+          r.fullName,
+          r.className,
+          r.guardian,
+          r.contact,
+          r.admissionDate,
+        ]),
+      });
+      toast.success("CSV file downloaded");
+    } catch (err) {
+      console.error("Error exporting CSV:", err);
+      toast.error("Failed to export CSV file");
+    }
   };
 
   return (
@@ -407,39 +556,22 @@ const AdmissionReports = () => {
 
 
         {/* Individual Student Records */}
-        <div className="bg-white rounded-[8px]  shadow-sm overflow-hidden min-h-[400px]">
+        <div className="bg-white rounded-[8px] shadow-sm min-h-[400px]">
           <div>
-            <div className="px-5 py-3 border-b-2 border-slate-100 flex justify-between items-center">
+            <div className="px-5 py-3 border-b-2 border-slate-100 flex justify-between items-center gap-3">
               <h2 className="text-[18px] font-black text-slate-800  tracking-tight flex items-center gap-3 whitespace-nowrap">
                 <Users className="w-6 h-6 text-[#1C7D5A]" />
                 Detailed Records
               </h2>
 
-              <div className="flex items-center gap-4 w-full lg:w-auto relative z-10">
-                <button
-                  type="button"
-                  onClick={handleExportPDF}
-                  disabled={printingPdf || loading}
-                  className="flex items-center gap-2 border border-gray-100 px-4 py-2 rounded-[8px] hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <Printer className="w-4 h-4 text-[#1C7D5A]" />
-                  {printingPdf ? "Preparing..." : "PDF"}
-                </button>
-                <button
-                  onClick={handleExportExcel}
-                  className="flex items-center gap-2 border border-gray-100 px-4 py-2 rounded-[8px] hover:bg-slate-50 transition-colors"
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  Excel
-                </button>
-                <button
-                  onClick={handleExportCSV}
-                  className="flex items-center gap-2 border border-gray-100 px-4 py-2 rounded-[8px] hover:bg-slate-50 transition-colors"
-                >
-                  <FileJson className="w-4 h-4" />
-                  CSV
-                </button>
-              </div> </div>
+              <ExportMenu
+                disabled={loading || admissions.length === 0}
+                pdfLoading={printingPdf}
+                onExportPDF={handleExportPDF}
+                onExportExcel={handleExportExcel}
+                onExportCSV={handleExportCSV}
+              />
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">

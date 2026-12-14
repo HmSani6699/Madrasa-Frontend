@@ -2,17 +2,20 @@ import { useState, useEffect, useMemo } from "react";
 import {
   Plus,
   Search,
-  BookMarked,
-  Filter,
   X,
-  Layers,
-  SquarePen
+  SquarePen,
+  ArrowLeft
 } from "lucide-react";
+import XLSX from "xlsx-js-style";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
 import SelectInputField from "../../components/SelectInputField";
+import ExportMenu from "../../components/ExportMenu";
+import { useAuth } from "../../context/AuthContext";
+import { exportToCSV, printHtmlReport } from "../../utils/reportExport";
 
 const ClassSubjectAssign = () => {
+  const { currentMadrasa } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
 
   // Modal States
@@ -152,19 +155,212 @@ const ClassSubjectAssign = () => {
     }
   };
 
+  const buildAssignExportRows = (list) =>
+    list.map((group, idx) => ({
+      sl: idx + 1,
+      className: group.className || "N/A",
+      sectionName: group.sectionName || "N/A",
+      subjectCount: group.subjects.length,
+      subjectsText:
+        group.subjects
+          .map((s) => (s.code ? `${s.name} (${s.code})` : s.name))
+          .join(", ") || "None",
+    }));
+
+  const getAssignExportMeta = (rows) => {
+    const totalAssigned = rows.reduce((sum, r) => sum + r.subjectCount, 0);
+    const subtitleParts = [
+      `Class Groups: ${rows.length}`,
+      `Subjects Assigned: ${totalAssigned}`,
+    ];
+    if (searchTerm.trim()) {
+      subtitleParts.push(`Search: "${searchTerm.trim()}"`);
+    }
+    return { totalAssigned, subtitleParts };
+  };
+
+  const handleExportPDF = () => {
+    if (!filteredData.length) {
+      toast.error("No class subject assignments available to export");
+      return;
+    }
+
+    const rows = buildAssignExportRows(filteredData);
+    const { totalAssigned, subtitleParts } = getAssignExportMeta(rows);
+
+    printHtmlReport({
+      title: "Class & Subject Assignment Report",
+      subtitle: subtitleParts.join(" • "),
+      madrasaName: currentMadrasa?.name || "Madrasa Management System",
+      madrasaAddress: currentMadrasa?.address || "",
+      madrasaPhone: currentMadrasa?.phone || "",
+      logo: currentMadrasa?.logo || "",
+      summaryItems: [
+        { label: "Class Groups", value: String(rows.length) },
+        { label: "Total Subjects Assigned", value: String(totalAssigned) },
+      ],
+      columns: [
+        { label: "SL", align: "center" },
+        { label: "Class", align: "left" },
+        { label: "Section", align: "center" },
+        { label: "Subject Count", align: "center" },
+        { label: "Assigned Subjects", align: "left" },
+      ],
+      rows: rows.map((r) => [
+        r.sl,
+        r.className,
+        r.sectionName,
+        r.subjectCount,
+        r.subjectsText,
+      ]),
+      signatureLabel: "Authorized Signature",
+      orientation: "landscape",
+    });
+  };
+
+  const handleExportExcel = () => {
+    if (!filteredData.length) {
+      toast.error("No class subject assignments available to export");
+      return;
+    }
+
+    const rows = buildAssignExportRows(filteredData);
+    const { subtitleParts } = getAssignExportMeta(rows);
+
+    const headers = [
+      "SL",
+      "Class",
+      "Section",
+      "Subject Count",
+      "Assigned Subjects",
+    ];
+    const totalCols = headers.length;
+    const borderThin = {
+      top: { style: "thin", color: { rgb: "CBD5E1" } },
+      bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+      left: { style: "thin", color: { rgb: "CBD5E1" } },
+      right: { style: "thin", color: { rgb: "CBD5E1" } },
+    };
+
+    const titleStyle = {
+      font: { bold: true, sz: 14, color: { rgb: "123628" } },
+      fill: { fgColor: { rgb: "ECFDF5" } },
+      alignment: { horizontal: "center", vertical: "center" },
+    };
+    const subtitleStyle = {
+      font: { sz: 10, color: { rgb: "475569" } },
+      fill: { fgColor: { rgb: "F8FAFC" } },
+      alignment: { horizontal: "center", vertical: "center" },
+    };
+    const headerStyle = {
+      font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "1C7D5A" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: borderThin,
+    };
+
+    const aoa = [
+      [{ v: `${currentMadrasa?.name || "Madrasa Management"} — Class & Subject Assignment`, s: titleStyle }],
+      [{ v: [`Generated: ${new Date().toLocaleDateString("en-GB")}`, ...subtitleParts].join("  •  "), s: subtitleStyle }],
+      [],
+      headers.map((h) => ({ v: h, s: headerStyle })),
+      ...rows.map((r, idx) => {
+        const bg = idx % 2 === 1 ? "F8FAFC" : "FFFFFF";
+        const cellStyle = (align = "left", wrap = false) => ({
+          font: { sz: 10, color: { rgb: "1E293B" } },
+          fill: { fgColor: { rgb: bg } },
+          alignment: { horizontal: align, vertical: "center", wrapText: wrap },
+          border: borderThin,
+        });
+        return [
+          { v: r.sl, t: "n", s: cellStyle("center") },
+          { v: r.className, s: { ...cellStyle("left"), font: { bold: true, sz: 10, color: { rgb: "0F172A" } } } },
+          { v: r.sectionName, s: cellStyle("center") },
+          { v: r.subjectCount, t: "n", s: { ...cellStyle("center"), font: { bold: true, sz: 10, color: { rgb: "1C7D5A" } } } },
+          { v: r.subjectsText, s: cellStyle("left", true) },
+        ];
+      }),
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
+    ];
+    ws["!rows"] = [
+      { hpt: 28 },
+      { hpt: 20 },
+      { hpt: 8 },
+      { hpt: 26 },
+      ...rows.map((r) => ({
+        hpt: Math.max(22, Math.ceil(r.subjectsText.length / 58) * 16),
+      })),
+    ];
+
+    const minWidths = [6, 20, 16, 15, 45];
+    const maxWidths = [8, 30, 24, 18, 68];
+    const rawValues = rows.map((r) => [
+      String(r.sl),
+      r.className,
+      r.sectionName,
+      String(r.subjectCount),
+      r.subjectsText,
+    ]);
+    ws["!cols"] = headers.map((header, colIdx) => {
+      const longestCell = rawValues.reduce(
+        (maxLen, row) => Math.max(maxLen, String(row[colIdx] || "").length),
+        header.length
+      );
+      const width = Math.min(maxWidths[colIdx], Math.max(minWidths[colIdx], longestCell + 3));
+      return { wch: width };
+    });
+
+    const lastColLetter = XLSX.utils.encode_col(totalCols - 1);
+    ws["!autofilter"] = { ref: `A4:${lastColLetter}${4 + rows.length}` };
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Class Subjects");
+    const dateStr = new Date().toISOString().split("T")[0];
+    XLSX.writeFile(wb, `Class_Subject_Assign_${dateStr}.xlsx`);
+    toast.success("Excel file downloaded");
+  };
+
+  const handleExportCSV = () => {
+    if (!filteredData.length) {
+      toast.error("No class subject assignments available to export");
+      return;
+    }
+
+    const rows = buildAssignExportRows(filteredData);
+    exportToCSV({
+      filename: "Class_Subject_Assign",
+      headers: ["SL", "Class", "Section", "Subject Count", "Assigned Subjects"],
+      rows: rows.map((r) => [
+        r.sl,
+        r.className,
+        r.sectionName,
+        r.subjectCount,
+        r.subjectsText,
+      ]),
+    });
+    toast.success("CSV file downloaded");
+  };
+
   return (
     <div className="animate-in fade-in duration-500">
       {/* Header */}
       <div className="flex items-center justify-between mb-5 w-full">
-        <div>
+
+
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <BookMarked className="w-8 h-8 text-[#1C7D5A]" />
             Class & Subject Assign
           </h1>
-          <p className=" text-[14px] text-slate-500 font-bold mt-1">
-            Assign subjects to classes and sections
-          </p>
-        </div>
+        </button>
 
         <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
           <div className="relative w-full md:w-auto">
@@ -177,13 +373,21 @@ const ClassSubjectAssign = () => {
               className="w-full pl-10 pr-4 py-2 bg-[#fff] border border-slate-200 text-slate-900 rounded-[8px] outline-none focus:ring-0.5 focus:ring-blue-500 transition-all"
             />
           </div>
-          <button
-            onClick={() => openAssignModal()}
-            className="w-full md:w-auto px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            Assign Subjects
-          </button>
+          <div className="flex items-center gap-3 w-full md:w-auto">
+            <ExportMenu
+              disabled={loading || filteredData.length === 0}
+              onExportPDF={handleExportPDF}
+              onExportExcel={handleExportExcel}
+              onExportCSV={handleExportCSV}
+            />
+            <button
+              onClick={() => openAssignModal()}
+              className="w-full md:w-auto px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              Assign Subjects
+            </button>
+          </div>
         </div>
       </div>
 

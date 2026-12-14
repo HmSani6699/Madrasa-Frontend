@@ -2,20 +2,23 @@ import { useState, useEffect } from "react";
 import {
   Plus,
   Search,
-  BookOpen,
-  Filter,
   X,
   AlertCircle,
-  Layers,
   Trash2,
-  SquarePen
+  SquarePen,
+  ArrowLeft
 } from "lucide-react";
+import XLSX from "xlsx-js-style";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
 import InputField from "../../components/InputField";
 import SelectInputField from "../../components/SelectInputField";
+import ExportMenu from "../../components/ExportMenu";
+import { useAuth } from "../../context/AuthContext";
+import { exportToCSV, printHtmlReport } from "../../utils/reportExport";
 
 const SubjectTypeList = () => {
+  const { currentMadrasa } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
 
   // Modal States
@@ -25,7 +28,6 @@ const SubjectTypeList = () => {
 
   // Focus States
   const [selectedSubject, setSelectedSubject] = useState(null);
-  const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
 
   // Form States
   const [formData, setFormData] = useState({
@@ -37,17 +39,11 @@ const SubjectTypeList = () => {
   const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Filter States
-  const [filters, setFilters] = useState({
-    status: "",
-  });
-
   const fetchSubjects = async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (searchTerm) params.append("search", searchTerm);
-      if (filters.status) params.append("status", filters.status);
 
       const response = await axiosInstance.get(`/subject-types/v1?${params.toString()}`);
       if (response.data.success) {
@@ -63,7 +59,7 @@ const SubjectTypeList = () => {
 
   useEffect(() => {
     fetchSubjects();
-  }, [searchTerm, filters]);
+  }, [searchTerm]);
 
   // Handlers
   const openAddModal = () => {
@@ -141,19 +137,215 @@ const SubjectTypeList = () => {
     setSelectedSubject(null);
   };
 
+  const buildSubjectExportRows = (list) =>
+    list.map((sub, idx) => {
+      const rawStatus = (sub.status || "").toLowerCase();
+      const statusLabel =
+        rawStatus === "active"
+          ? "Active"
+          : rawStatus === "inactive"
+            ? "Inactive"
+            : sub.status || "-";
+
+      return {
+        sl: idx + 1,
+        name: sub.name || "-",
+        code: sub.code || "-",
+        status: sub.status || "",
+        statusLabel,
+      };
+    });
+
+  const getSubjectExportMeta = (rows) => {
+    const activeCount = rows.filter(
+      (r) => (r.status || "").toLowerCase() === "active"
+    ).length;
+    const inactiveCount = rows.filter(
+      (r) => (r.status || "").toLowerCase() === "inactive"
+    ).length;
+
+    const subtitleParts = [
+      `Total: ${rows.length}`,
+      `Active: ${activeCount}`,
+      `Inactive: ${inactiveCount}`,
+    ];
+    if (searchTerm.trim()) {
+      subtitleParts.push(`Search: "${searchTerm.trim()}"`);
+    }
+    return { activeCount, inactiveCount, subtitleParts };
+  };
+
+  const handleExportPDF = () => {
+    if (!subjects.length) {
+      toast.error("No subject type records available to export");
+      return;
+    }
+
+    const rows = buildSubjectExportRows(subjects);
+    const { activeCount, inactiveCount, subtitleParts } = getSubjectExportMeta(rows);
+
+    printHtmlReport({
+      title: "Subject Type List Report",
+      subtitle: subtitleParts.join(" • "),
+      madrasaName: currentMadrasa?.name || "Madrasa Management System",
+      madrasaAddress: currentMadrasa?.address || "",
+      madrasaPhone: currentMadrasa?.phone || "",
+      logo: currentMadrasa?.logo || "",
+      summaryItems: [
+        { label: "Total Subjects", value: String(rows.length) },
+        { label: "Active", value: String(activeCount) },
+        { label: "Inactive", value: String(inactiveCount) },
+      ],
+      columns: [
+        { label: "SL", align: "center" },
+        { label: "Subject Name", align: "left" },
+        { label: "Code", align: "center" },
+        { label: "Status", align: "center" },
+      ],
+      rows: rows.map((r) => [r.sl, r.name, r.code, r.statusLabel]),
+      signatureLabel: "Authorized Signature",
+      orientation: "portrait",
+    });
+  };
+
+  const handleExportExcel = () => {
+    if (!subjects.length) {
+      toast.error("No subject type records available to export");
+      return;
+    }
+
+    const rows = buildSubjectExportRows(subjects);
+    const { subtitleParts } = getSubjectExportMeta(rows);
+
+    const headers = ["SL", "Subject Name", "Code", "Status"];
+    const totalCols = headers.length;
+    const borderThin = {
+      top: { style: "thin", color: { rgb: "CBD5E1" } },
+      bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+      left: { style: "thin", color: { rgb: "CBD5E1" } },
+      right: { style: "thin", color: { rgb: "CBD5E1" } },
+    };
+
+    const titleStyle = {
+      font: { bold: true, sz: 14, color: { rgb: "123628" } },
+      fill: { fgColor: { rgb: "ECFDF5" } },
+      alignment: { horizontal: "center", vertical: "center" },
+    };
+    const subtitleStyle = {
+      font: { sz: 10, color: { rgb: "475569" } },
+      fill: { fgColor: { rgb: "F8FAFC" } },
+      alignment: { horizontal: "center", vertical: "center" },
+    };
+    const headerStyle = {
+      font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "1C7D5A" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: borderThin,
+    };
+
+    const aoa = [
+      [{ v: `${currentMadrasa?.name || "Madrasa Management"} — Subject Type List`, s: titleStyle }],
+      [{ v: [`Generated: ${new Date().toLocaleDateString("en-GB")}`, ...subtitleParts].join("  •  "), s: subtitleStyle }],
+      [],
+      headers.map((h) => ({ v: h, s: headerStyle })),
+      ...rows.map((r, idx) => {
+        const bg = idx % 2 === 1 ? "F8FAFC" : "FFFFFF";
+        const isActive = (r.status || "").toLowerCase() === "active";
+        const cellStyle = (align = "left") => ({
+          font: { sz: 10, color: { rgb: "1E293B" } },
+          fill: { fgColor: { rgb: bg } },
+          alignment: { horizontal: align, vertical: "center" },
+          border: borderThin,
+        });
+        const statusStyle = {
+          font: { bold: true, sz: 10, color: { rgb: isActive ? "059669" : "E11D48" } },
+          fill: { fgColor: { rgb: isActive ? "ECFDF5" : "FFF1F2" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          border: borderThin,
+        };
+
+        return [
+          { v: r.sl, t: "n", s: cellStyle("center") },
+          { v: r.name, s: { ...cellStyle("left"), font: { bold: true, sz: 10, color: { rgb: "0F172A" } } } },
+          { v: r.code, s: { ...cellStyle("center"), font: { bold: true, sz: 10, color: { rgb: "1C7D5A" } } } },
+          { v: r.statusLabel, s: statusStyle },
+        ];
+      }),
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
+    ];
+    ws["!rows"] = [
+      { hpt: 28 },
+      { hpt: 20 },
+      { hpt: 8 },
+      { hpt: 26 },
+      ...rows.map(() => ({ hpt: 22 })),
+    ];
+
+    const minWidths = [6, 26, 16, 14];
+    const maxWidths = [8, 40, 24, 18];
+    const rawValues = rows.map((r) => [
+      String(r.sl),
+      r.name,
+      r.code,
+      r.statusLabel,
+    ]);
+    ws["!cols"] = headers.map((header, colIdx) => {
+      const longestCell = rawValues.reduce(
+        (maxLen, row) => Math.max(maxLen, String(row[colIdx] || "").length),
+        header.length
+      );
+      const width = Math.min(maxWidths[colIdx], Math.max(minWidths[colIdx], longestCell + 3));
+      return { wch: width };
+    });
+
+    const lastColLetter = XLSX.utils.encode_col(totalCols - 1);
+    ws["!autofilter"] = { ref: `A4:${lastColLetter}${4 + rows.length}` };
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Subject Types");
+    const dateStr = new Date().toISOString().split("T")[0];
+    XLSX.writeFile(wb, `Subject_Type_List_${dateStr}.xlsx`);
+    toast.success("Excel file downloaded");
+  };
+
+  const handleExportCSV = () => {
+    if (!subjects.length) {
+      toast.error("No subject type records available to export");
+      return;
+    }
+
+    const rows = buildSubjectExportRows(subjects);
+    exportToCSV({
+      filename: "Subject_Type_List",
+      headers: ["SL", "Subject Name", "Code", "Status"],
+      rows: rows.map((r) => [r.sl, r.name, r.code, r.statusLabel]),
+    });
+    toast.success("CSV file downloaded");
+  };
+
   return (
     <div className="animate-in fade-in duration-500">
       {/* Header */}
       <div className="flex items-center justify-between mb-5 w-full">
-        <div>
+
+
+
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <BookOpen className="w-8 h-8 text-[#1C7D5A]" />
-            Subject Types
+            Subject Name
           </h1>
-          <p className=" text-[14px] text-slate-500 font-bold mt-1">
-            Manage master list of academic subjects
-          </p>
-        </div>
+        </button>
+
+
 
         <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
           <div className="relative w-full md:w-auto">
@@ -166,51 +358,21 @@ const SubjectTypeList = () => {
               className="w-full pl-10 pr-4 py-2 bg-[#fff] border border-slate-200 text-slate-900 rounded-[8px] outline-none focus:ring-0.5 focus:ring-blue-500 transition-all"
             />
           </div>
-          <div className="relative w-full md:w-auto">
+          <div className="flex items-center gap-3 w-full md:w-auto">
+            <ExportMenu
+              disabled={loading || subjects.length === 0}
+              onExportPDF={handleExportPDF}
+              onExportExcel={handleExportExcel}
+              onExportCSV={handleExportCSV}
+            />
             <button
-              onClick={() => setIsFilterModalOpen(!isFilterModalOpen)}
-              className="px-4 py-2 w-full md:w-auto justify-center bg-white border border-slate-200 rounded-[8px] cursor-pointer flex items-center gap-2"
+              onClick={openAddModal}
+              className="w-full md:w-auto px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
             >
-              <Filter className="h-4 w-4" /> Filter
+              <Plus className="w-4 h-4" />
+              Add Subject Name
             </button>
-            {isFilterModalOpen && (
-              <div className="absolute top-[50px] right-0 z-[100] whitespace-nowrap flex flex-col gap-2 bg-white border border-gray-200 p-4 rounded-[8px] shadow-lg lg:w-[300px] w-full">
-                <div className="flex flex-col gap-4">
-                  <SelectInputField
-                    title={'Status'}
-                    options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]}
-                    value={filters.status}
-                    setValue={(val) => setFilters({ ...filters, status: val })}
-                  />
-                </div>
-                <div className="flex items-end justify-end gap-4 mt-2.5">
-                  <button
-                    onClick={() => {
-                      setFilters({ status: "" });
-                      setIsFilterModalOpen(false);
-                    }}
-                    className="px-4 py-2 bg-red-200 text-red-700 rounded-[8px] cursor-pointer"
-                  >
-                    Reset
-                  </button>
-
-                  <button
-                    onClick={() => setIsFilterModalOpen(false)}
-                    className="px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer"
-                  >
-                    Apply
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
-          <button
-            onClick={openAddModal}
-            className="w-full md:w-auto px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            Add Subject Type
-          </button>
         </div>
       </div>
 

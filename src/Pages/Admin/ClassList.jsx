@@ -2,30 +2,26 @@ import { useState, useEffect } from "react";
 import {
   Plus,
   Search,
-
-  Filter,
-
   Trash2,
-
-  Layers,
-
   X,
-
-  File,
-
   SquarePen,
+  ArrowLeft,
 } from "lucide-react";
+import XLSX from "xlsx-js-style";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
 import InputField from "../../components/InputField";
 import SelectInputField from "../../components/SelectInputField";
+import ExportMenu from "../../components/ExportMenu";
+import { useAuth } from "../../context/AuthContext";
+import { exportToCSV, printHtmlReport } from "../../utils/reportExport";
 
 const ClassList = () => {
+  const { currentMadrasa } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [sections, setSections] = useState([]);
   const [classes, setClasses] = useState([]);
-  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalType, setModalType] = useState("add"); // "add" | "edit"
   const [selectedClass, setSelectedClass] = useState(null);
@@ -142,23 +138,241 @@ const ClassList = () => {
     setSelectedClass(null);
   };
 
-  const filteredClasses = Array.isArray(classes) ? classes.filter((c) =>
-    c.name.toLowerCase().includes(searchTerm.toLowerCase())
-  ) : [];
+  const filteredClasses = Array.isArray(classes)
+    ? classes.filter((c) =>
+        (c.name || "").toLowerCase().includes(searchTerm.toLowerCase())
+      )
+    : [];
+
+  const buildClassExportRows = (list) =>
+    list.map((cls, idx) => {
+      const rawStatus = (cls.status || "").toLowerCase();
+      const statusLabel =
+        rawStatus === "active"
+          ? "Active"
+          : rawStatus === "inactive"
+            ? "Inactive"
+            : cls.status || "-";
+
+      return {
+        sl: idx + 1,
+        name: cls.name || "-",
+        sectionName: sections.find((s) => s._id === cls.section_id)?.name || "N/A",
+        students: Number(cls.students ?? 0),
+        subjects: Number(cls.subjects ?? 0),
+        status: cls.status || "",
+        statusLabel,
+      };
+    });
+
+  const getClassExportMeta = (rows) => {
+    const activeCount = rows.filter(
+      (r) => (r.status || "").toLowerCase() === "active"
+    ).length;
+    const inactiveCount = rows.filter(
+      (r) => (r.status || "").toLowerCase() === "inactive"
+    ).length;
+
+    const subtitleParts = [
+      `Total: ${rows.length}`,
+      `Active: ${activeCount}`,
+      `Inactive: ${inactiveCount}`,
+    ];
+    if (searchTerm.trim()) {
+      subtitleParts.push(`Search: "${searchTerm.trim()}"`);
+    }
+    return { activeCount, inactiveCount, subtitleParts };
+  };
+
+  const handleExportPDF = () => {
+    if (!filteredClasses.length) {
+      toast.error("No class records available to export");
+      return;
+    }
+
+    const rows = buildClassExportRows(filteredClasses);
+    const { activeCount, inactiveCount, subtitleParts } = getClassExportMeta(rows);
+
+    printHtmlReport({
+      title: "Class List Report",
+      subtitle: subtitleParts.join(" • "),
+      madrasaName: currentMadrasa?.name || "Madrasa Management System",
+      madrasaAddress: currentMadrasa?.address || "",
+      madrasaPhone: currentMadrasa?.phone || "",
+      logo: currentMadrasa?.logo || "",
+      summaryItems: [
+        { label: "Total Classes", value: String(rows.length) },
+        { label: "Active", value: String(activeCount) },
+        { label: "Inactive", value: String(inactiveCount) },
+      ],
+      columns: [
+        { label: "SL", align: "center" },
+        { label: "Class Name", align: "left" },
+        { label: "Section", align: "center" },
+        { label: "Students", align: "center" },
+        { label: "Subjects", align: "center" },
+        { label: "Status", align: "center" },
+      ],
+      rows: rows.map((r) => [
+        r.sl,
+        r.name,
+        r.sectionName,
+        r.students,
+        r.subjects,
+        r.statusLabel,
+      ]),
+      signatureLabel: "Authorized Signature",
+      orientation: "portrait",
+    });
+  };
+
+  const handleExportExcel = () => {
+    if (!filteredClasses.length) {
+      toast.error("No class records available to export");
+      return;
+    }
+
+    const rows = buildClassExportRows(filteredClasses);
+    const { subtitleParts } = getClassExportMeta(rows);
+
+    const headers = ["SL", "Class Name", "Section", "Students", "Subjects", "Status"];
+    const totalCols = headers.length;
+    const borderThin = {
+      top: { style: "thin", color: { rgb: "CBD5E1" } },
+      bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+      left: { style: "thin", color: { rgb: "CBD5E1" } },
+      right: { style: "thin", color: { rgb: "CBD5E1" } },
+    };
+
+    const titleStyle = {
+      font: { bold: true, sz: 14, color: { rgb: "123628" } },
+      fill: { fgColor: { rgb: "ECFDF5" } },
+      alignment: { horizontal: "center", vertical: "center" },
+    };
+    const subtitleStyle = {
+      font: { sz: 10, color: { rgb: "475569" } },
+      fill: { fgColor: { rgb: "F8FAFC" } },
+      alignment: { horizontal: "center", vertical: "center" },
+    };
+    const headerStyle = {
+      font: { bold: true, sz: 10, color: { rgb: "FFFFFF" } },
+      fill: { fgColor: { rgb: "1C7D5A" } },
+      alignment: { horizontal: "center", vertical: "center", wrapText: true },
+      border: borderThin,
+    };
+
+    const aoa = [
+      [{ v: `${currentMadrasa?.name || "Madrasa Management"} — Class List`, s: titleStyle }],
+      [{ v: [`Generated: ${new Date().toLocaleDateString("en-GB")}`, ...subtitleParts].join("  •  "), s: subtitleStyle }],
+      [],
+      headers.map((h) => ({ v: h, s: headerStyle })),
+      ...rows.map((r, idx) => {
+        const bg = idx % 2 === 1 ? "F8FAFC" : "FFFFFF";
+        const isActive = (r.status || "").toLowerCase() === "active";
+        const cellStyle = (align = "left") => ({
+          font: { sz: 10, color: { rgb: "1E293B" } },
+          fill: { fgColor: { rgb: bg } },
+          alignment: { horizontal: align, vertical: "center" },
+          border: borderThin,
+        });
+        const statusStyle = {
+          font: { bold: true, sz: 10, color: { rgb: isActive ? "059669" : "E11D48" } },
+          fill: { fgColor: { rgb: isActive ? "ECFDF5" : "FFF1F2" } },
+          alignment: { horizontal: "center", vertical: "center" },
+          border: borderThin,
+        };
+
+        return [
+          { v: r.sl, t: "n", s: cellStyle("center") },
+          { v: r.name, s: { ...cellStyle("left"), font: { bold: true, sz: 10, color: { rgb: "0F172A" } } } },
+          { v: r.sectionName, s: cellStyle("center") },
+          { v: r.students, t: "n", s: cellStyle("center") },
+          { v: r.subjects, t: "n", s: cellStyle("center") },
+          { v: r.statusLabel, s: statusStyle },
+        ];
+      }),
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
+    ];
+    ws["!rows"] = [
+      { hpt: 28 },
+      { hpt: 20 },
+      { hpt: 8 },
+      { hpt: 26 },
+      ...rows.map(() => ({ hpt: 22 })),
+    ];
+
+    const minWidths = [6, 22, 16, 12, 12, 12];
+    const maxWidths = [8, 36, 26, 16, 16, 16];
+    const rawValues = rows.map((r) => [
+      String(r.sl),
+      r.name,
+      r.sectionName,
+      String(r.students),
+      String(r.subjects),
+      r.statusLabel,
+    ]);
+    ws["!cols"] = headers.map((header, colIdx) => {
+      const longestCell = rawValues.reduce(
+        (maxLen, row) => Math.max(maxLen, String(row[colIdx] || "").length),
+        header.length
+      );
+      const width = Math.min(maxWidths[colIdx], Math.max(minWidths[colIdx], longestCell + 3));
+      return { wch: width };
+    });
+
+    const lastColLetter = XLSX.utils.encode_col(totalCols - 1);
+    ws["!autofilter"] = { ref: `A4:${lastColLetter}${4 + rows.length}` };
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Classes");
+    const dateStr = new Date().toISOString().split("T")[0];
+    XLSX.writeFile(wb, `Class_List_${dateStr}.xlsx`);
+    toast.success("Excel file downloaded");
+  };
+
+  const handleExportCSV = () => {
+    if (!filteredClasses.length) {
+      toast.error("No class records available to export");
+      return;
+    }
+
+    const rows = buildClassExportRows(filteredClasses);
+    exportToCSV({
+      filename: "Class_List",
+      headers: ["SL", "Class Name", "Section", "Students", "Subjects", "Status"],
+      rows: rows.map((r) => [
+        r.sl,
+        r.name,
+        r.sectionName,
+        r.students,
+        r.subjects,
+        r.statusLabel,
+      ]),
+    });
+    toast.success("CSV file downloaded");
+  };
 
   return (
     <div className=" animate-in fade-in duration-500 ">
       {/* Header */}
       <div className="flex items-center justify-between mb-5 w-full">
-        <div>
+
+
+
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <Layers className="w-8 h-8 text-[#1C7D5A]" />
             Class Name
           </h1>
-          <p className=" text-[14px] text-slate-500 font-bold mt-1">
-            Manage academic class Name
-          </p>
-        </div>
+        </button>
 
         <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
           <div className="flex items-center gap-3 w-full md:w-auto">
@@ -174,13 +388,21 @@ const ClassList = () => {
             </div>
 
           </div>
-          <button
-            onClick={openAddModal}
-            className="px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer flex items-center gap-2 whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            Add Class
-          </button>
+          <div className="flex items-center gap-3 w-full md:w-auto">
+            <ExportMenu
+              disabled={loading || filteredClasses.length === 0}
+              onExportPDF={handleExportPDF}
+              onExportExcel={handleExportExcel}
+              onExportCSV={handleExportCSV}
+            />
+            <button
+              onClick={openAddModal}
+              className="px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer flex items-center gap-2 whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              Add Class
+            </button>
+          </div>
         </div>
       </div>
 

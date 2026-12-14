@@ -11,7 +11,8 @@ import {
   ClipboardList,
   Download,
   AlertCircle,
-  Eye
+  Eye,
+  ArrowLeft
 } from "lucide-react";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
@@ -360,15 +361,15 @@ const ClassSyllabus = () => {
     <div className="animate-in fade-in duration-500">
       {/* Header */}
       <div className="flex items-center justify-between mb-5 w-full">
-        <div>
-          <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <ClipboardList className="w-8 h-8 text-[#1C7D5A]" />
-            Class Syllabus
-          </h1>
-          <p className=" text-[14px] text-slate-500 font-bold mt-1">
-            Manage academic class syllabus
-          </p>
-        </div>
+
+
+        <button
+          type="button"
+          className="flex items-center gap-2 text-[18px] font-semibold"
+        >
+          <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
+          Class Syllabus
+        </button>
 
         <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
           <div className="relative w-full md:w-auto">
