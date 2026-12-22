@@ -342,7 +342,7 @@ const ParentList = () => {
               অভিভাবক ব্যবস্থাপনা
             </h1>
             <p className="text-xs sm:text-sm text-emerald-50/85 max-w-xl leading-relaxed">
-              পরিবারের তথ্য, সংযুক্ত শিক্ষার্থী, NID ডকুমেন্ট ও পোর্টাল অ্যাকাউন্ট — সবকিছু এক জায়গায়, নিরাপদ ও দ্রুত।
+              পরিবারের তথ্য, সংযুক্ত শিক্ষার্থী — সবকিছু এক জায়গায়, নিরাপদ ও দ্রুত।
             </p>
           </div>
 
@@ -376,9 +376,8 @@ const ParentList = () => {
               key={card.key}
               type="button"
               onClick={() => handleStatClick(card.key)}
-              className={`text-left bg-white rounded-xl border border-slate-100 border-t-[3px] ${card.topBorder} px-5 py-4 shadow-[0_6px_18px_-10px_rgba(15,23,42,0.12)] hover:shadow-md transition-all cursor-pointer ${
-                card.activeRing && card.key !== "all" ? "ring-2 ring-[#1C7D5A]/30" : ""
-              }`}
+              className={`text-left bg-white rounded-xl border border-slate-100 border-t-[3px] ${card.topBorder} px-5 py-4 shadow-[0_6px_18px_-10px_rgba(15,23,42,0.12)] hover:shadow-md transition-all cursor-pointer ${card.activeRing && card.key !== "all" ? "ring-2 ring-[#1C7D5A]/30" : ""
+                }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -639,11 +638,10 @@ const ParentList = () => {
 
                       <td className="px-4 py-3.5 whitespace-nowrap text-center">
                         <span
-                          className={`inline-flex items-center px-3 py-1 rounded-full text-[11px] font-extrabold ${
-                            hasAccount
+                          className={`inline-flex items-center px-3 py-1 rounded-full text-[11px] font-extrabold ${hasAccount
                               ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
                               : "bg-slate-100 text-slate-500 border border-slate-200/70"
-                          }`}
+                            }`}
                         >
                           {hasAccount ? "সক্রিয়" : "নেই"}
                         </span>
@@ -665,9 +663,8 @@ const ParentList = () => {
                         {openMenuId === pid && (
                           <div
                             onClick={(e) => e.stopPropagation()}
-                            className={`absolute right-4 ${
-                              openUp ? "bottom-12" : "top-12"
-                            } z-50 w-44 rounded-xl bg-white border border-slate-100 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.22)] py-1.5 text-left animate-in fade-in zoom-in-95 duration-150`}
+                            className={`absolute right-4 ${openUp ? "bottom-12" : "top-12"
+                              } z-50 w-44 rounded-xl bg-white border border-slate-100 shadow-[0_14px_34px_-10px_rgba(15,23,42,0.22)] py-1.5 text-left animate-in fade-in zoom-in-95 duration-150`}
                           >
                             <button
                               type="button"
@@ -765,11 +762,10 @@ const ParentList = () => {
                     key={key}
                     type="button"
                     onClick={() => setDraftFilterMode(key)}
-                    className={`px-3.5 py-2.5 rounded-xl border text-xs font-extrabold transition-all cursor-pointer text-left ${
-                      draftFilterMode === key
+                    className={`px-3.5 py-2.5 rounded-xl border text-xs font-extrabold transition-all cursor-pointer text-left ${draftFilterMode === key
                         ? "bg-[#e8f5f0] border-[#1C7D5A] text-[#123628]"
                         : "bg-white border-slate-200 text-slate-600 hover:border-[#1C7D5A]/40"
-                    }`}
+                      }`}
                   >
                     {label}
                   </button>
@@ -945,7 +941,7 @@ const ParentFormModal = ({ parent = null, onClose, onSave, title, saving }) => {
           guardianNID: p.guardianNID || "",
         });
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         if (active) setLoadingDetail(false);
       });

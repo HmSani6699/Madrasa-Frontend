@@ -70,13 +70,13 @@ export const adminNavigation = [
   },
   {
     name: "Employee",
+    path: "/admin/employee/list",
     icon: Briefcase,
-    children: [
-      { name: "Employee List", path: "/admin/employee/list", icon: Users },
-      { name: "Add New Employee", path: "/admin/employee/create", icon: UserPlus },
-      { name: "Add Designation", path: "/admin/employee/designation", icon: Award },
-      { name: "Salary Setup", path: "/admin/employee/salary-setup", icon: DollarSign },
-    ],
+  },
+  {
+    name: "Salary Payment",
+    path: "/admin/employee/salary",
+    icon: Banknote,
   },
   {
     name: "Attendance",

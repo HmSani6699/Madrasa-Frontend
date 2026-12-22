@@ -47,6 +47,7 @@
     "parent_list": "Parent List",
 
     "employee": "Employee",
+    "salary_payment": "Salary Payment",
     "add_new_employee": "Add New Employee",
     "employee_list": "Employee List",
     "add_department": "Add Department",

@@ -27,6 +27,13 @@ const portalService = {
     return response.data;
   },
 
+  getStudentFinancialHistory: async (id, params = {}) => {
+    const response = await axiosInstance.get(`${endpoints.portal.studentData(id)}/financial-history`, {
+      params,
+    });
+    return response.data;
+  },
+
   getSmsBalance: async () => {
     const response = await axiosInstance.get(endpoints.portal.smsBalance);
     return response.data;

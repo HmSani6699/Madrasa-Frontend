@@ -154,6 +154,7 @@ import IncomeEntry from "../Pages/Accounting/IncomeEntry";
 import ExpenseEntry from "../Pages/Accounting/ExpenseEntry";
 import PortalLayout from "../layouts/PortalLayout";
 import SalarySetup from "../Pages/Admin/SalarySetup";
+import SalaryManagement from "../Pages/Admin/SalaryManagement";
 
 
 
@@ -240,6 +241,9 @@ const flattenRoutes = (navItems) => {
       }
       if (item.path === "/admin/employee/salary-setup") {
         element = <SalarySetup />;
+      }
+      if (item.path === "/admin/employee/salary") {
+        element = <SalaryManagement />;
       }
 
       if (item.path === "/admin/employee/deactive") {
@@ -763,6 +767,26 @@ const router = createBrowserRouter([
               {
                 path: "/admin/student/profile/:id",
                 element: <StudentProfile />,
+              },
+              {
+                path: "/admin/employee/create",
+                element: <CreateEmployee />,
+              },
+              {
+                path: "/admin/employee/designation",
+                element: <DesignationList />,
+              },
+              {
+                path: "/admin/employee/department",
+                element: <DepartmentList />,
+              },
+              {
+                path: "/admin/employee/salary-setup",
+                element: <SalarySetup />,
+              },
+              {
+                path: "/admin/employee/deactive",
+                element: <DeactivatedEmployeeList />,
               },
               ...adminRoutes,
             ],

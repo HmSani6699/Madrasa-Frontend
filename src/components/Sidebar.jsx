@@ -103,12 +103,27 @@ const SidebarItem = ({ item, level = 0 }) => {
     (location.pathname.startsWith("/admin/student/") ||
       location.pathname.startsWith("/admin/admission"));
 
+  const isEmployeeMgmtSubRoute =
+    item.path === "/admin/employee/list" &&
+    (location.pathname.startsWith("/admin/employee/create") ||
+      location.pathname.startsWith("/admin/employee/designation") ||
+      location.pathname.startsWith("/admin/employee/department") ||
+      location.pathname.startsWith("/admin/employee/deactive"));
+
+  const isSalarySubRoute =
+    item.path === "/admin/employee/salary" &&
+    (location.pathname === "/admin/employee/salary" ||
+      location.pathname.startsWith("/admin/employee/salary-setup"));
+
+  const isCustomActive =
+    isStudentMgmtSubRoute || isEmployeeMgmtSubRoute || isSalarySubRoute;
+
   return (
     <NavLink
       to={item.path}
       end
       className={({ isActive }) => {
-        const active = isActive || isStudentMgmtSubRoute;
+        const active = isActive || isCustomActive;
         return `flex items-center gap-[8px] px-3 py-[6px] rounded-[8px] transition-all duration-200 group text-[14px] ${active
           ? "bg-[#2a4a3e] text-[#eab339] font-semibold"
           : level > 0
@@ -118,7 +133,7 @@ const SidebarItem = ({ item, level = 0 }) => {
       }}
     >
       {({ isActive }) => {
-        const active = isActive || isStudentMgmtSubRoute;
+        const active = isActive || isCustomActive;
         return (
         <>
           {item.icon ? (
@@ -177,8 +192,8 @@ const Sidebar = ({ isMobileOpen, closeMobile }) => {
 
   const adminLinks = [
     { title: "Main", links: adminNavigation.slice(0, 1) },
-    { title: "Academic", links: adminNavigation.slice(1, 10) },
-    { title: "Management", links: adminNavigation.slice(10) }
+    { title: "Academic", links: adminNavigation.slice(1, 11) },
+    { title: "Management", links: adminNavigation.slice(11) }
   ];
 
   const teacherLinks = [
