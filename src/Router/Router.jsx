@@ -56,6 +56,8 @@ import DepartmentList from "../Pages/Admin/DepartmentList";
 import DesignationList from "../Pages/Admin/DesignationList";
 import DeactivatedEmployeeList from "../Pages/Admin/DeactivatedEmployeeList";
 import CreateEmployee from "../Pages/Admin/CreateEmployee";
+import AttendanceDashboard from "../Pages/Admin/AttendanceDashboard";
+import TakeAttendance from "../Pages/Admin/TakeAttendance";
 import StudentAttendance from "../Pages/Admin/StudentAttendance";
 import EmployeeAttendance from "../Pages/Admin/EmployeeAttendance";
 import ExamAttendance from "../Pages/Admin/ExamAttendance";
@@ -248,6 +250,9 @@ const flattenRoutes = (navItems) => {
 
       if (item.path === "/admin/employee/deactive") {
         element = <DeactivatedEmployeeList />;
+      }
+      if (item.path === "/admin/attendance") {
+        element = <AttendanceDashboard />;
       }
       if (item.path === "/admin/attendance/student") {
         element = <StudentAttendance />;
@@ -787,6 +792,34 @@ const router = createBrowserRouter([
               {
                 path: "/admin/employee/deactive",
                 element: <DeactivatedEmployeeList />,
+              },
+              {
+                path: "/admin/attendance/take",
+                element: <TakeAttendance />,
+              },
+              {
+                path: "/admin/attendance/student",
+                element: <TakeAttendance defaultMode="manual" defaultManualType="student" />,
+              },
+              {
+                path: "/admin/attendance/employee",
+                element: <TakeAttendance defaultMode="manual" defaultManualType="staff" />,
+              },
+              {
+                path: "/admin/attendance/exam",
+                element: <TakeAttendance defaultMode="manual" defaultManualType="exam" />,
+              },
+              {
+                path: "/admin/attendance/report/student",
+                element: <StudentAttendanceReport />,
+              },
+              {
+                path: "/admin/attendance/report/staff",
+                element: <StaffAttendanceReport />,
+              },
+              {
+                path: "/admin/attendance/report/exam",
+                element: <ExamAttendanceReport />,
               },
               ...adminRoutes,
             ],

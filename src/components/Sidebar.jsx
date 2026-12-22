@@ -115,8 +115,15 @@ const SidebarItem = ({ item, level = 0 }) => {
     (location.pathname === "/admin/employee/salary" ||
       location.pathname.startsWith("/admin/employee/salary-setup"));
 
+  const isAttendanceSubRoute =
+    item.path === "/admin/attendance" &&
+    location.pathname.startsWith("/admin/attendance");
+
   const isCustomActive =
-    isStudentMgmtSubRoute || isEmployeeMgmtSubRoute || isSalarySubRoute;
+    isStudentMgmtSubRoute ||
+    isEmployeeMgmtSubRoute ||
+    isSalarySubRoute ||
+    isAttendanceSubRoute;
 
   return (
     <NavLink

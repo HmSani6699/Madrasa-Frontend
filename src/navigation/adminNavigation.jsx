@@ -80,39 +80,8 @@ export const adminNavigation = [
   },
   {
     name: "Attendance",
+    path: "/admin/attendance",
     icon: CalendarCheck,
-    children: [
-      {
-        name: "Mark Attendance",
-        icon: UserCheck,
-        children: [
-          { name: "Student", path: "/admin/attendance/student", icon: User },
-          { name: "Employee", path: "/admin/attendance/employee", icon: Briefcase },
-          { name: "Exam", path: "/admin/attendance/exam", icon: GraduationCap },
-        ],
-      },
-      {
-        name: "Attendance Report",
-        icon: FileBarChart,
-        children: [
-          {
-            name: "Student Attendance Report",
-            path: "/admin/attendance/report/student",
-            icon: FilePieChart,
-          },
-          {
-            name: "Staff Attendance Report",
-            path: "/admin/attendance/report/staff",
-            icon: FilePieChart,
-          },
-          {
-            name: "Exam Attendant Report",
-            path: "/admin/attendance/report/exam",
-            icon: FilePieChart,
-          },
-        ],
-      },
-    ],
   },
   {
     name: "Academic",
