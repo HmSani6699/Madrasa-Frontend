@@ -745,6 +745,22 @@ const router = createBrowserRouter([
                 element: <Navigate to="/admin/settings/sms" replace />,
               },
               {
+                path: "/admin/admission/create",
+                element: <CreateAdmission />,
+              },
+              {
+                path: "/admin/admissions/online",
+                element: <OnlineAdmissionList />,
+              },
+              {
+                path: "/admin/admission/report",
+                element: <AdmissionReports />,
+              },
+              {
+                path: "/admin/student/deactive",
+                element: <DeactivatedStudentList />,
+              },
+              {
                 path: "/admin/student/profile/:id",
                 element: <StudentProfile />,
               },

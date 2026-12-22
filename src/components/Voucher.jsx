@@ -1,15 +1,42 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Printer, X, Receipt, QrCode, Globe, Phone } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../context/AuthContext';
+import { usePortalSettings } from '../context/PortalSettingsContext';
 import logo from '/mlogo.jpg';
 
 const Voucher = ({ 
   data, 
   onClose, 
-  madrasaName = "পাকুন্ডা ইসলামিয়া মাদ্রাসা ও এতিমখানা", 
-  address = "পাকুন্ডা, সোনামুড়ী, নারায়ণগঞ্জ" 
+  madrasaName, 
+  address 
 }) => {
   const { t } = useTranslation();
+  const { currentMadrasa } = useAuth();
+  const { settings } = usePortalSettings();
+  const [bannerFailed, setBannerFailed] = useState(false);
+  const resolvedBanner =
+    (!bannerFailed && (settings?.branding?.headerBanner || currentMadrasa?.headerBanner)) || '';
+  const resolvedMadrasaName =
+    madrasaName ||
+    settings?.branding?.name ||
+    settings?.profile?.institutionName ||
+    currentMadrasa?.name ||
+    "মাদ্রাসা ও এতিমখানা";
+  const resolvedAddress =
+    address ||
+    settings?.contact?.address ||
+    settings?.profile?.address ||
+    currentMadrasa?.address ||
+    "";
+  const resolvedArabicName =
+    settings?.branding?.arabicName || currentMadrasa?.arabicName || "";
+  const resolvedLogo =
+    (settings?.branding?.logo && settings.branding.logo !== "/portal/school.png"
+      ? settings.branding.logo
+      : "") ||
+    currentMadrasa?.logo ||
+    logo;
   const isBangla = t('fee_report.multiple_view') === "মাল্টিপল ভিউ";
   const hasItems = data?.feeDetails && data.feeDetails.length > 0;
   const isVoided = Boolean(data?.isVoided || data?.status === 'Voided');
@@ -186,27 +213,39 @@ const Voucher = ({
             `}</style>
 
             {/* Institutional Header */}
-            <div className="flex justify-between items-start border-b-[3px] border-[#164366] pb-2 mb-2 relative z-10">
-              <div className="flex items-center gap-4 sm:gap-6">
-                {/* Logo Circle */}
-                <div className="w-20 h-20 sm:w-24 sm:h-24 flex flex-col items-center justify-center overflow-hidden shrink-0">
-                  <img src={logo} alt="Madrasa Logo" className="w-full h-full object-contain" />
+            <div className="flex justify-between items-center border-b-[3px] border-[#164366] pb-3 mb-2 relative z-10 min-h-[100px]">
+              {resolvedBanner ? (
+                <div className="flex-1 min-w-0 pr-24 flex items-center justify-center">
+                  <img
+                    src={resolvedBanner}
+                    alt={resolvedMadrasaName}
+                    className="max-h-[96px] w-auto max-w-full object-contain mx-auto block"
+                    onError={() => setBannerFailed(true)}
+                  />
                 </div>
-                <div className="text-center pt-1">
-                  <h1 className="text-[22px] sm:text-[26px] leading-none font-arabic font-bold text-[#164366] mb-1">
-                    الْمَدْرَسَةُ الْإِسْلَامِيَّةُ وَدَارُ الْأَيْتَامِ بِنَاكُونْدَا
-                  </h1>
-                  <h2 className="text-xl sm:text-2xl font-black text-slate-800 mb-0.5">
-                    {madrasaName}
-                  </h2>
-                  <p className="text-[12px] sm:text-[13px] font-bold text-slate-700">
-                    {address},
-                  </p>
-                  <p className="text-[12px] sm:text-[13px] font-bold text-slate-700">
-                    স্থাপিত : ২০০০ খ্রি
-                  </p>
+              ) : (
+                <div className="flex items-center gap-4 sm:gap-6 pr-24">
+                  {/* Logo Circle */}
+                  <div className="w-20 h-20 sm:w-24 sm:h-24 flex flex-col items-center justify-center overflow-hidden shrink-0">
+                    <img src={resolvedLogo} alt="Madrasa Logo" className="w-full h-full object-contain" />
+                  </div>
+                  <div className="text-center pt-1">
+                    {resolvedArabicName && (
+                      <h1 className="text-[22px] sm:text-[26px] leading-none font-arabic font-bold text-[#164366] mb-1">
+                        {resolvedArabicName}
+                      </h1>
+                    )}
+                    <h2 className="text-xl sm:text-2xl font-black text-slate-800 mb-0.5">
+                      {resolvedMadrasaName}
+                    </h2>
+                    {resolvedAddress && (
+                      <p className="text-[12px] sm:text-[13px] font-bold text-slate-700">
+                        {resolvedAddress}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Right Ribbon Badge */}
               <div className="absolute right-0 top-[-10px]">

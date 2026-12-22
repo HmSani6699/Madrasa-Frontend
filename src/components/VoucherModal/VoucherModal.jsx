@@ -75,6 +75,11 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
         fallbackLogo;
 
     const safeLogo = useSafeImageSrc(rawLogo) || fallbackLogo;
+    const rawHeaderBanner =
+        activeMadrasa?.headerBanner ||
+        settings?.branding?.headerBanner ||
+        '';
+    const safeHeaderBanner = useSafeImageSrc(rawHeaderBanner);
     const rawAdminSig =
         activeMadrasa?.adminSignature ||
         settings?.profile?.adminSignature ||
@@ -409,43 +414,53 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
 
                             <div className="p-8 flex-1 flex flex-col relative z-10">
                                 {/* Institutional Header */}
-                                <div className="flex justify-between items-start border-b-[3px] border-[#1C7D5A] pb-4 mb-3 relative">
-                                    <div className="flex items-center gap-5 pr-28">
-                                        <div className="w-22 h-22 rounded-xl border-2 border-[#1C7D5A] bg-[#e8f5f0] flex items-center justify-center overflow-hidden shrink-0 p-1.5">
-                                            {safeLogo ? (
-                                                <img
-                                                    src={safeLogo}
-                                                    alt={branding.name}
-                                                    className="w-full h-full object-contain"
-                                                />
-                                            ) : (
-                                                <Building2 className="w-9 h-9 text-[#1C7D5A]" />
-                                            )}
+                                <div className="flex justify-between items-center border-b-[3px] border-[#1C7D5A] pb-4 mb-3 relative min-h-[106px]">
+                                    {safeHeaderBanner ? (
+                                        <div className="flex-1 min-w-0 pr-28 flex items-center justify-center">
+                                            <img
+                                                src={safeHeaderBanner}
+                                                alt={branding.name}
+                                                className="max-h-[104px] w-auto max-w-full object-contain mx-auto block"
+                                            />
                                         </div>
-                                        <div className="pt-1">
-                                            {branding.arabicName && (
-                                                <h1
-                                                    dir="rtl"
-                                                    className="text-[24px] leading-snug font-arabic font-bold text-[#1C7D5A] mb-0.5"
-                                                >
-                                                    {branding.arabicName}
-                                                </h1>
-                                            )}
-                                            <h2 className="text-[22px] font-black text-[#123628] leading-tight mb-0.5">
-                                                {branding.name}
-                                            </h2>
-                                            {branding.address && (
-                                                <p className="text-[12.5px] font-bold text-slate-600">
-                                                    {branding.address}
-                                                </p>
-                                            )}
-                                            {branding.established && (
-                                                <p className="text-[12px] font-bold text-slate-500">
-                                                    স্থাপিত : {branding.established}
-                                                </p>
-                                            )}
+                                    ) : (
+                                        <div className="flex items-center gap-5 pr-28">
+                                            <div className="w-22 h-22 rounded-xl border-2 border-[#1C7D5A] bg-[#e8f5f0] flex items-center justify-center overflow-hidden shrink-0 p-1.5">
+                                                {safeLogo ? (
+                                                    <img
+                                                        src={safeLogo}
+                                                        alt={branding.name}
+                                                        className="w-full h-full object-contain"
+                                                    />
+                                                ) : (
+                                                    <Building2 className="w-9 h-9 text-[#1C7D5A]" />
+                                                )}
+                                            </div>
+                                            <div className="pt-1">
+                                                {branding.arabicName && (
+                                                    <h1
+                                                        dir="rtl"
+                                                        className="text-[24px] leading-snug font-arabic font-bold text-[#1C7D5A] mb-0.5"
+                                                    >
+                                                        {branding.arabicName}
+                                                    </h1>
+                                                )}
+                                                <h2 className="text-[22px] font-black text-[#123628] leading-tight mb-0.5">
+                                                    {branding.name}
+                                                </h2>
+                                                {branding.address && (
+                                                    <p className="text-[12.5px] font-bold text-slate-600">
+                                                        {branding.address}
+                                                    </p>
+                                                )}
+                                                {branding.established && (
+                                                    <p className="text-[12px] font-bold text-slate-500">
+                                                        স্থাপিত : {branding.established}
+                                                    </p>
+                                                )}
+                                            </div>
                                         </div>
-                                    </div>
+                                    )}
 
                                     <div className="absolute right-0 top-[-32px]">
                                         <div className="bg-[#1C7D5A] text-white w-[94px] pt-6 pb-8 flex flex-col items-center justify-center relative clip-voucher-badge shadow-md border-t-4 border-[#EAB33C]">

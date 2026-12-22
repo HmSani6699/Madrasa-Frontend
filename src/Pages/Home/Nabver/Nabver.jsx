@@ -187,7 +187,7 @@ const Nabver = ({ onOpenDemoModal }) => {
                                     <button
                                         type="button"
                                         onClick={() => setProfileDropdownOpen((prev) => !prev)}
-                                        className="flex items-center gap-2 p-1 sm:px-2.5 sm:py-1.5 rounded-full hover:bg-emerald-50/80 border border-emerald-200/60 bg-emerald-50/30 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1C7D5A]/20"
+                                        className="flex items-center gap-2 cursor-pointer"
                                         aria-expanded={profileDropdownOpen}
                                         aria-haspopup="true"
                                     >

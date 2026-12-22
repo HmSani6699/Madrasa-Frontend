@@ -78,6 +78,8 @@ const ViewMadrasaModal = ({ isOpen, onClose, madrasa }) => {
     sub.staffLimit !== undefined ? sub.staffLimit : 10;
 
   const studentCount = madrasa.students || 0;
+  const statusLower = String(madrasa.status || "active").toLowerCase();
+  const statusLabel = statusLower.charAt(0).toUpperCase() + statusLower.slice(1);
   const teacherCount = madrasa.teachers || 0;
   const staffCount = madrasa.staff || 0;
 
@@ -108,19 +110,21 @@ const ViewMadrasaModal = ({ isOpen, onClose, madrasa }) => {
             <div className="flex flex-wrap items-center gap-2 mt-1">
               <span
                 className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                  madrasa.status === "Active"
+                  statusLower === "active"
                     ? "bg-emerald-50 text-emerald-700 border-emerald-100"
-                    : madrasa.status === "Suspended"
-                      ? "bg-amber-50 text-amber-700 border-amber-100"
-                      : "bg-rose-50 text-rose-700 border-rose-100"
+                    : statusLower === "trial"
+                      ? "bg-indigo-50 text-indigo-700 border-indigo-100"
+                      : statusLower === "suspended"
+                        ? "bg-amber-50 text-amber-700 border-amber-100"
+                        : "bg-rose-50 text-rose-700 border-rose-100"
                 }`}
               >
-                {madrasa.status === "Active" ? (
+                {statusLower === "active" || statusLower === "trial" ? (
                   <ShieldCheck className="w-3 h-3" />
                 ) : (
                   <ShieldAlert className="w-3 h-3" />
                 )}
-                {madrasa.status}
+                {statusLabel}
               </span>
               <span className="text-gray-300">|</span>
               <span className="text-sm text-gray-500 flex items-center gap-1">

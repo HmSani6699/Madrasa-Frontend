@@ -25,42 +25,36 @@ import { formatBDT, formatBnNumber } from "../../components/mohtamimDashboard/fo
 const QUICK_ACTIONS = [
   {
     label: "ফি আদায়",
-    hint: "নতুন রসিদ তৈরি",
     to: "/admin/accounting/fees/collect",
     icon: Wallet,
     iconWrap: "bg-[#1C7D5A] text-white",
   },
   {
     label: "ছাত্র ভর্তি",
-    hint: "নতুন শিক্ষার্থী নিবন্ধন",
     to: "/admin/admission/create",
     icon: UserPlus,
     iconWrap: "bg-[#EAB33C] text-[#123628]",
   },
   {
     label: "দৈনিক হাজিরা",
-    hint: "আজকের উপস্থিতি",
     to: "/admin/attendance/student",
     icon: UserCheck,
     iconWrap: "bg-[#1C7D5A] text-white",
   },
   {
     label: "এসএমএস ও নোটিশ",
-    hint: "অভিভাবক বার্তা",
     to: "/admin/sms-portal",
     icon: MessageSquare,
     iconWrap: "bg-[#123628] text-[#EAB33C]",
   },
   {
     label: "আর্থিক রিপোর্ট",
-    hint: "আয়-ব্যয় হিসাব",
     to: "/admin/accounting/report/income-expense",
     icon: FileBarChart,
     iconWrap: "bg-[#EAB33C] text-[#123628]",
   },
   {
     label: "প্রতিষ্ঠান সেটিংস",
-    hint: "মাদ্রাসা প্রোফাইল",
     to: "/admin/settings/profile",
     icon: Settings,
     iconWrap: "bg-[#123628] text-[#EAB33C]",
@@ -75,23 +69,8 @@ const AdminDashboard = () => {
   const [errorMsg, setErrorMsg] = useState("");
   const [data, setData] = useState(null);
 
-  const sub = currentMadrasa?.subscription || {};
-  const nextBillingDate = sub.nextBillingDate;
-  const madrasaStatus = currentMadrasa?.status || "Active";
-
-  let daysLeft = null;
-  let showBillingWarning = false;
-
-  if (nextBillingDate && madrasaStatus === "Active") {
-    const dueDate = new Date(nextBillingDate);
-    const today = new Date();
-    dueDate.setHours(0, 0, 0, 0);
-    today.setHours(0, 0, 0, 0);
-    daysLeft = Math.ceil((dueDate - today) / (1000 * 60 * 60 * 24));
-    if (daysLeft >= 0 && daysLeft <= 5) {
-      showBillingWarning = true;
-    }
-  }
+  // Authoritative billing banner computed strictly on Backend API (zero frontend date math)
+  const billingBanner = currentMadrasa?.billingBanner || null;
 
   const fetchDashboard = useCallback(
     async (isManualRefresh = false) => {
@@ -135,32 +114,38 @@ const AdminDashboard = () => {
 
   return (
     <div className="space-y-6 pb-10 animate-in fade-in duration-500">
-      {/* SaaS Subscription Expiry Warning */}
-      {showBillingWarning && (
-        <div className="relative overflow-hidden bg-gradient-to-r from-[#123628] via-[#174a37] to-[#123628] text-white p-4 sm:p-5 rounded-2xl shadow-lg shadow-[#123628]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-[#EAB33C]/45">
-          <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#EAB33C]" />
+      {/* SaaS Subscription Expiry / Payment Window / Trial Banner (100% Backend-driven) */}
+      {billingBanner?.visible && (
+        <div
+          className={`relative overflow-hidden text-white p-4 sm:p-5 rounded-2xl shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4 border ${billingBanner.severity === "danger"
+              ? "bg-gradient-to-r from-rose-900 via-rose-800 to-rose-900 border-rose-400/50 shadow-rose-900/20"
+              : billingBanner.severity === "warning"
+                ? "bg-gradient-to-r from-amber-900 via-[#5c3d0c] to-amber-900 border-[#EAB33C]/60 shadow-amber-900/20"
+                : "bg-gradient-to-r from-[#123628] via-[#174a37] to-[#123628] border-[#EAB33C]/45 shadow-[#123628]/15"
+            }`}
+        >
+          <div
+            className={`absolute left-0 top-0 bottom-0 w-1.5 ${billingBanner.severity === "danger" ? "bg-rose-400" : "bg-[#EAB33C]"
+              }`}
+          />
           <div className="flex items-center gap-3.5 pl-1">
-            <div className="p-2.5 bg-[#EAB33C]/15 border border-[#EAB33C]/35 rounded-xl shrink-0">
+            <div className="p-2.5 bg-white/10 border border-white/20 rounded-xl shrink-0">
               <Bell className="w-5 h-5 text-[#EAB33C] animate-bounce" />
             </div>
             <div>
-              <p className="font-bold text-sm sm:text-base text-[#fef8eb]">
-                সাবস্ক্রিপশন মেয়াদ শেষের সতর্কতা!
+              <p className="font-bold text-sm sm:text-base text-white">
+                {billingBanner.title}
               </p>
-              <p className="text-xs text-[#e8f5f0]/90 mt-0.5">
-                আপনার মাদ্রাসার সাবস্ক্রিপশন মেয়াদের আর মাত্র{" "}
-                <span className="font-extrabold text-[#EAB33C] underline">
-                  {formatBnNumber(daysLeft)} দিন
-                </span>{" "}
-                বাকি আছে। সাময়িক বন্ধ হওয়া এড়াতে সময়মতো বিল পরিশোধ করুন।
+              <p className="text-xs text-white/90 mt-0.5">
+                {billingBanner.message}
               </p>
             </div>
           </div>
           <Link
-            to="/admin/settings/subscription"
+            to={billingBanner.ctaTo || "/admin/settings/subscription"}
             className="shrink-0 bg-[#EAB33C] hover:bg-[#f2c256] text-[#123628] px-4 py-2 rounded-xl text-xs font-extrabold shadow-md text-center transition-colors"
           >
-            শেষ তারিখ: {new Date(nextBillingDate).toLocaleDateString("bn-BD")}
+            {billingBanner.dateLabel || billingBanner.ctaLabel}
           </Link>
         </div>
       )}
@@ -223,7 +208,7 @@ const AdminDashboard = () => {
             <div className="flex flex-wrap items-center gap-2 pt-1.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-[#e8f5f0]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#EAB33C]" />
-                অবস্থা: {madrasaStatus === "Active" ? "সক্রিয়" : madrasaStatus}
+                অবস্থা: {currentMadrasa?.billingState?.stageLabelBn || currentMadrasa?.status || "সক্রিয়"}
               </span>
 
               {meta.pendingOnlineAdmissions > 0 && (

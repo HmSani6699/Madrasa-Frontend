@@ -35,6 +35,7 @@
     "education_secretary": "Education Secretary",
 
     "admission": "Admission",
+    "student_management": "Student Management",
     "create_admission": "Create Admission",
     "online_admission": "Online Admission",
 
@@ -62,6 +63,10 @@
     "exam_attendant_report": "Exam Attendant Report",
 
     "department_section": "Department & Section",
+    "class_list": "Class List",
+    "section_list": "Section List",
+    "subject_type": "Subject Type",
+    "class_subject_assign": "Class & Subject Assign",
     "assign_class_teacher": "Assign Class Teacher",
     "class_teacher": "Class Teacher",
     "subject": "Subject",

@@ -938,7 +938,7 @@ const ClassSchedule = () => {
 
   // Standardized Print / PDF / Excel / CSV Exports
   const buildMatrixExportData = () => {
-    const className = selectedClassObj?.name || "Class";
+    const className = selectedClassObj?.name || "ক্লাস";
     const sectionName = selectedSectionObj?.name || "";
     const headers = [
       "দিন / সময়",
@@ -1111,7 +1111,7 @@ const ClassSchedule = () => {
       `শ্রেণি: ${className}`,
       ...(sectionName ? [`শাখা: ${sectionName}`] : []),
       `${toBengaliDigits(stats.periodCount)} পিরিয়ড`,
-      `তারিখ: ${new Date().toLocaleDateString("en-GB")}`,
+      `তারিখ: ${new Date().toLocaleDateString("bn-BD")}`,
     ].join("  •  ");
 
     const aoa = [
@@ -1163,10 +1163,10 @@ const ClassSchedule = () => {
     ws["!autofilter"] = { ref: `A4:${lastColLetter}${4 + rows.length}` };
 
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Class Routine");
+    XLSX.utils.book_append_sheet(wb, ws, "ক্লাস রুটিন");
     const dateStr = new Date().toISOString().split("T")[0];
     XLSX.writeFile(wb, `Class_Routine_${className}_${dateStr}.xlsx`);
-    toast.success("Excel file downloaded");
+    toast.success("এক্সেল ফাইল ডাউনলোড হয়েছে");
   };
 
   const handleExportCSV = () => {
@@ -1181,7 +1181,7 @@ const ClassSchedule = () => {
       headers: headers.map((h) => h.replace(/\n/g, " ")),
       rows: rows.map((r) => r.map((cell) => String(cell).replace(/\n/g, " - "))),
     });
-    toast.success("CSV file downloaded");
+    toast.success("সিএসভি ফাইল ডাউনলোড হয়েছে");
   };
 
   const selectedCellTeacherConflict = useMemo(() => {
@@ -1249,6 +1249,11 @@ const ClassSchedule = () => {
             onExportPDF={handlePrintOrExportPDF}
             onExportExcel={handleExportExcel}
             onExportCSV={handleExportCSV}
+            label="এক্সপোর্ট"
+            pdfLabel="পিডিএফ এক্সপোর্ট"
+            preparingLabel="প্রস্তুত হচ্ছে..."
+            excelLabel="এক্সেল এক্সপোর্ট"
+            csvLabel="সিএসভি এক্সপোর্ট"
           />
 
           {/* Filter Dropdown Button */}
@@ -1273,21 +1278,7 @@ const ClassSchedule = () => {
 
             {isFilterOpen && (
               <div className="absolute right-0 mt-2 w-[310px] sm:w-[340px] bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-4 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-                <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-                  <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-[#1C7D5A]/10 text-[#1C7D5A] flex items-center justify-center">
-                      <Filter className="w-3.5 h-3.5" />
-                    </span>
-                    <span className="text-sm font-black text-slate-800">রুটিন ফিল্টার</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsFilterOpen(false)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
+
 
                 <div className="space-y-3">
                   <div>
@@ -1297,7 +1288,7 @@ const ClassSchedule = () => {
                     <select
                       value={filterClassId}
                       onChange={(e) => handleFilterClassChange(e.target.value)}
-                      className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15 cursor-pointer"
+                      className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-[8px] text-sm font-bold text-slate-800 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15 cursor-pointer"
                     >
                       <option value="">-- শ্রেণি নির্বাচন করুন --</option>
                       {classes.map((c) => (
@@ -1316,7 +1307,7 @@ const ClassSchedule = () => {
                       value={filterSectionId}
                       onChange={(e) => setFilterSectionId(e.target.value)}
                       disabled={!filterClassId || filterClassSections.length === 0}
-                      className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15 cursor-pointer disabled:opacity-60"
+                      className="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-[8px] text-sm font-bold text-slate-800 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15 cursor-pointer disabled:opacity-60"
                     >
                       {filterClassSections.length === 0 ? (
                         <option value="">সাধারণ (শাখা নেই)</option>
@@ -1330,7 +1321,7 @@ const ClassSchedule = () => {
                     </select>
                   </div>
 
-                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer select-none">
+                  <label className="flex items-center justify-between p-2.5 rounded-[8px] bg-slate-50 border border-slate-200/80 cursor-pointer select-none">
                     <span className="text-xs font-bold text-slate-700">শুক্রবার রুটিনে দেখান</span>
                     <input
                       type="checkbox"
@@ -1366,62 +1357,6 @@ const ClassSchedule = () => {
 
       {/* Main Weekly Matrix Grid Card */}
       <div className="bg-white rounded-[4px] border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-[#123628]/[0.03] via-[#1C7D5A]/[0.05] to-transparent flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-base md:text-lg font-black text-slate-800">
-              {selectedClassObj?.name || "শ্রেণি"}
-              {selectedSectionObj?.name ? ` — ${selectedSectionObj.name}` : ""}
-            </h2>
-            {selectedClassId && (
-              <>
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#1C7D5A]/10 text-[#1C7D5A] border border-[#1C7D5A]/20">
-                  {toBengaliDigits(stats.assignedCount)} / {toBengaliDigits(stats.totalSlots)} ক্লাস নির্ধারিত
-                </span>
-                <button
-                  type="button"
-                  onClick={openPeriodManager}
-                  className="text-xs font-bold px-2.5 py-1 rounded-full bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Clock className="w-3.5 h-3.5 text-[#1C7D5A]" />
-                  {toBengaliDigits(stats.periodCount)} পিরিয়ড • {toBengaliDigits(stats.breakCount)} বিরতি
-                </button>
-              </>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsAutoGenModalOpen(true)}
-              disabled={!selectedClassId}
-              className="px-3 py-1.5 rounded-lg bg-[#1C7D5A]/10 hover:bg-[#1C7D5A]/20 text-[#123628] border border-[#1C7D5A]/20 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#1C7D5A]" />
-              অটো-জেনারেট
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsClearModalOpen(true)}
-              disabled={!selectedClassId || stats.assignedCount === 0}
-              className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/70 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              ক্লিয়ার
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrintOrExportPDF}
-              disabled={!selectedClassId}
-              className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-            >
-              <Printer className="w-3.5 h-3.5 text-slate-500" />
-              প্রিন্ট
-            </button>
-          </div>
-        </div>
-
         {loading ? (
           <div className="flex flex-col items-center justify-center py-24">
             <Loader2 className="w-10 h-10 text-[#1C7D5A] animate-spin mb-3" />
@@ -1605,7 +1540,7 @@ const ClassSchedule = () => {
             <div>
               <label className="text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 text-[#1C7D5A]" />
+
                   বিষয় <span className="text-rose-500">*</span>
                 </span>
                 {!isClassFilteredSubjects && subjects.length > 0 && (
@@ -1618,7 +1553,7 @@ const ClassSchedule = () => {
                 required
                 value={cellModal.subjectId}
                 onChange={(e) => setCellModal((prev) => ({ ...prev, subjectId: e.target.value }))}
-                className="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15"
+                className="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-[8px] text-sm font-bold text-slate-800 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15"
               >
                 <option value="">-- বিষয় নির্বাচন করুন --</option>
                 {classSubjects.map((sub) => (
@@ -1631,14 +1566,14 @@ const ClassSchedule = () => {
 
             <div>
               <label className="text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-[#1C7D5A]" />
+
                 শিক্ষক <span className="text-rose-500">*</span>
               </label>
               <select
                 required
                 value={cellModal.teacherId}
                 onChange={(e) => setCellModal((prev) => ({ ...prev, teacherId: e.target.value }))}
-                className="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15"
+                className="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-[8px] text-sm font-bold text-slate-800 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15"
               >
                 <option value="">-- শিক্ষক নির্বাচন করুন --</option>
                 {teachers.map((t) => {
@@ -1674,7 +1609,7 @@ const ClassSchedule = () => {
                 placeholder="যেমন: ১০১"
                 value={cellModal.roomNumber}
                 onChange={(e) => setCellModal((prev) => ({ ...prev, roomNumber: e.target.value }))}
-                className="w-full h-10 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15"
+                className="w-full h-10 px-3.5 bg-slate-50 border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-800 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15"
               />
             </div>
 
@@ -1743,14 +1678,14 @@ const ClassSchedule = () => {
               <button
                 type="button"
                 onClick={() => setCellModal((prev) => ({ ...prev, open: false }))}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-bold transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-[8px] bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-bold transition-colors cursor-pointer"
               >
                 বাতিল
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 rounded-xl bg-[#1C7D5A] hover:bg-[#123628] text-white text-sm font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer disabled:opacity-60"
+                className="px-5 py-2 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-sm font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer disabled:opacity-60"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 সংরক্ষণ করুন
@@ -1785,7 +1720,7 @@ const ClassSchedule = () => {
             {draftSlots.map((slot, idx) => (
               <div
                 key={slot.id}
-                className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition-colors"
+                className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-3 rounded-[8px] border border-slate-200 bg-white hover:border-slate-300 transition-colors"
               >
                 <span className="w-6 text-center text-xs font-bold text-slate-400 shrink-0 hidden sm:inline-block">
                   {toBengaliDigits(idx + 1)}
@@ -1889,7 +1824,7 @@ const ClassSchedule = () => {
               <button
                 type="button"
                 onClick={() => handleAddPeriodRow(false)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 hover:border-[#1C7D5A] hover:text-[#1C7D5A] bg-white text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer"
+                className="px-3.5 py-2 rounded-[8px] border border-slate-200 hover:border-[#1C7D5A] hover:text-[#1C7D5A] bg-white text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 পিরিয়ড যোগ
@@ -1898,7 +1833,7 @@ const ClassSchedule = () => {
               <button
                 type="button"
                 onClick={() => handleAddPeriodRow(true)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 hover:border-amber-500 hover:text-amber-700 bg-white text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer"
+                className="px-3.5 py-2 rounded-[8px] border border-slate-200 hover:border-amber-500 hover:text-amber-700 bg-white text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 বিরতি যোগ
@@ -1907,7 +1842,7 @@ const ClassSchedule = () => {
               <button
                 type="button"
                 onClick={handleResetDefaultPeriods}
-                className="px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="px-3 py-2 rounded-[8px] text-xs font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 ডিফল্টে ফিরুন
               </button>
@@ -1917,7 +1852,7 @@ const ClassSchedule = () => {
               type="button"
               onClick={handleSavePeriods}
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-[#1C7D5A] hover:bg-[#123628] text-white text-sm font-bold flex items-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-60"
+              className="px-5 py-2.5 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-sm font-bold flex items-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-60"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
               সম্পন্ন

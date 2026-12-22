@@ -30,16 +30,20 @@ import jsPDF from "jspdf";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
 import { useAuth } from "../../context/AuthContext";
+import { usePortalSettings } from "../../context/PortalSettingsContext";
 import PayslipPrintModal from "../../components/PayslipPrintModal";
 import {
   exportToCSV,
   printHtmlReport,
   formatBDT,
-  escapeHtml
+  escapeHtml,
+  buildPrintBrandingHeaderHtml,
+  PRINT_BRANDING_CSS,
 } from "../../utils/reportExport";
 
 const MonthlyPayroll = () => {
   const { currentMadrasa } = useAuth();
+  const { settings } = usePortalSettings();
   const currentDate = new Date();
   const [selectedMonth, setSelectedMonth] = useState(currentDate.getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(currentDate.getFullYear());
@@ -584,9 +588,18 @@ const MonthlyPayroll = () => {
     container.style.cssText =
       "position:fixed;left:-10000px;top:0;width:1080px;background:#ffffff;padding:28px;color:#1e293b;font-family:'Segoe UI',Tahoma,Arial,sans-serif;z-index:-1;";
 
-    const madrasaName = escapeHtml(currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা");
-    const madrasaAddress = escapeHtml(currentMadrasa?.address || "");
-    const madrasaPhone = escapeHtml(currentMadrasa?.phone || "");
+    const madrasaName = currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা";
+    const madrasaAddress = currentMadrasa?.address || "";
+    const madrasaPhone = currentMadrasa?.phone || "";
+    const headerBanner = settings?.branding?.headerBanner || currentMadrasa?.headerBanner || "";
+    const brandingHeaderHtml = buildPrintBrandingHeaderHtml({
+      title: "মাসিক পে-রোল শিট (Monthly Payroll)",
+      madrasaName,
+      madrasaAddress,
+      madrasaPhone,
+      logo: currentMadrasa?.logo,
+      headerBanner,
+    });
 
     const rowsHtml = filteredRecords
       .map((rec, idx) => {
@@ -612,16 +625,8 @@ const MonthlyPayroll = () => {
       .join("");
 
     container.innerHTML = `
-      <div style="text-align:center;border-bottom:2px solid #1C7D5A;padding-bottom:10px;margin-bottom:12px;">
-        <h1 style="margin:0;font-size:20px;font-weight:800;color:#0f172a;">${madrasaName}</h1>
-        ${madrasaAddress || madrasaPhone
-        ? `<div style="font-size:11px;color:#475569;margin-top:3px;">${madrasaAddress}${madrasaAddress && madrasaPhone ? " • " : ""}${madrasaPhone ? `ফোন: ${madrasaPhone}` : ""}</div>`
-        : ""
-      }
-        <div style="display:inline-block;background:#1C7D5A;color:#ffffff;padding:4px 14px;border-radius:999px;font-size:12px;font-weight:700;margin-top:6px;">
-          মাসিক পে-রোল শিট (Monthly Payroll)
-        </div>
-      </div>
+      <style>${PRINT_BRANDING_CSS}</style>
+      ${brandingHeaderHtml}
       <div style="display:flex;justify-content:space-between;font-size:11px;color:#475569;margin-bottom:12px;">
         <span>মাস: ${escapeHtml(monthLabel)}, ${escapeHtml(selectedYear)} • স্ট্যাটাস: ${escapeHtml(statusLabel)}</span>
         <span>তারিখ: ${escapeHtml(new Date().toLocaleDateString("bn-BD"))}</span>
@@ -683,6 +688,18 @@ const MonthlyPayroll = () => {
     document.body.appendChild(container);
     setExportingPdf(true);
     try {
+      const imgs = Array.from(container.querySelectorAll("img"));
+      await Promise.all(
+        imgs.map((img) =>
+          img.complete
+            ? Promise.resolve()
+            : new Promise((resolve) => {
+                img.addEventListener("load", resolve, { once: true });
+                img.addEventListener("error", resolve, { once: true });
+                setTimeout(resolve, 2000);
+              })
+        )
+      );
       const dataUrl = await toPng(container, {
         pixelRatio: 2,
         backgroundColor: "#ffffff"

@@ -11,6 +11,10 @@ const ExportMenu = ({
   disabled = false,
   pdfLoading = false,
   label = "Export",
+  pdfLabel = "Export PDF",
+  preparingLabel = "Preparing...",
+  excelLabel = "Export Excel",
+  csvLabel = "Export CSV",
   className = "",
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -52,14 +56,13 @@ const ExportMenu = ({
         disabled={disabled}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className="px-4 py-2 bg-white border border-slate-200 text-slate-700 hover:border-[#1C7D5A] hover:text-[#1C7D5A] rounded-[8px] font-semibold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
+        className="px-4 py-2 bg-white  text-slate-700 hover:border-[#1C7D5A] hover:text-[#1C7D5A] rounded-[8px] font-semibold flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
       >
         <Download className="w-4 h-4 text-[#1C7D5A]" />
         <span>{label}</span>
         <ChevronDown
-          className={`w-4 h-4 transition-transform duration-200 ${
-            isOpen ? "rotate-180" : ""
-          }`}
+          className={`w-4 h-4 transition-transform duration-200 ${isOpen ? "rotate-180" : ""
+            }`}
         />
       </button>
 
@@ -78,7 +81,7 @@ const ExportMenu = ({
             >
               <span className="flex items-center gap-2.5">
                 <Printer className="w-4 h-4 text-rose-500" />
-                {pdfLoading ? "Preparing..." : "Export PDF"}
+                {pdfLoading ? preparingLabel : pdfLabel}
               </span>
               <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
                 .pdf
@@ -94,7 +97,7 @@ const ExportMenu = ({
             >
               <span className="flex items-center gap-2.5">
                 <FileSpreadsheet className="w-4 h-4 text-[#1C7D5A]" />
-                Export Excel
+                {excelLabel}
               </span>
               <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
                 .xlsx
@@ -110,7 +113,7 @@ const ExportMenu = ({
             >
               <span className="flex items-center gap-2.5">
                 <Download className="w-4 h-4 text-blue-600" />
-                Export CSV
+                {csvLabel}
               </span>
               <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
                 .csv

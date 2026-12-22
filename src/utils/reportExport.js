@@ -27,7 +27,7 @@ export const setPrintBrandingDefaults = (settings = {}, currentMadrasa = null) =
     madrasaAddress: contact.address || profile.address || madrasa?.address || "",
     madrasaPhone: contact.phone || profile.phone || madrasa?.phone || "",
     logo: logo && logo !== "/portal/school.png" ? logo : "",
-    headerBanner: branding.headerBanner || "",
+    headerBanner: branding.headerBanner || madrasa?.headerBanner || "",
   };
 };
 
@@ -133,9 +133,9 @@ export const buildPrintBrandingHeaderHtml = ({
 };
 
 export const PRINT_BRANDING_CSS = `
-  .header { text-align: center; border-bottom: 2px solid #1C7D5A; padding-bottom: 10px; margin-bottom: 14px; }
-  .header-banner-wrap { margin-bottom: 8px; display: flex; flex-direction: column; align-items: center; }
-  .header-banner { max-height: 92px; width: auto; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
+  .header { text-align: center; border-bottom: 2px solid #1C7D5A; padding-bottom: 10px; margin-bottom: 12px; }
+  .header-banner-wrap { margin-bottom: 6px; display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .header-banner { width: auto; max-width: 100%; max-height: 96px; object-fit: contain; display: block; margin: 0 auto; }
   .header-branding { display: inline-flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 6px; }
   .header-logo { width: 58px; height: 58px; object-fit: contain; flex-shrink: 0; }
   .header-text { text-align: center; }
@@ -144,6 +144,12 @@ export const PRINT_BRANDING_CSS = `
   .header .eng-name { font-size: 12px; font-weight: 700; color: #334155; margin-top: 1px; }
   .header .addr { margin: 3px 0 4px; font-size: 11px; color: #475569; }
   .header .report-title { display: inline-block; background: #1C7D5A; color: #fff; padding: 4px 14px; border-radius: 999px; font-weight: 700; font-size: 12px; margin-top: 4px; }
+  table.print-page-frame { width: 100% !important; border-collapse: collapse !important; border: none !important; margin: 0 !important; table-layout: auto !important; }
+  table.print-page-frame > thead { display: table-header-group !important; }
+  table.print-page-frame > thead > tr { background: transparent !important; page-break-inside: auto !important; break-inside: auto !important; }
+  table.print-page-frame > thead > tr > th.print-repeat-header-cell { border: none !important; padding: 0 0 6px 0 !important; background: #ffffff !important; font-weight: normal !important; text-align: center !important; color: inherit !important; }
+  table.print-page-frame > tbody > tr { background: transparent !important; page-break-inside: auto !important; break-inside: auto !important; }
+  table.print-page-frame > tbody > tr > td.print-page-body { border: none !important; padding: 0 !important; background: transparent !important; vertical-align: top !important; }
 `;
 
 export const printDocumentWithWait = (html, delayFallbackMs = 1500) => {
@@ -264,35 +270,51 @@ export const printHtmlReport = ({
         <title>${escapeHtml(title)}</title>
         <style>
           @page { size: A4 ${orientation === "portrait" ? "portrait" : "landscape"}; margin: 12mm; }
-          body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; color: #1e293b; margin: 0; padding: 0; font-size: 12px; }
+          body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; color: #1e293b; margin: 0; padding: 0; font-size: 12px; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           ${PRINT_BRANDING_CSS}
           .meta { display: flex; justify-content: space-between; font-size: 11px; color: #64748b; margin-bottom: 12px; }
           .summary-grid { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
           .summary-box { flex: 1; min-width: 140px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; background: #f8fafc; }
           .summary-label { font-size: 10px; color: #64748b; font-weight: 700; text-transform: uppercase; }
           .summary-val { font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 2px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 6px; }
-          th { background: #e8f3ef; color: #0f172a; font-weight: 700; padding: 8px 10px; border: 1px solid #cbd5e1; font-size: 11px; }
-          td { padding: 7px 10px; border: 1px solid #e2e8f0; font-size: 11px; }
-          tr:nth-child(even) td { background: #f8fafc; }
+          table.report-data-table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+          table.report-data-table thead { display: table-header-group; }
+          table.report-data-table tr { page-break-inside: avoid; break-inside: avoid; }
+          table.report-data-table th { background: #e8f3ef; color: #0f172a; font-weight: 700; padding: 8px 10px; border: 1px solid #cbd5e1; font-size: 11px; }
+          table.report-data-table td { padding: 7px 10px; border: 1px solid #e2e8f0; font-size: 11px; }
+          table.report-data-table tr:nth-child(even) td { background: #f8fafc; }
           .footer { margin-top: 18px; display: flex; justify-content: space-between; font-size: 10px; color: #64748b; border-top: 1px dashed #cbd5e1; padding-top: 8px; }
         </style>
       </head>
       <body>
-        ${brandingHeaderHtml}
-        <div class="meta">
-          <span>${escapeHtml(subtitle)}</span>
-          <span>প্রিন্ট তারিখ: ${new Date().toLocaleDateString("bn-BD")}</span>
-        </div>
-        ${summaryHtml}
-        <table>
-          <thead>${headerHtml}</thead>
-          <tbody>${bodyHtml}</tbody>
+        <table class="print-page-frame">
+          <thead>
+            <tr>
+              <th class="print-repeat-header-cell">
+                ${brandingHeaderHtml}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="print-page-body">
+                <div class="meta">
+                  <span>${escapeHtml(subtitle)}</span>
+                  <span>প্রিন্ট তারিখ: ${new Date().toLocaleDateString("bn-BD")}</span>
+                </div>
+                ${summaryHtml}
+                <table class="report-data-table">
+                  <thead>${headerHtml}</thead>
+                  <tbody>${bodyHtml}</tbody>
+                </table>
+                <div class="footer">
+                  <span>মোট রেকর্ড: ${rows.length} টি</span>
+                  <span>${escapeHtml(signatureLabel)}: ______________________</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
         </table>
-        <div class="footer">
-          <span>মোট রেকর্ড: ${rows.length} টি</span>
-          <span>${escapeHtml(signatureLabel)}: ______________________</span>
-        </div>
       </body>
     </html>
   `;
@@ -421,16 +443,30 @@ const buildA4PortraitAttendanceShell = ({
         </style>
       </head>
       <body>
-        ${brandingHeaderHtml}
-        <div class="filter-bar">
-          <span>${filterBarLeft}</span>
-          <span>${escapeHtml(totalLabel)}: <strong>${escapeHtml(totalCount)}</strong> &bull; Print Date: ${escapeHtml(new Date().toLocaleDateString("en-GB"))}</span>
-        </div>
-        ${tableHtml}
-        <div class="print-footer">
-          <span>${escapeHtml(footerLeftText)}</span>
-          <span>${escapeHtml(footerRightText)}</span>
-        </div>
+        <table class="print-page-frame">
+          <thead>
+            <tr>
+              <th class="print-repeat-header-cell">
+                ${brandingHeaderHtml}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="print-page-body">
+                <div class="filter-bar">
+                  <span>${filterBarLeft}</span>
+                  <span>${escapeHtml(totalLabel)}: <strong>${escapeHtml(totalCount)}</strong> &bull; Print Date: ${escapeHtml(new Date().toLocaleDateString("en-GB"))}</span>
+                </div>
+                ${tableHtml}
+                <div class="print-footer">
+                  <span>${escapeHtml(footerLeftText)}</span>
+                  <span>${escapeHtml(footerRightText)}</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </body>
     </html>
   `;
@@ -1268,47 +1304,61 @@ export const printSalarySetupReport = ({
         </style>
       </head>
       <body>
-        ${brandingHeaderHtml}
-        <div class="meta">
-          <span>${escapeHtml(subtitle)}</span>
-          <span>প্রিন্ট তারিখ: ${new Date().toLocaleDateString("bn-BD")}</span>
-        </div>
-        ${summaryHtml}
-        <table>
+        <table class="print-page-frame">
           <thead>
             <tr>
-              <th style="text-align:center;">#</th>
-              <th style="text-align:left;">কর্মীর তথ্য (Staff Info)</th>
-              <th style="text-align:center;">বিভাগ</th>
-              <th style="text-align:right;">মূল বেতন</th>
-              <th style="text-align:right;">বাড়ি ভাড়া</th>
-              <th style="text-align:right;">চিকিৎসা</th>
-              <th style="text-align:right;">যাতায়াত</th>
-              <th style="text-align:right;">অন্যান্য</th>
-              <th style="text-align:right;">সর্বমোট বেতন</th>
-              <th style="text-align:center;">স্ট্যাটাস</th>
+              <th class="print-repeat-header-cell">
+                ${brandingHeaderHtml}
+              </th>
             </tr>
           </thead>
           <tbody>
-            ${rowsHtml}
-          </tbody>
-          <tfoot>
             <tr>
-              <td colspan="3" style="text-align:left;">সর্বমোট (${rows.length} জন)</td>
-              <td class="num-td">${escapeHtml(formatBDT(totals.basic || 0))}</td>
-              <td class="num-td">${escapeHtml(formatBDT(totals.house || 0))}</td>
-              <td class="num-td">${escapeHtml(formatBDT(totals.medical || 0))}</td>
-              <td class="num-td">${escapeHtml(formatBDT(totals.transport || 0))}</td>
-              <td class="num-td">${escapeHtml(formatBDT(totals.other || 0))}</td>
-              <td class="num-td" style="color:#1C7D5A;">${escapeHtml(formatBDT(totals.gross || 0))}</td>
-              <td class="center-td">-</td>
+              <td class="print-page-body">
+                <div class="meta">
+                  <span>${escapeHtml(subtitle)}</span>
+                  <span>প্রিন্ট তারিখ: ${new Date().toLocaleDateString("bn-BD")}</span>
+                </div>
+                ${summaryHtml}
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="text-align:center;">#</th>
+                      <th style="text-align:left;">কর্মীর তথ্য (Staff Info)</th>
+                      <th style="text-align:center;">বিভাগ</th>
+                      <th style="text-align:right;">মূল বেতন</th>
+                      <th style="text-align:right;">বাড়ি ভাড়া</th>
+                      <th style="text-align:right;">চিকিৎসা</th>
+                      <th style="text-align:right;">যাতায়াত</th>
+                      <th style="text-align:right;">অন্যান্য</th>
+                      <th style="text-align:right;">সর্বমোট বেতন</th>
+                      <th style="text-align:center;">স্ট্যাটাস</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rowsHtml}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colspan="3" style="text-align:left;">সর্বমোট (${rows.length} জন)</td>
+                      <td class="num-td">${escapeHtml(formatBDT(totals.basic || 0))}</td>
+                      <td class="num-td">${escapeHtml(formatBDT(totals.house || 0))}</td>
+                      <td class="num-td">${escapeHtml(formatBDT(totals.medical || 0))}</td>
+                      <td class="num-td">${escapeHtml(formatBDT(totals.transport || 0))}</td>
+                      <td class="num-td">${escapeHtml(formatBDT(totals.other || 0))}</td>
+                      <td class="num-td" style="color:#1C7D5A;">${escapeHtml(formatBDT(totals.gross || 0))}</td>
+                      <td class="center-td">-</td>
+                    </tr>
+                  </tfoot>
+                </table>
+                <div class="footer">
+                  <span>${escapeHtml(footerLeftText)}${footerRightText ? ` • ${escapeHtml(footerRightText)}` : ""}</span>
+                  <span>${escapeHtml(signatureLabel)}: ______________________</span>
+                </div>
+              </td>
             </tr>
-          </tfoot>
+          </tbody>
         </table>
-        <div class="footer">
-          <span>${escapeHtml(footerLeftText)}${footerRightText ? ` • ${escapeHtml(footerRightText)}` : ""}</span>
-          <span>${escapeHtml(signatureLabel)}: ______________________</span>
-        </div>
       </body>
     </html>
   `;

@@ -59,21 +59,14 @@ export const adminNavigation = [
     icon: LayoutDashboard,
   },
   {
-    name: "Admission",
-    icon: UserPlus,
-    children: [
-      { name: "Student List", path: "/admin/student/list", icon: Users },
-      { name: "Create Admission", path: "/admin/admission/create", icon: UserPlus },
-      { name: "Online Admission", path: "/admin/admissions/online", icon: Globe },
-      { name: "Admission Report", path: "/admin/admission/report", icon: FileText },
-    ],
+    name: "Student Management",
+    path: "/admin/student/list",
+    icon: GraduationCap,
   },
   {
     name: "Parents",
+    path: "/admin/parents/list",
     icon: Contact,
-    children: [
-      { name: "Parent List", path: "/admin/parents/list", icon: Users },
-    ],
   },
   {
     name: "Employee",

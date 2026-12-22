@@ -16,6 +16,7 @@ import SelectInputField from "../../components/SelectInputField";
 import ExportMenu from "../../components/ExportMenu";
 import { useAuth } from "../../context/AuthContext";
 import { exportToCSV, printHtmlReport } from "../../utils/reportExport";
+import { toBanglaDigits } from "../../components/PrintStudio/printPresets";
 
 const SubjectTypeList = () => {
   const { currentMadrasa } = useAuth();
@@ -51,7 +52,7 @@ const SubjectTypeList = () => {
       }
     } catch (err) {
       console.error("Error fetching subject types:", err);
-      toast.error("Failed to fetch subject types");
+      toast.error("বিষয়ের ধরন লোড করতে সমস্যা হয়েছে");
     } finally {
       setLoading(false);
     }
@@ -90,13 +91,13 @@ const SubjectTypeList = () => {
       if (modalType === "add") {
         const response = await axiosInstance.post("/subject-types/v1", formData);
         if (response.data.success) {
-          toast.success("Subject type added successfully!");
+          toast.success("বিষয়ের ধরন সফলভাবে যোগ করা হয়েছে!");
           fetchSubjects();
         }
       } else {
         const response = await axiosInstance.put(`/subject-types/v1/${selectedSubject._id}`, formData);
         if (response.data.success) {
-          toast.success("Subject type updated successfully!");
+          toast.success("বিষয়ের ধরন সফলভাবে আপডেট করা হয়েছে!");
           fetchSubjects();
         }
       }
@@ -104,7 +105,7 @@ const SubjectTypeList = () => {
       resetForm();
     } catch (err) {
       console.error("Action error:", err);
-      toast.error("Operation failed");
+      toast.error("কাজটি সম্পন্ন করা যায়নি");
     } finally {
       setLoading(false);
     }
@@ -115,14 +116,14 @@ const SubjectTypeList = () => {
     try {
       const response = await axiosInstance.delete(`/subject-types/v1/${selectedSubject._id}`);
       if (response.data.success) {
-        toast.success("Subject type deleted!");
+        toast.success("বিষয়ের ধরন মুছে ফেলা হয়েছে!");
         fetchSubjects();
       }
       setIsDeleteModalOpen(false);
       setSelectedSubject(null);
     } catch (err) {
       console.error("Delete error:", err);
-      toast.error("Failed to delete");
+      toast.error("মুছে ফেলতে সমস্যা হয়েছে");
     } finally {
       setLoading(false);
     }
@@ -142,9 +143,9 @@ const SubjectTypeList = () => {
       const rawStatus = (sub.status || "").toLowerCase();
       const statusLabel =
         rawStatus === "active"
-          ? "Active"
+          ? "সক্রিয়"
           : rawStatus === "inactive"
-            ? "Inactive"
+            ? "নিষ্ক্রিয়"
             : sub.status || "-";
 
       return {
@@ -165,19 +166,19 @@ const SubjectTypeList = () => {
     ).length;
 
     const subtitleParts = [
-      `Total: ${rows.length}`,
-      `Active: ${activeCount}`,
-      `Inactive: ${inactiveCount}`,
+      `মোট: ${toBanglaDigits(rows.length)}`,
+      `সক্রিয়: ${toBanglaDigits(activeCount)}`,
+      `নিষ্ক্রিয়: ${toBanglaDigits(inactiveCount)}`,
     ];
     if (searchTerm.trim()) {
-      subtitleParts.push(`Search: "${searchTerm.trim()}"`);
+      subtitleParts.push(`অনুসন্ধান: "${searchTerm.trim()}"`);
     }
     return { activeCount, inactiveCount, subtitleParts };
   };
 
   const handleExportPDF = () => {
     if (!subjects.length) {
-      toast.error("No subject type records available to export");
+      toast.error("এক্সপোর্ট করার জন্য কোনো বিষয়ের তথ্য নেই");
       return;
     }
 
@@ -185,39 +186,39 @@ const SubjectTypeList = () => {
     const { activeCount, inactiveCount, subtitleParts } = getSubjectExportMeta(rows);
 
     printHtmlReport({
-      title: "Subject Type List Report",
+      title: "বিষয়ের ধরন তালিকা রিপোর্ট",
       subtitle: subtitleParts.join(" • "),
-      madrasaName: currentMadrasa?.name || "Madrasa Management System",
+      madrasaName: currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা সিস্টেম",
       madrasaAddress: currentMadrasa?.address || "",
       madrasaPhone: currentMadrasa?.phone || "",
       logo: currentMadrasa?.logo || "",
       summaryItems: [
-        { label: "Total Subjects", value: String(rows.length) },
-        { label: "Active", value: String(activeCount) },
-        { label: "Inactive", value: String(inactiveCount) },
+        { label: "মোট বিষয়", value: toBanglaDigits(rows.length) },
+        { label: "সক্রিয়", value: toBanglaDigits(activeCount) },
+        { label: "নিষ্ক্রিয়", value: toBanglaDigits(inactiveCount) },
       ],
       columns: [
-        { label: "SL", align: "center" },
-        { label: "Subject Name", align: "left" },
-        { label: "Code", align: "center" },
-        { label: "Status", align: "center" },
+        { label: "ক্রমিক", align: "center" },
+        { label: "বিষয়ের নাম", align: "left" },
+        { label: "কোড", align: "center" },
+        { label: "অবস্থা", align: "center" },
       ],
-      rows: rows.map((r) => [r.sl, r.name, r.code, r.statusLabel]),
-      signatureLabel: "Authorized Signature",
+      rows: rows.map((r) => [toBanglaDigits(r.sl), r.name, r.code, r.statusLabel]),
+      signatureLabel: "অনুমোদিত স্বাক্ষর",
       orientation: "portrait",
     });
   };
 
   const handleExportExcel = () => {
     if (!subjects.length) {
-      toast.error("No subject type records available to export");
+      toast.error("এক্সপোর্ট করার জন্য কোনো বিষয়ের তথ্য নেই");
       return;
     }
 
     const rows = buildSubjectExportRows(subjects);
     const { subtitleParts } = getSubjectExportMeta(rows);
 
-    const headers = ["SL", "Subject Name", "Code", "Status"];
+    const headers = ["ক্রমিক", "বিষয়ের নাম", "কোড", "অবস্থা"];
     const totalCols = headers.length;
     const borderThin = {
       top: { style: "thin", color: { rgb: "CBD5E1" } },
@@ -244,8 +245,8 @@ const SubjectTypeList = () => {
     };
 
     const aoa = [
-      [{ v: `${currentMadrasa?.name || "Madrasa Management"} — Subject Type List`, s: titleStyle }],
-      [{ v: [`Generated: ${new Date().toLocaleDateString("en-GB")}`, ...subtitleParts].join("  •  "), s: subtitleStyle }],
+      [{ v: `${currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা"} — বিষয়ের ধরন তালিকা`, s: titleStyle }],
+      [{ v: [`তৈরির তারিখ: ${new Date().toLocaleDateString("bn-BD")}`, ...subtitleParts].join("  •  "), s: subtitleStyle }],
       [],
       headers.map((h) => ({ v: h, s: headerStyle })),
       ...rows.map((r, idx) => {
@@ -286,8 +287,8 @@ const SubjectTypeList = () => {
       ...rows.map(() => ({ hpt: 22 })),
     ];
 
-    const minWidths = [6, 26, 16, 14];
-    const maxWidths = [8, 40, 24, 18];
+    const minWidths = [8, 28, 16, 14];
+    const maxWidths = [10, 42, 24, 18];
     const rawValues = rows.map((r) => [
       String(r.sl),
       r.name,
@@ -307,25 +308,25 @@ const SubjectTypeList = () => {
     ws["!autofilter"] = { ref: `A4:${lastColLetter}${4 + rows.length}` };
 
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Subject Types");
+    XLSX.utils.book_append_sheet(wb, ws, "বিষয়ের ধরন");
     const dateStr = new Date().toISOString().split("T")[0];
     XLSX.writeFile(wb, `Subject_Type_List_${dateStr}.xlsx`);
-    toast.success("Excel file downloaded");
+    toast.success("এক্সেল ফাইল ডাউনলোড হয়েছে");
   };
 
   const handleExportCSV = () => {
     if (!subjects.length) {
-      toast.error("No subject type records available to export");
+      toast.error("এক্সপোর্ট করার জন্য কোনো বিষয়ের তথ্য নেই");
       return;
     }
 
     const rows = buildSubjectExportRows(subjects);
     exportToCSV({
       filename: "Subject_Type_List",
-      headers: ["SL", "Subject Name", "Code", "Status"],
+      headers: ["ক্রমিক", "বিষয়ের নাম", "কোড", "অবস্থা"],
       rows: rows.map((r) => [r.sl, r.name, r.code, r.statusLabel]),
     });
-    toast.success("CSV file downloaded");
+    toast.success("সিএসভি ফাইল ডাউনলোড হয়েছে");
   };
 
   return (
@@ -341,7 +342,7 @@ const SubjectTypeList = () => {
         >
           <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            Subject Name
+            বিষয়ের ধরন
           </h1>
         </button>
 
@@ -352,7 +353,7 @@ const SubjectTypeList = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Search by Name or Code..."
+              placeholder="নাম বা কোড দিয়ে খুঁজুন..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 bg-[#fff] border border-slate-200 text-slate-900 rounded-[8px] outline-none focus:ring-0.5 focus:ring-blue-500 transition-all"
@@ -364,13 +365,18 @@ const SubjectTypeList = () => {
               onExportPDF={handleExportPDF}
               onExportExcel={handleExportExcel}
               onExportCSV={handleExportCSV}
+              label="এক্সপোর্ট"
+              pdfLabel="পিডিএফ এক্সপোর্ট"
+              preparingLabel="প্রস্তুত হচ্ছে..."
+              excelLabel="এক্সেল এক্সপোর্ট"
+              csvLabel="সিএসভি এক্সপোর্ট"
             />
             <button
               onClick={openAddModal}
               className="w-full md:w-auto px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
-              Add Subject Name
+              নতুন বিষয় যোগ করুন
             </button>
           </div>
         </div>
@@ -381,14 +387,14 @@ const SubjectTypeList = () => {
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center py-20">
             <div className="w-12 h-12 border-4 border-[#1C7D5A] border-t-transparent rounded-full animate-spin mb-4"></div>
-            <p className="text-slate-500 font-bold">Loading Subject Types...</p>
+            <p className="text-slate-500 font-bold">বিষয়ের ধরন লোড হচ্ছে...</p>
           </div>
         ) : subjects.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-20">
             <div className="w-16 h-16 bg-slate-50 text-slate-400 rounded-full flex items-center justify-center mb-4">
               <Search className="w-8 h-8" />
             </div>
-            <p className="text-slate-500 font-bold">No subject types found</p>
+            <p className="text-slate-500 font-bold">কোনো বিষয়ের ধরন পাওয়া যায়নি</p>
           </div>
         ) : (
           <div className="overflow-x-auto  rounded-[8px]">
@@ -396,16 +402,16 @@ const SubjectTypeList = () => {
               <thead className="bg-[#1C7D5A18]">
                 <tr>
                   <th className="px-10 py-3.5 text-left text-[12px] font-black">
-                    Subject Name
+                    বিষয়ের নাম
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Code
+                    কোড
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Status
+                    অবস্থা
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Action
+                    অ্যাকশন
                   </th>
                 </tr>
               </thead>
@@ -434,17 +440,17 @@ const SubjectTypeList = () => {
                           : "bg-slate-50 border-slate-100 text-slate-400"
                           }`}
                       >
-                        <span className="text-[10px] font-black uppercase tracking-widest">
-                          {sub.status}
+                        <span className="text-[12px] font-bold">
+                          {sub.status === "active" ? "সক্রিয়" : sub.status === "inactive" ? "নিষ্ক্রিয়" : sub.status || "-"}
                         </span>
                       </div>
                     </td>
                     <td>
                       <div className="flex items-center gap-3 justify-center">
-                        <button className="cursor-pointer" onClick={() => openEditModal(sub)}>
+                        <button className="cursor-pointer" onClick={() => openEditModal(sub)} title="সম্পাদনা করুন" aria-label="সম্পাদনা করুন">
                           <SquarePen className="w-4 h-4  text-[#1C7D5A]" />
                         </button>
-                        <button className="cursor-pointer" onClick={() => openDeleteModal(sub)}>
+                        <button className="cursor-pointer" onClick={() => openDeleteModal(sub)} title="মুছে ফেলুন" aria-label="মুছে ফেলুন">
                           <Trash2 className="w-4 h-4 text-red-500" />
                         </button>
                       </div>
@@ -463,11 +469,13 @@ const SubjectTypeList = () => {
           <div className="bg-white rounded-[8px] w-full max-w-lg shadow-[0_32px_64px_-16px_rgba(0,0,0,0.2)] animate-in fade-in zoom-in duration-300 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="p-5 border-b-2 border-slate-50 flex items-center justify-between bg-gradient-to-r from-white to-slate-50/50">
               <h2 className="text-[20px] font-black text-slate-800 tracking-tight">
-                {modalType === "add" ? "Add Subject Type" : "Update Subject Type"}
+                {modalType === "add" ? "নতুন বিষয়ের ধরন যোগ করুন" : "বিষয়ের ধরন আপডেট করুন"}
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
                 className="p-[2px] bg-slate-100 hover:bg-red-500 text-slate-500 hover:text-white rounded-2xl transition-all active:scale-90 cursor-pointer"
+                title="বন্ধ করুন"
+                aria-label="বন্ধ করুন"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -476,20 +484,21 @@ const SubjectTypeList = () => {
             <div className="p-5 ">
               <div className="grid grid-cols-1 gap-4">
                 <InputField
-                  title={'Subject Name'}
-                  placeholder={'Enter subject name'}
+                  title={'বিষয়ের নাম'}
+                  placeholder={'বিষয়ের নাম লিখুন'}
                   value={formData.name}
                   setValue={(val) => setFormData({ ...formData, name: val })}
                 />
                 <InputField
-                  title={'Subject Code'}
-                  placeholder={'Enter subject code'}
+                  title={'বিষয় কোড'}
+                  placeholder={'বিষয় কোড লিখুন'}
                   value={formData.code}
                   setValue={(val) => setFormData({ ...formData, code: val })}
                 />
                 <SelectInputField
-                  title={'Status'}
-                  options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]}
+                  title={'অবস্থা'}
+                  placeholder={'অবস্থা নির্বাচন করুন'}
+                  options={[{ value: "active", label: "সক্রিয়" }, { value: "inactive", label: "নিষ্ক্রিয়" }]}
                   value={formData.status}
                   setValue={(val) => setFormData({ ...formData, status: val })}
                 />
@@ -499,14 +508,14 @@ const SubjectTypeList = () => {
                   onClick={() => setIsModalOpen(false)}
                   className=" px-4 py-2 bg-red-200 text-red-700 rounded-[8px] cursor-pointer"
                 >
-                  Cancel
+                  বাতিল
                 </button>
 
                 <button
                   onClick={handleAction}
                   className=" px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer"
                 >
-                  {modalType === "add" ? "Add Subject Type" : "Update Subject Type"}
+                  {modalType === "add" ? "বিষয়ের ধরন যোগ করুন" : "আপডেট করুন"}
                 </button>
               </div>
             </div>
@@ -525,7 +534,7 @@ const SubjectTypeList = () => {
               </div>
               <div className="space-y-3">
                 <h2 className="text-3xl font-black text-slate-800 tracking-tight">
-                  Are you sure
+                  আপনি কি নিশ্চিত?
                 </h2>
                 <p className="text-sm font-bold text-slate-400 px-6 leading-relaxed">
                   আপনি কি
@@ -539,15 +548,15 @@ const SubjectTypeList = () => {
               <div className="flex flex-col lg:flex-row gap-4 mt-4">
                 <button
                   onClick={() => setIsDeleteModalOpen(false)}
-                  className="w-full py-5 font-black text-slate-400 border border-slate-200 cursor-pointer hover:bg-slate-50 rounded-[8px] transition-all uppercase tracking-widest text-[14px]"
+                  className="w-full py-5 font-black text-slate-400 border border-slate-200 cursor-pointer hover:bg-slate-50 rounded-[8px] transition-all text-[14px]"
                 >
-                  Cancel
+                  বাতিল
                 </button>{" "}
                 <button
                   onClick={handleDelete}
-                  className="w-full py-5 bg-rose-500 text-white font-black cursor-pointer rounded-[8px] shadow-xl shadow-rose-200 hover:bg-rose-600 active:scale-95 transition-all uppercase tracking-widest text-[14px]"
+                  className="w-full py-5 bg-rose-500 text-white font-black cursor-pointer rounded-[8px] shadow-xl shadow-rose-200 hover:bg-rose-600 active:scale-95 transition-all text-[14px]"
                 >
-                  Delete
+                  মুছে ফেলুন
                 </button>
               </div>
             </div>

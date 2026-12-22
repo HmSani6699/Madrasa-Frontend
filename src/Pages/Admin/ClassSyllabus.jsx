@@ -19,6 +19,8 @@ import { toast } from "react-hot-toast";
 import InputField from "../../components/InputField";
 import SelectInputField from "../../components/SelectInputField";
 import RichTextEditor from "../../components/RichTextEditor";
+import { toBanglaDigits } from "../../components/PrintStudio/printPresets";
+import { buildPrintBrandingHeaderHtml, PRINT_BRANDING_CSS } from "../../utils/reportExport";
 
 const ClassSyllabus = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -64,7 +66,7 @@ const ClassSyllabus = () => {
       }
     } catch (err) {
       console.error("Error fetching data:", err);
-      toast.error("Failed to fetch data");
+      toast.error("তথ্য লোড করতে সমস্যা হয়েছে");
     } finally {
       setLoading(false);
     }
@@ -104,15 +106,15 @@ const ClassSyllabus = () => {
 
   const handleAction = async () => {
     if (!formData.class_id) {
-      toast.error("Please select a class");
+      toast.error("দয়া করে একটি ক্লাস নির্বাচন করুন");
       return;
     }
     if (!formData.subject_id) {
-      toast.error("Please select a subject");
+      toast.error("দয়া করে একটি বিষয় নির্বাচন করুন");
       return;
     }
     if (!["active", "inactive"].includes(formData.status)) {
-      toast.error("Please select a valid status");
+      toast.error("দয়া করে একটি সঠিক অবস্থা নির্বাচন করুন");
       return;
     }
 
@@ -120,13 +122,13 @@ const ClassSyllabus = () => {
       if (modalType === "add") {
         const res = await axiosInstance.post("/v1/syllabuses", formData);
         if (res.data.success) {
-          toast.success("Syllabus added successfully!");
+          toast.success("সিলেবাস সফলভাবে যোগ করা হয়েছে!");
           fetchData();
         }
       } else {
         const res = await axiosInstance.put(`/v1/syllabuses/${selectedSyllabus._id}`, formData);
         if (res.data.success) {
-          toast.success("Syllabus updated successfully!");
+          toast.success("সিলেবাস সফলভাবে আপডেট করা হয়েছে!");
           fetchData();
         }
       }
@@ -134,7 +136,7 @@ const ClassSyllabus = () => {
       resetForm();
     } catch (err) {
       console.error("Error saving syllabus:", err);
-      toast.error(err.response?.data?.message || "Failed to save syllabus");
+      toast.error(err.response?.data?.message || "সিলেবাস সংরক্ষণ করতে সমস্যা হয়েছে");
     }
   };
 
@@ -142,28 +144,28 @@ const ClassSyllabus = () => {
     try {
       const res = await axiosInstance.delete(`/v1/syllabuses/${selectedSyllabus._id}`);
       if (res.data.success) {
-        toast.success("Syllabus deleted successfully!");
+        toast.success("সিলেবাস সফলভাবে মুছে ফেলা হয়েছে!");
         fetchData();
       }
       setIsDeleteModalOpen(false);
       setSelectedSyllabus(null);
     } catch (err) {
       console.error("Error deleting syllabus:", err);
-      toast.error("Failed to delete syllabus");
+      toast.error("সিলেবাস মুছে ফেলতে সমস্যা হয়েছে");
     }
   };
 
   const handleDownload = (syllabus) => {
     // Basic download implementation: open a new window with the description (HTML) content
     const win = window.open('', '_blank');
-    const className = classes.find(c => c._id === syllabus.class_id)?.name || "N/A";
-    const subjectName = subjects.find(s => s._id === syllabus.subject_id)?.name || "N/A";
+    const className = classes.find(c => c._id === syllabus.class_id)?.name || "নেই";
+    const subjectName = subjects.find(s => s._id === syllabus.subject_id)?.name || "নেই";
 
     win.document.write(`
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Syllabus - ${className} - ${subjectName}</title>
+          <title>সিলেবাস - ${className} - ${subjectName}</title>
           <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
           <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap" rel="stylesheet">
           <style>
@@ -186,51 +188,7 @@ const ClassSyllabus = () => {
               background-color: white;
               box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
             }
-            .header-container {
-              border-bottom: 3px solid #164366;
-              padding-bottom: 8px;
-              margin-bottom: 24px;
-              text-align: center;
-            }
-            .header-top {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              gap: 8px;
-              margin-bottom: -16px;
-            }
-            .header-top span:first-child {
-              font-size: 25px;
-              font-weight: 700;
-              color: #164366;
-              text-transform: uppercase;
-              white-space: nowrap;
-            }
-            .header-top img {
-              width: 60px;
-              height: 60px;
-              object-fit: contain;
-            }
-            .header-top span:last-child {
-              font-size: 23px;
-              font-family: 'Amiri', serif;
-              font-weight: 700;
-              color: #164366;
-              white-space: nowrap;
-              line-height: 1;
-            }
-            .header-title-bn {
-              font-size: 35px;
-              font-weight: 900;
-              color: #1e293b;
-              margin: 0;
-            }
-            .header-address, .header-estd {
-              font-size: 13px;
-              font-weight: 700;
-              color: #334155;
-              margin: 0;
-            }
+            ${PRINT_BRANDING_CSS}
             .page-title-wrapper {
               text-align: center;
               margin-bottom: 32px;
@@ -297,32 +255,32 @@ const ClassSyllabus = () => {
           </style>
         </head>
         <body>
-          <div class="header-container">
-            <div class="header-top">
-              <span>Pakunda Islamia Madrasa</span>
-              <img src="/mlogo.jpg" alt="Logo" onerror="this.style.display='none'" />
-              <span>الْمَدْرَسَةُ الْإِسْلَامِيَّةُ وَدَارُ الْأَيْتَامِ بِنَاكُونْدَا</span>
-            </div>
-            <h2 class="header-title-bn">পাকুন্ডা ইসলামিয়া মাদ্রাসা ও এতিমখানা</h2>
-            <p class="header-address">পাকুন্ডা, সোনামুড়ী, নারায়ণগঞ্জ,</p>
-            <p class="header-estd">স্থাপিত : ২০০০ খ্রি</p>
-          </div>
-          
-          <div class="page-title-wrapper">
-            <h3 class="page-title">Class Syllabus</h3>
-          </div>
+          <table class="print-page-frame">
+            <thead>
+              <tr>
+                <th class="print-repeat-header-cell">
+                  ${buildPrintBrandingHeaderHtml({ title: "ক্লাস সিলেবাস" })}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="print-page-body">
+                  <div class="meta">
+                    <p>ক্লাস: <span>${className}</span></p>
+                    <p>বিষয়: <span>${subjectName}</span></p>
+                  </div>
 
-          <div class="meta">
-            <p>Class: <span>${className}</span></p>
-            <p>Subject: <span>${subjectName}</span></p>
-          </div>
-
-          <div class="content">
-            ${syllabus.description}
-          </div>
-          <div class="footer">
-            <p>Generated on ${new Date().toLocaleDateString()}</p>
-          </div>
+                  <div class="content">
+                    ${syllabus.description}
+                  </div>
+                  <div class="footer">
+                    <p>তৈরির তারিখ: ${new Date().toLocaleDateString("bn-BD")}</p>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
           <script>
             window.onload = function() { 
               setTimeout(function() { window.print(); }, 500);
@@ -368,7 +326,7 @@ const ClassSyllabus = () => {
           className="flex items-center gap-2 text-[18px] font-semibold"
         >
           <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
-          Class Syllabus
+          ক্লাস সিলেবাস
         </button>
 
         <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
@@ -376,7 +334,7 @@ const ClassSyllabus = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Search by Title..."
+              placeholder="ক্লাস বা বিষয় দিয়ে খুঁজুন..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-10 pr-4 py-2 bg-[#fff] border border-slate-200 text-slate-900 rounded-[8px] outline-none focus:ring-0.5 focus:ring-blue-500 transition-all"
@@ -388,19 +346,21 @@ const ClassSyllabus = () => {
               onClick={() => setIsFilterOpen(!isFilterOpen)}
               className="px-4 py-2 w-full md:w-auto justify-center bg-white border border-slate-200 rounded-[8px] cursor-pointer flex items-center gap-2"
             >
-              <Filter className="h-4 w-4" /> Filter
+              <Filter className="h-4 w-4" /> ফিল্টার
             </button>
             {isFilterOpen && (
               <div className="absolute top-[50px] right-0 z-[100] w-[300px] flex flex-col gap-4 bg-white border border-gray-200 p-4 rounded-[8px] shadow-lg">
                 <SelectInputField
-                  title="Filter by Class"
-                  options={[{ value: "", label: "All Classes" }, ...classes.map(c => ({ value: c._id, label: c.name }))]}
+                  title="ক্লাস অনুযায়ী ফিল্টার"
+                  placeholder="সব ক্লাস"
+                  options={classes.map(c => ({ value: c._id, label: c.name }))}
                   value={filterClassId}
                   setValue={setFilterClassId}
                 />
                 <SelectInputField
-                  title="Filter by Subject"
-                  options={[{ value: "", label: "All Subjects" }, ...subjects.map(s => ({ value: s._id, label: s.name }))]}
+                  title="বিষয় অনুযায়ী ফিল্টার"
+                  placeholder="সব বিষয়"
+                  options={subjects.map(s => ({ value: s._id, label: s.name }))}
                   value={filterSubjectId}
                   setValue={setFilterSubjectId}
                 />
@@ -414,7 +374,7 @@ const ClassSyllabus = () => {
             className="w-full md:w-auto px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
-            Add Syllabus
+            সিলেবাস যোগ করুন
           </button>
         </div>
       </div>
@@ -424,14 +384,14 @@ const ClassSyllabus = () => {
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center py-20">
             <div className="w-12 h-12 border-4 border-[#1C7D5A] border-t-transparent rounded-full animate-spin mb-4"></div>
-            <p className="text-slate-500 font-bold">Loading syllabuses...</p>
+            <p className="text-slate-500 font-bold">সিলেবাস লোড হচ্ছে...</p>
           </div>
         ) : filteredSyllabuses.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-20">
             <div className="w-16 h-16 bg-slate-50 text-slate-400 rounded-full flex items-center justify-center mb-4">
               <Search className="w-8 h-8" />
             </div>
-            <p className="text-slate-500 font-bold">No syllabus data found</p>
+            <p className="text-slate-500 font-bold">কোনো সিলেবাস পাওয়া যায়নি</p>
           </div>
         ) : (
           <div className="overflow-x-auto rounded-[8px]">
@@ -439,19 +399,19 @@ const ClassSyllabus = () => {
               <thead className="bg-[#1C7D5A18]">
                 <tr>
                   <th className="px-10 py-3.5 text-left text-[12px] font-black">
-                    ID
+                    ক্রমিক
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Class
+                    ক্লাস
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Subject
+                    বিষয়
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Status
+                    অবস্থা
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Action
+                    অ্যাকশন
                   </th>
                 </tr>
               </thead>
@@ -463,17 +423,17 @@ const ClassSyllabus = () => {
                   >
                     <td className="px-10 py-3.5 text-left">
 
-                      {i + 1}
+                      {toBanglaDigits(i + 1)}
 
                     </td>
                     <td className="px-10 py-3.5 text-center">
 
-                      {classes.find(c => c._id === syllabus.class_id)?.name || "N/A"}
+                      {classes.find(c => c._id === syllabus.class_id)?.name || "নেই"}
 
                     </td>
                     <td className="px-10 py-3.5 text-center">
                       <span className="px-3 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs font-bold">
-                        {subjects.find(s => s._id === syllabus.subject_id)?.name || "N/A"}
+                        {subjects.find(s => s._id === syllabus.subject_id)?.name || "নেই"}
                       </span>
                     </td>
                     <td className="px-10 py-3.5 text-center">
@@ -483,24 +443,24 @@ const ClassSyllabus = () => {
                           : "bg-slate-50 border-slate-100 text-slate-400"
                           }`}
                       >
-                        <span className="text-[10px] font-black uppercase tracking-widest">
-                          {syllabus.status}
+                        <span className="text-[12px] font-bold">
+                          {syllabus.status === "active" ? "সক্রিয়" : syllabus.status === "inactive" ? "নিষ্ক্রিয়" : syllabus.status || "-"}
                         </span>
                       </div>
                     </td>
                     <td>
                       <div className="flex items-center gap-2 justify-center">
-                        <button className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#1C7D5A]/5 hover:bg-[#1C7D5A]/10 transition-colors cursor-pointer" onClick={() => openViewModal(syllabus)} title="View">
+                        <button className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#1C7D5A]/5 hover:bg-[#1C7D5A]/10 transition-colors cursor-pointer" onClick={() => openViewModal(syllabus)} title="দেখুন" aria-label="দেখুন">
                           <Eye className="w-4 h-4 text-[#1C7D5A]" />
                         </button>
 
-                        <button className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#1C7D5A]/5 hover:bg-[#1C7D5A]/10 transition-colors cursor-pointer" onClick={() => openEditModal(syllabus)} title="Edit">
+                        <button className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#1C7D5A]/5 hover:bg-[#1C7D5A]/10 transition-colors cursor-pointer" onClick={() => openEditModal(syllabus)} title="সম্পাদনা করুন" aria-label="সম্পাদনা করুন">
                           <SquarePen className="w-4 h-4 text-[#1C7D5A]" />
                         </button>
-                        <button className="w-8 h-8 flex items-center justify-center rounded-lg bg-red-50 hover:bg-red-100 transition-colors cursor-pointer" onClick={() => openDeleteModal(syllabus)} title="Delete">
+                        <button className="w-8 h-8 flex items-center justify-center rounded-lg bg-red-50 hover:bg-red-100 transition-colors cursor-pointer" onClick={() => openDeleteModal(syllabus)} title="মুছে ফেলুন" aria-label="মুছে ফেলুন">
                           <Trash2 className="w-4 h-4 text-red-500" />
                         </button>
-                        <button className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#1C7D5A]/5 hover:bg-[#1C7D5A]/10 transition-colors cursor-pointer" onClick={() => handleDownload(syllabus)} title="Download">
+                        <button className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#1C7D5A]/5 hover:bg-[#1C7D5A]/10 transition-colors cursor-pointer" onClick={() => handleDownload(syllabus)} title="ডাউনলোড করুন" aria-label="ডাউনলোড করুন">
                           <Download className="w-4 h-4 text-[#1C7D5A]" />
                         </button>
                       </div>
@@ -519,11 +479,13 @@ const ClassSyllabus = () => {
           <div className="bg-white rounded-[8px] w-full max-w-lg shadow-[0_32px_64px_-16px_rgba(0,0,0,0.2)] animate-in fade-in zoom-in duration-300 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="p-5 border-b-2 border-slate-50 flex items-center justify-between bg-gradient-to-r from-white to-slate-50/50">
               <h2 className="text-[20px] font-black text-slate-800 tracking-tight">
-                {modalType === "add" ? "Add New Syllabus" : "Update Syllabus"}
+                {modalType === "add" ? "নতুন সিলেবাস যোগ করুন" : "সিলেবাস আপডেট করুন"}
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
                 className="p-[2px] bg-slate-100 hover:bg-red-500 text-slate-500 hover:text-white rounded-2xl transition-all active:scale-90 cursor-pointer"
+                title="বন্ধ করুন"
+                aria-label="বন্ধ করুন"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -533,14 +495,16 @@ const ClassSyllabus = () => {
 
               <div className="flex items-center justify-between gap-4 overflow-x-auto">
                 <SelectInputField
-                  title={'Class'}
+                  title={'ক্লাস'}
+                  placeholder={'ক্লাস নির্বাচন করুন'}
                   required
                   options={classes.map(c => ({ value: c._id, label: c.name }))}
                   value={formData.class_id}
                   setValue={(val) => setFormData({ ...formData, class_id: val })}
                 />
                 <SelectInputField
-                  title={'Subject'}
+                  title={'বিষয়'}
+                  placeholder={'বিষয় নির্বাচন করুন'}
                   required
                   options={subjects.map(s => ({ value: s._id, label: s.name }))}
                   value={formData.subject_id}
@@ -549,16 +513,17 @@ const ClassSyllabus = () => {
               </div>
 
               <RichTextEditor
-                title="Description"
+                title="বিবরণ"
                 value={formData.description}
                 setValue={(val) => setFormData({ ...formData, description: val })}
-                placeholder="Enter syllabus description..."
+                placeholder="সিলেবাসের বিবরণ লিখুন..."
               />
 
               <SelectInputField
-                title={'Status'}
+                title={'অবস্থা'}
+                placeholder={'অবস্থা নির্বাচন করুন'}
                 required
-                options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]}
+                options={[{ value: "active", label: "সক্রিয়" }, { value: "inactive", label: "নিষ্ক্রিয়" }]}
                 value={formData.status}
                 setValue={(val) => setFormData({ ...formData, status: val })}
               />
@@ -568,14 +533,14 @@ const ClassSyllabus = () => {
                   onClick={() => setIsModalOpen(false)}
                   className=" px-4 py-2 bg-red-200 text-red-700 rounded-[8px] cursor-pointer"
                 >
-                  Cancel
+                  বাতিল
                 </button>
 
                 <button
                   onClick={handleAction}
                   className=" px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer"
                 >
-                  {modalType === "add" ? "Add Syllabus" : "Update Syllabus"}
+                  {modalType === "add" ? "সিলেবাস যোগ করুন" : "আপডেট করুন"}
                 </button>
               </div>
             </div>
@@ -589,11 +554,13 @@ const ClassSyllabus = () => {
           <div className="bg-white rounded-[8px] w-full max-w-4xl shadow-[0_32px_64px_-16px_rgba(0,0,0,0.2)] animate-in fade-in zoom-in duration-300 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="p-5 border-b-2 border-slate-50 flex items-center justify-between bg-gradient-to-r from-white to-slate-50/50">
               <h2 className="text-[20px] font-black text-slate-800 tracking-tight">
-                View Syllabus
+                সিলেবাস দেখুন
               </h2>
               <button
                 onClick={() => setIsViewModalOpen(false)}
                 className="p-[2px] bg-slate-100 hover:bg-red-500 text-slate-500 hover:text-white rounded-2xl transition-all active:scale-90 cursor-pointer"
+                title="বন্ধ করুন"
+                aria-label="বন্ধ করুন"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -603,10 +570,10 @@ const ClassSyllabus = () => {
               <div className="flex justify-between items-center mb-6 border-b pb-4">
                 <div>
                   <h3 className="text-lg font-bold text-slate-800 mb-1">
-                    Class: {classes.find(c => c._id === selectedSyllabus.class_id)?.name || "N/A"}
+                    ক্লাস: {classes.find(c => c._id === selectedSyllabus.class_id)?.name || "নেই"}
                   </h3>
                   <p className="text-slate-500 font-medium">
-                    Subject: {subjects.find(s => s._id === selectedSyllabus.subject_id)?.name || "N/A"}
+                    বিষয়: {subjects.find(s => s._id === selectedSyllabus.subject_id)?.name || "নেই"}
                   </p>
                 </div>
               </div>
@@ -630,7 +597,7 @@ const ClassSyllabus = () => {
               </div>
               <div className="space-y-3">
                 <h2 className="text-3xl font-black text-slate-800 tracking-tight">
-                  Are you sure
+                  আপনি কি নিশ্চিত?
                 </h2>
                 <p className="text-sm font-bold text-slate-400 px-6 leading-relaxed">
                   আপনি কি এই সিলেবাসটি মুছে ফেলতে চান?
@@ -640,15 +607,15 @@ const ClassSyllabus = () => {
               <div className="flex flex-col lg:flex-row gap-4 mt-4">
                 <button
                   onClick={() => setIsDeleteModalOpen(false)}
-                  className="w-full py-5 font-black text-slate-400 border border-slate-200 cursor-pointer hover:bg-slate-50 rounded-[8px] transition-all uppercase tracking-widest text-[14px]"
+                  className="w-full py-5 font-black text-slate-400 border border-slate-200 cursor-pointer hover:bg-slate-50 rounded-[8px] transition-all text-[14px]"
                 >
-                  Cancel
+                  বাতিল
                 </button>{" "}
                 <button
                   onClick={handleDelete}
-                  className="w-full py-5 bg-rose-500 text-white font-black cursor-pointer rounded-[8px] shadow-xl shadow-rose-200 hover:bg-rose-600 active:scale-95 transition-all uppercase tracking-widest text-[14px]"
+                  className="w-full py-5 bg-rose-500 text-white font-black cursor-pointer rounded-[8px] shadow-xl shadow-rose-200 hover:bg-rose-600 active:scale-95 transition-all text-[14px]"
                 >
-                  Delete
+                  মুছে ফেলুন
                 </button>
               </div>
             </div>

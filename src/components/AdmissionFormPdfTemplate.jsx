@@ -102,9 +102,15 @@ const AdmissionFormPdfTemplate = React.forwardRef(
           : "") ||
         currentMadrasa?.logo ||
         "",
+      headerBanner:
+        madrasa?.headerBanner ||
+        settings?.branding?.headerBanner ||
+        currentMadrasa?.headerBanner ||
+        "",
     };
 
     const safeLogo = useSafeImageSrc(resolvedMadrasa.logo);
+    const safeHeaderBanner = useSafeImageSrc(resolvedMadrasa.headerBanner);
     const safeStudentPhoto = useSafeImageSrc(primaryStudent.photo);
 
     const resolveClassName = (classId) => {
@@ -148,49 +154,64 @@ const AdmissionFormPdfTemplate = React.forwardRef(
         >
           <div>
             {/* Institutional Header */}
-            <div className="flex items-start justify-between gap-4 pb-4 border-b-2 border-[#1C7D5A]">
-              <div className="flex items-center gap-4 flex-1 min-w-0">
-                <div
-                  className="w-20 h-20 rounded-xl flex items-center justify-center shrink-0 overflow-hidden"
-                  style={{
-                    border: "2px solid #1C7D5A",
-                    backgroundColor: "#e8f5f0",
-                  }}
-                >
-                  {safeLogo ? (
-                    <img
-                      src={safeLogo}
-                      alt="Madrasa Logo"
-                      className="w-full h-full object-contain p-1"
-                    />
-                  ) : (
-                    <Building2 className="w-9 h-9 text-[#1C7D5A]" />
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <h1 className="text-[22px] font-black text-[#123628] leading-tight">
-                    {resolvedMadrasa.name}
-                  </h1>
-                  {resolvedMadrasa.address && (
-                    <p className="text-[12px] font-semibold text-slate-600 mt-0.5">
-                      {resolvedMadrasa.address}
-                    </p>
-                  )}
-                  {(resolvedMadrasa.phone || resolvedMadrasa.email) && (
-                    <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
-                      {resolvedMadrasa.phone ? `মোবাইল: ${resolvedMadrasa.phone}` : ""}
-                      {resolvedMadrasa.phone && resolvedMadrasa.email ? "  |  " : ""}
-                      {resolvedMadrasa.email ? `ইমেইল: ${resolvedMadrasa.email}` : ""}
-                    </p>
-                  )}
-                  <div className="mt-2 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#1C7D5A] text-white text-[12px] font-extrabold tracking-wide">
+            <div className="flex items-center justify-between gap-4 pb-3.5 border-b-2 border-[#1C7D5A]">
+              {safeHeaderBanner ? (
+                <div className="flex-1 min-w-0 flex flex-col items-center justify-center gap-2">
+                  <img
+                    src={safeHeaderBanner}
+                    alt={resolvedMadrasa.name}
+                    className="max-h-[104px] w-auto max-w-full object-contain mx-auto block"
+                  />
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#1C7D5A] text-white text-[12px] font-extrabold tracking-wide">
                     <span>ভর্তি ফর্ম</span>
                     <span className="text-[#EAB33C]">•</span>
                     <span>ADMISSION FORM</span>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div className="flex items-center gap-4 flex-1 min-w-0">
+                  <div
+                    className="w-20 h-20 rounded-xl flex items-center justify-center shrink-0 overflow-hidden"
+                    style={{
+                      border: "2px solid #1C7D5A",
+                      backgroundColor: "#e8f5f0",
+                    }}
+                  >
+                    {safeLogo ? (
+                      <img
+                        src={safeLogo}
+                        alt="Madrasa Logo"
+                        className="w-full h-full object-contain p-1"
+                      />
+                    ) : (
+                      <Building2 className="w-9 h-9 text-[#1C7D5A]" />
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <h1 className="text-[22px] font-black text-[#123628] leading-tight">
+                      {resolvedMadrasa.name}
+                    </h1>
+                    {resolvedMadrasa.address && (
+                      <p className="text-[12px] font-semibold text-slate-600 mt-0.5">
+                        {resolvedMadrasa.address}
+                      </p>
+                    )}
+                    {(resolvedMadrasa.phone || resolvedMadrasa.email) && (
+                      <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                        {resolvedMadrasa.phone ? `মোবাইল: ${resolvedMadrasa.phone}` : ""}
+                        {resolvedMadrasa.phone && resolvedMadrasa.email ? "  |  " : ""}
+                        {resolvedMadrasa.email ? `ইমেইল: ${resolvedMadrasa.email}` : ""}
+                      </p>
+                    )}
+                    <div className="mt-2 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#1C7D5A] text-white text-[12px] font-extrabold tracking-wide">
+                      <span>ভর্তি ফর্ম</span>
+                      <span className="text-[#EAB33C]">•</span>
+                      <span>ADMISSION FORM</span>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Passport Photo Box */}
               <div

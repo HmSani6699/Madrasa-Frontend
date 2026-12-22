@@ -37,8 +37,58 @@ const adminService = {
     return response.data;
   },
 
-  getMadrasas: async () => {
-    const response = await axiosInstance.get(endpoints.admin.madrasas);
+  getMadrasas: async (params = {}) => {
+    const response = await axiosInstance.get(endpoints.admin.madrasas, { params });
+    return response.data;
+  },
+
+  previewBillingOnboarding: async (params = {}) => {
+    const response = await axiosInstance.get(endpoints.admin.billingPreview, { params });
+    return response.data;
+  },
+
+  getBillingOverview: async () => {
+    const response = await axiosInstance.get(endpoints.admin.billingOverview);
+    return response.data;
+  },
+
+  getBillingMadrasas: async (params = {}) => {
+    const response = await axiosInstance.get(endpoints.admin.billingMadrasas, { params });
+    return response.data;
+  },
+
+  getBillingInvoices: async (params = {}) => {
+    const response = await axiosInstance.get(endpoints.admin.billingInvoices, { params });
+    return response.data;
+  },
+
+  getBillingReminders: async (params = {}) => {
+    const response = await axiosInstance.get(endpoints.admin.billingReminders, { params });
+    return response.data;
+  },
+
+  getMadrasaInvoices: async (id, params = {}) => {
+    const response = await axiosInstance.get(endpoints.admin.billingMadrasaInvoices(id), { params });
+    return response.data;
+  },
+
+  recordBillingPayment: async (id, data) => {
+    const response = await axiosInstance.post(endpoints.admin.billingRecordPayment(id), data);
+    return response.data;
+  },
+
+  grantBillingGracePeriod: async (id, data) => {
+    const response = await axiosInstance.post(endpoints.admin.billingGracePeriod(id), data);
+    return response.data;
+  },
+
+  toggleBillingStatus: async (id, data = {}) => {
+    const response = await axiosInstance.post(endpoints.admin.billingToggleStatus(id), data);
+    return response.data;
+  },
+
+  runDailyBillingJob: async (data = {}) => {
+    const response = await axiosInstance.post(endpoints.admin.billingRunDailyJob, data);
     return response.data;
   },
 

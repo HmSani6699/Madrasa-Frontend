@@ -55,7 +55,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
       <SectionHeading
         icon={Users}
         title="শিক্ষার্থী ও হাজিরা"
-        subtitle="আজকের উপস্থিতি, শ্রেণি ভিত্তিক হাজিরা ও শিক্ষার্থীর অনুপাত"
+
         accent="emerald"
       />
 
@@ -64,7 +64,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
         <KpiCard
           title="মোট শিক্ষার্থী"
           value={formatBnNumber(kpis.totalStudents ?? 0)}
-          subtitle={`সক্রিয় শ্রেণি: ${formatBnNumber(kpis.totalClasses ?? 0)}টি • বিষয়: ${formatBnNumber(kpis.totalSubjects ?? 0)}টি`}
+
           badgeText="সক্রিয়"
           icon={Users}
           tone="teal"
@@ -76,11 +76,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
         <KpiCard
           title="আজ উপস্থিত"
           value={formatBnNumber(kpis.presentToday ?? 0)}
-          subtitle={
-            kpis.markedStudentsToday > 0
-              ? `হাজিরা নেওয়া হয়েছে: ${formatBnNumber(kpis.markedStudentsToday)} জনের`
-              : "আজকের হাজিরা এখনো নেওয়া হয়নি"
-          }
+
           badgeText={`${formatBnNumber(kpis.presentRateToday ?? 0)}%`}
           icon={UserCheck}
           tone="emerald"
@@ -92,7 +88,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
         <KpiCard
           title="আজ অনুপস্থিত"
           value={formatBnNumber(kpis.absentToday ?? 0)}
-          subtitle={`ছুটিতে: ${formatBnNumber(kpis.leaveToday ?? 0)} জন • বিলম্ব: ${formatBnNumber(kpis.lateToday ?? 0)} জন`}
+
           badgeText={`${formatBnNumber(kpis.absentRateToday ?? 0)}%`}
           icon={UserX}
           tone="rose"
@@ -104,7 +100,7 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
         <KpiCard
           title="শিক্ষক ও স্টাফ"
           value={formatBnNumber(kpis.totalStaff ?? 0)}
-          subtitle="মোট নিবন্ধিত ও সক্রিয় কর্মী"
+
           badgeText="স্টাফ"
           icon={GraduationCap}
           tone="amber"

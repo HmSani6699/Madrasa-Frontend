@@ -1037,16 +1037,16 @@ const VideoDemo = () => {
                           type="button"
                           onClick={() => handleToggleMenu(link.id)}
                           className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg transition-all duration-200 group text-[14px] cursor-pointer ${isAnyChildSelected
-                            ? "bg-[#1C7D5A] font-semibold text-white shadow-sm border-l-[3px] border-[#EAB33C]"
-                            : "text-white/85 hover:bg-white/10 hover:text-white"
+                            ? "bg-[#2a4a3e] font-semibold text-[#eab339]"
+                            : "text-white/85 hover:bg-[#2a4a3e] hover:text-white"
                             }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             {link.icon ? (
                               <div
                                 className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 shrink-0 ${isAnyChildSelected
-                                  ? "bg-white/20 text-[#EAB33C] shadow-sm"
-                                  : "text-white/85 group-hover:bg-white/10 group-hover:text-white"
+                                  ? "text-[#eab339]"
+                                  : "text-white/85 group-hover:text-white"
                                   }`}
                               >
                                 <link.icon className="w-4.5 h-4.5" />
@@ -1057,9 +1057,9 @@ const VideoDemo = () => {
                             <span className="truncate font-medium">{link.name}</span>
                           </div>
                           {isMenuOpen ? (
-                            <ChevronDown className="w-3.5 h-3.5 text-white/80 group-hover:text-white transition-transform" />
+                            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isAnyChildSelected ? "text-[#eab339]" : "text-white/80 group-hover:text-white"}`} />
                           ) : (
-                            <ChevronRight className="w-3.5 h-3.5 text-white/80 group-hover:text-white transition-transform" />
+                            <ChevronRight className={`w-3.5 h-3.5 transition-transform ${isAnyChildSelected ? "text-[#eab339]" : "text-white/80 group-hover:text-white"}`} />
                           )}
                         </button>
 
@@ -1083,15 +1083,15 @@ const VideoDemo = () => {
                                     })
                                   }
                                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group text-[13.5px] cursor-pointer ${isChildActive
-                                    ? "bg-[#1C7D5A] text-white font-semibold shadow-sm border-l-[3px] border-[#EAB33C]"
-                                    : "text-white/80 hover:bg-white/10 hover:text-white"
+                                    ? "bg-[#2a4a3e] text-[#eab339] font-semibold"
+                                    : "text-white/80 hover:bg-[#2a4a3e] hover:text-white"
                                     }`}
                                 >
                                   {child.icon ? (
                                     <div
                                       className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all duration-200 shrink-0 ${isChildActive
-                                        ? "bg-white/20 text-[#EAB33C] shadow-sm"
-                                        : "text-white/70 group-hover:bg-white/10 group-hover:text-white"
+                                        ? "text-[#eab339]"
+                                        : "text-white/70 group-hover:text-white"
                                         }`}
                                     >
                                       <child.icon className="w-4 h-4" />
@@ -1100,8 +1100,8 @@ const VideoDemo = () => {
                                     <div className="w-7 flex items-center justify-center shrink-0">
                                       <div
                                         className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${isChildActive
-                                          ? "bg-[#EAB33C] scale-125 ring-4 ring-[#EAB33C]/20"
-                                          : "bg-white/40 group-hover:bg-[#EAB33C]"
+                                          ? "bg-[#eab339] scale-125"
+                                          : "bg-white/40 group-hover:bg-white"
                                           }`}
                                       />
                                     </div>
@@ -1132,15 +1132,15 @@ const VideoDemo = () => {
                         })
                       }
                       className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group text-[14px] cursor-pointer ${isSelfSelected
-                        ? "bg-[#1C7D5A] text-white font-semibold shadow-sm border-l-[3px] border-[#EAB33C]"
-                        : "text-white/85 hover:bg-white/10 hover:text-white"
+                        ? "bg-[#2a4a3e] text-[#eab339] font-semibold"
+                        : "text-white/85 hover:bg-[#2a4a3e] hover:text-white"
                         }`}
                     >
                       {link.icon ? (
                         <div
                           className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 shrink-0 ${isSelfSelected
-                            ? "bg-white/20 text-[#EAB33C] shadow-sm"
-                            : "text-white/85 group-hover:bg-white/10 group-hover:text-white"
+                            ? "text-[#eab339]"
+                            : "text-white/85 group-hover:text-white"
                             }`}
                         >
                           <link.icon className="w-4.5 h-4.5" />

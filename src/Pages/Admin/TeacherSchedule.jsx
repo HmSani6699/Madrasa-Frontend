@@ -489,7 +489,7 @@ const TeacherSchedule = () => {
   }, [selectedTeachers]);
 
   const teacherNamesSummary = useMemo(() => {
-    if (selectedTeachers.length === 0) return "Teacher";
+    if (selectedTeachers.length === 0) return "শিক্ষক";
     if (selectedTeachers.length === 1) return selectedTeachers[0].name;
     if (selectedTeachers.length <= 3) return selectedTeachers.map((t) => t.name).join(", ");
     return `${selectedTeachers
@@ -691,7 +691,7 @@ const TeacherSchedule = () => {
       `শিক্ষক: ${teacherNamesSummary}`,
       `${toBengaliDigits(stats.assignedCount)}টি ক্লাস`,
       `${toBengaliDigits(stats.periodCount)} পিরিয়ড`,
-      `তারিখ: ${new Date().toLocaleDateString("en-GB")}`,
+      `তারিখ: ${new Date().toLocaleDateString("bn-BD")}`,
     ].join("  •  ");
 
     const aoa = [
@@ -743,14 +743,14 @@ const TeacherSchedule = () => {
     ws["!autofilter"] = { ref: `A4:${lastColLetter}${4 + rows.length}` };
 
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Teacher Routine");
+    XLSX.utils.book_append_sheet(wb, ws, "শিক্ষক রুটিন");
     const dateStr = new Date().toISOString().split("T")[0];
     const safeName =
       selectedTeachers.length === 1
         ? selectedTeachers[0].name.replace(/[^\w\u0980-\u09FF-]+/g, "_")
         : `${selectedTeachers.length}_Teachers`;
     XLSX.writeFile(wb, `Teacher_Routine_${safeName}_${dateStr}.xlsx`);
-    toast.success("Excel file downloaded");
+    toast.success("এক্সেল ফাইল ডাউনলোড হয়েছে");
   };
 
   const handleExportCSV = () => {
@@ -770,7 +770,7 @@ const TeacherSchedule = () => {
       headers: headers.map((h) => h.replace(/\n/g, " ")),
       rows: rows.map((r) => r.map((cell) => String(cell).replace(/\n/g, " - "))),
     });
-    toast.success("CSV file downloaded");
+    toast.success("সিএসভি ফাইল ডাউনলোড হয়েছে");
   };
 
   const handleGoToClassRoutine = (entry) => {
@@ -823,6 +823,11 @@ const TeacherSchedule = () => {
             onExportPDF={handlePrintOrExportPDF}
             onExportExcel={handleExportExcel}
             onExportCSV={handleExportCSV}
+            label="এক্সপোর্ট"
+            pdfLabel="পিডিএফ এক্সপোর্ট"
+            preparingLabel="প্রস্তুত হচ্ছে..."
+            excelLabel="এক্সেল এক্সপোর্ট"
+            csvLabel="সিএসভি এক্সপোর্ট"
           />
 
           {/* Filter Dropdown Button */}

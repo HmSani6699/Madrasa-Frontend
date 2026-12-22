@@ -33,24 +33,20 @@
     "guardian_portal": "অভিভাবক পোর্টাল",
     "accountant_portal": "হিসাবরক্ষক পোর্টাল",
     "education_secretary": "শিক্ষা সচিব",
-
     "admission": "ভর্তি",
+    "student_management": "শিক্ষার্থী ব্যবস্থাপনা",
     "create_admission": "ভর্তি ফর্ম",
     "online_admission": "অনলাইন ভর্তি",
-
     "student_details": "ছাত্রদের বিবরণ",
     "student_list": "ছাত্র-ছাত্রী তালিকা",
     "login_deactive": "লগইন নিষ্ক্রিয় করুন",
-
     "parents": "অভিভাবক",
     "parent_list": "অভিভাবক তালিকা",
-
-    "employee": "স্টাফ",
+    "employee": "শিক্ষক / স্টাফ",
     "add_new_employee": "নতুন স্টাফ যোগ করুন",
     "employee_list": "স্টাফ তালিকা",
     "add_department": "বিভাগ যোগ করুন",
     "add_designation": "পদবী যোগ করুন",
-
     "attendance": "উপস্থিতি",
     "mark_attendance": "উপস্থিতি গ্রহণ",
     "student": "ছাত্র",
@@ -60,19 +56,22 @@
     "student_attendance_report": "ছাত্র উপস্থিতি রিপোর্ট",
     "staff_attendance_report": "স্টাফ উপস্থিতি রিপোর্ট",
     "exam_attendant_report": "পরীক্ষা উপস্থিতি রিপোর্ট",
-
     "department_section": "ক্লাস এবং সেকশন",
+    "class_list": "ক্লাস তালিকা",
+    "section_list": "সেকশন তালিকা",
+    "subject_type": "বিষয়ের ধরন",
+    "class_subject_assign": "ক্লাস ও বিষয় বণ্টন",
     "assign_class_teacher": "ক্লাস শিক্ষক নিয়োগ",
     "class_teacher": "শ্রেণী শিক্ষক",
     "subject": "বিষয়",
     "class_assign": "ক্লাস অ্যাসাইন",
     "class_schedule": "ক্লাস রুটিন",
+    "class_syllabus": "ক্লাস সিলেবাস",
     "teacher_schedule": "শিক্ষক রুটিন",
     "my_academic": "আমার একাডেমিক",
     "my_schedule": "আমার রুটিন",
     "my_subjects": "আমার বিষয়সমূহ",
     "daily_attendance": "দৈনিক উপস্থিতি",
-
     "homework": "বাড়ির কাজ",
     "home_work": "বাড়ির কাজ",
     "add_homework": "বাড়ির কাজ যুক্ত করুন",
@@ -80,7 +79,6 @@
     "leave_requests": "ছুটির আবেদন",
     "guardian_messages": "অভিভাবক বার্তা",
     "my_salary": "আমার বেতন",
-
     "exam_master": "পরীক্ষা নিয়ন্ত্রণ",
     "exam_term": "পরীক্ষার টার্ম",
     "exam_hall": "পরীক্ষার হল",
@@ -96,21 +94,17 @@
     "grades_range": "গ্রেড রেঞ্জ",
     "result_cards": "রেজাল্ট কার্ড",
     "tabulation_sheet": "রেজাল্ট  শিট",
-
     "card_management": "কার্ড ব্যবস্থাপনা",
     "id_card_template": "আইডি কার্ড টেমপ্লেট",
     "student_id_card": "ছাত্র আইডি কার্ড",
     "employee_id_card": "কর্মী আইডি কার্ড",
     "admit_card_template": "এডমিট কার্ড টেমপ্লেট",
     "generate_admit_card": "এডমিট কার্ড তৈরি",
-
     "certificate_management": "সনদপত্র ব্যবস্থাপনা",
     "certificate_template": "সনদপত্র টেমপ্লেট",
     "generate_student": "ছাত্র সনদ",
     "generate_employee": "কর্মী সনদ",
-
     "office_accounting": "অফিস হিসাবরক্ষণ",
-
     "reports": "রিপোর্ট",
     "student_reports": "ছাত্র রিপোর্ট",
     "login_credential": "লগইন তথ্য",
@@ -147,7 +141,6 @@
     "sales_report": "বিক্রয় রিপোর্ট",
     "issue_report": "ইস্যু রিপোর্ট",
     "attendance_log": "উপস্থিতি লগ",
-
     "frontend": "ফ্রন্টএন্ড",
     "library": "লাইব্রেরি",
     "events": "ইভেন্ট",
@@ -166,7 +159,6 @@
     "fuel_expenses": "জ্বালানি ও মেরামত খরচ",
     "transport_billing": "ট্রান্সপোর্ট বিল ও আদায়",
     "message": "বার্তা",
-
     "inventory": "ইনভেন্টরি",
     "product": "পণ্য",
     "category": "ক্যাটাগরি",
@@ -176,7 +168,6 @@
     "purchase": "ক্রয়",
     "sales": "বিক্রয়",
     "issue": "ইস্যু",
-
     "my_academics": "আমার একাডেমিক",
     "my_schedule": "আমার রুটিন",
     "my_subjects": "আমার বিষয়সমূহ",
@@ -192,7 +183,6 @@
     "notice_board": "নোটিশ বোর্ড",
     "message_center": "মেসেজ সেন্টার",
     "my_profile": "আমার প্রোফাইল",
-
     "guardian_dashboard": "অভিভাবক ড্যাশবোর্ড",
     "my_children": "আমার সন্তানরা",
     "switch_child": "সন্তান পরিবর্তন",
@@ -209,7 +199,6 @@
     "school_notices": "মাদ্রাসা নোটিশ",
     "teacher_connect": "শিক্ষক যোগাযোগ",
     "parent_profile": "অভিভাবক প্রোফাইল",
-
     "overview": "ওভারভিউ",
     "academic_control": "একাডেমিক নিয়ন্ত্রণ",
     "class_scheduling": "ক্লাস শিডিউলিং",
@@ -223,7 +212,6 @@
     "marks_entry": "নম্বর এন্ট্রি",
     "students": "ছাত্রছাত্রী",
     "campus_library": "ক্যাম্পাস লাইব্রেরি",
-
     "financial_overview": "আর্থিক ওভারভিউ",
     "fees_collection": "ফি আদায়",
     "collect_fees": "ফি সংগ্রহ",

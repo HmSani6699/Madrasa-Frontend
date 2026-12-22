@@ -322,8 +322,8 @@ const Navbar = ({ onMenuClick }) => {
                           <span className="text-[10px] text-fg-muted font-medium shrink-0">
                             {n.date
                               ? new Date(
-                                  String(n.date).includes("T") ? n.date : `${n.date}T00:00:00`
-                                ).toLocaleDateString("bn-BD")
+                                String(n.date).includes("T") ? n.date : `${n.date}T00:00:00`
+                              ).toLocaleDateString("bn-BD")
                               : ""}
                           </span>
                         </div>
@@ -417,13 +417,13 @@ const Navbar = ({ onMenuClick }) => {
             onClick={() => toggleDropdown('profile')}
             className="relative cursor-pointer group"
           >
-            <div className="w-10 h-10 rounded-xl overflow-hidden border-2 border-border group-hover:border-primary/30 transition-all shadow-sm">
+            <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-border group-hover:border-primary/30 transition-all shadow-sm">
               {userAvatar && failedAvatarSrc !== userAvatar ? (
                 <img
                   src={userAvatar}
                   alt={userName || "User"}
                   onError={() => setFailedAvatarSrc(userAvatar)}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover rounded-full"
                 />
               ) : (
                 <div className="w-full h-full bg-primary/10 flex items-center justify-center text-primary font-bold">

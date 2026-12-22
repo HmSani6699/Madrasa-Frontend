@@ -36,7 +36,6 @@ const SidebarItem = ({ item, level = 0 }) => {
   const location = useLocation();
   const { t } = useTranslation();
   const hasChildren = item.children && item.children.length > 0;
-  const isActive = item.path && location.pathname === item.path;
 
   // Helper to generate translation keys from English names
   const getTransKey = (name) => {
@@ -61,28 +60,32 @@ const SidebarItem = ({ item, level = 0 }) => {
 
   if (hasChildren) {
     return (
-      <div className="mb-1">
+      <div>
         <button
           onClick={() => setIsOpen(!isOpen)}
           className={`w-full flex items-center justify-between px-3 py-[6px] rounded-[8px] transition-all duration-200 group text-[14px] ${activeChild
-            ? "bg-[#1C7D5A] font-semibold text-white shadow-sm border-l-[3px] border-[#EAB33C]"
-            : "text-white/85 hover:bg-white/10 hover:text-white"
+            ? "bg-[#2a4a3e] font-semibold text-[#eab339]"
+            : "text-white/85 hover:bg-[#2a4a3e] hover:text-white"
             }`}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-[8px]">
             {item.icon ? (
               <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${activeChild
-                ? "bg-white/20 text-[#EAB33C] shadow-sm"
-                : "text-white/85 group-hover:bg-white/10 group-hover:text-white"
+                ? "text-[#eab339]"
+                : "text-white/85 group-hover:text-white"
                 }`}>
-                <item.icon className="w-[18px] h-[18px]" />
+                <item.icon className="w-[22px] h-[22px]" />
               </div>
             ) : (
               <div className="w-8" />
             )}
             <span className="truncate font-medium">{t(getTransKey(item.name), item.name)}</span>
           </div>
-          {isOpen ? <ChevronDown className="w-3.5 h-3.5 text-white/80 group-hover:text-white" /> : <ChevronRight className="w-3.5 h-3.5 text-white/80 group-hover:text-white" />}
+          {isOpen ? (
+            <ChevronDown className={`w-3.5 h-3.5 transition-colors duration-200 ${activeChild ? "text-[#eab339]" : "text-white/80 group-hover:text-white"}`} />
+          ) : (
+            <ChevronRight className={`w-3.5 h-3.5 transition-colors duration-200 ${activeChild ? "text-[#eab339]" : "text-white/80 group-hover:text-white"}`} />
+          )}
         </button>
         {isOpen && (
           <div className="mt-1 space-y-1 animate-fade-in-down origin-top overflow-hidden pl-4">
@@ -95,34 +98,47 @@ const SidebarItem = ({ item, level = 0 }) => {
     );
   }
 
+  const isStudentMgmtSubRoute =
+    item.path === "/admin/student/list" &&
+    (location.pathname.startsWith("/admin/student/") ||
+      location.pathname.startsWith("/admin/admission"));
+
   return (
     <NavLink
       to={item.path}
       end
-      className={({ isActive }) =>
-        `flex items-center gap-3 px-3 py-[6px] rounded-[8px] transition-all duration-200 group text-[14px] ${isActive
-          ? "bg-[#1C7D5A] text-white font-semibold shadow-sm border-l-[3px] border-[#EAB33C]"
+      className={({ isActive }) => {
+        const active = isActive || isStudentMgmtSubRoute;
+        return `flex items-center gap-[8px] px-3 py-[6px] rounded-[8px] transition-all duration-200 group text-[14px] ${active
+          ? "bg-[#2a4a3e] text-[#eab339] font-semibold"
           : level > 0
-            ? "text-white/85 hover:bg-white/10 hover:text-white ml-5"
-            : "text-white/85 hover:bg-white/10 hover:text-white"
-        }`
-      }
+            ? "text-white/85 hover:bg-[#2a4a3e] hover:text-white ml-5"
+            : "text-white/85 hover:bg-[#2a4a3e] hover:text-white"
+        }`;
+      }}
     >
-      {item.icon ? (
-        <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${location.pathname === item.path
-          ? "bg-white/20 text-[#EAB33C] shadow-sm"
-          : "text-white/85 group-hover:bg-white/10 group-hover:text-white"
-          }`}>
-          <item.icon className="w-[18px] h-[18px]" />
-        </div>
-      ) : level > 0 ? (
-        <div className="flex items-center gap-3">
-          <div className={`w-[6px] h-[6px] rounded-full transition-all duration-300 ${location.pathname === item.path ? "bg-[#EAB33C] scale-125 ring-4 ring-[#EAB33C]/20" : "bg-white/40 group-hover:bg-[#EAB33C] group-hover:ring-4 group-hover:ring-[#EAB33C]/20"}`} />
-        </div>
-      ) : (
-        <div className="w-8" />
-      )}
-      <span className="truncate font-medium">{t(getTransKey(item.name), item.name)}</span>
+      {({ isActive }) => {
+        const active = isActive || isStudentMgmtSubRoute;
+        return (
+        <>
+          {item.icon ? (
+            <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200 ${active
+              ? "text-[#eab339]"
+              : "text-white/85 group-hover:text-white"
+              }`}>
+              <item.icon className="w-[22px] h-[22px]" />
+            </div>
+          ) : level > 0 ? (
+            <div className="flex items-center gap-3">
+              <div className={`w-[6px] h-[6px] rounded-full transition-all duration-300 ${active ? "bg-[#eab339] scale-125" : "bg-white/40 group-hover:bg-white"}`} />
+            </div>
+          ) : (
+            <div className="w-8" />
+          )}
+          <span className="truncate font-medium">{t(getTransKey(item.name), item.name)}</span>
+        </>
+        );
+      }}
     </NavLink>
   );
 };
@@ -269,10 +285,10 @@ const Sidebar = ({ isMobileOpen, closeMobile }) => {
       )} */}
 
       {/* Navigation */}
-      <nav className={`flex-1 overflow-y-auto px-4 py-6 custom-scrollbar ${user?.role === "teacher" ? "mt-2" : ""}`}>
+      <nav className={`flex-1 overflow-y-auto px-[12px] py-6 space-y-1 custom-scrollbar ${user?.role === "teacher" ? "mt-2" : ""}`}>
         {sections.map((section, sIndex) => (
           <div key={sIndex}>
-            <div>
+            <div className="space-y-1">
               {section.links.map((link, index) => (
                 <div key={index} onClick={() => window.innerWidth < 768 && !link.children && closeMobile()}>
                   <SidebarItem item={link} />

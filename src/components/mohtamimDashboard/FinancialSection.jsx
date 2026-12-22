@@ -62,7 +62,6 @@ const FinancialSection = ({
       <SectionHeading
         icon={Wallet}
         title="আর্থিক চিত্র"
-        subtitle="সকল আয়, ব্যয়, শ্রেণি ভিত্তিক ফি আদায় ও বকেয়ার পূর্ণাঙ্গ সারসংক্ষেপ"
         accent="emerald"
       />
 
@@ -133,9 +132,7 @@ const FinancialSection = ({
                   <h3 className="text-base font-bold text-[#123628] dark:text-fg-main">
                     মাসিক আয় বনাম ব্যয়
                   </h3>
-                  <p className="text-xs text-fg-muted">
-                    {formatBnNumber(selectedYear)} সালের ১২ মাসের আয়, ব্যয় ও নিট ব্যালেন্স
-                  </p>
+
                 </div>
               </div>
 
@@ -372,9 +369,7 @@ const FinancialSection = ({
                   <h3 className="text-base font-bold text-[#123628] dark:text-fg-main">
                     শ্রেণি অনুযায়ী ফি আদায় ({formatBnNumber(selectedYear)})
                   </h3>
-                  <p className="text-xs text-fg-muted">
-                    প্রতিটি শ্রেণির আদায়কৃত ফি ও বকেয়ার তুলনামূলক চিত্র
-                  </p>
+
                 </div>
               </div>
 

@@ -5,13 +5,13 @@ import adminService from "../services/adminService";
 import toast from "react-hot-toast";
 
 const ChangeStatusModal = ({ isOpen, onClose, madrasa }) => {
-  const [status, setStatus] = useState("Active");
+  const [status, setStatus] = useState("active");
   const [statusMessage, setStatusMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (madrasa && isOpen) {
-      setStatus(madrasa.status || "Active");
+      setStatus(String(madrasa.status || "active").toLowerCase());
       setStatusMessage(madrasa.statusMessage || "");
     }
   }, [madrasa, isOpen]);
@@ -21,7 +21,7 @@ const ChangeStatusModal = ({ isOpen, onClose, madrasa }) => {
     setLoading(true);
 
     try {
-      await adminService.updateMadrasa(madrasa._id, { status, statusMessage });
+      await adminService.updateMadrasa(madrasa._id || madrasa.id, { status, statusMessage });
       setLoading(false);
       toast.success("Status updated successfully!");
       onClose();
@@ -41,47 +41,59 @@ const ChangeStatusModal = ({ isOpen, onClose, madrasa }) => {
             <label className="block text-sm font-semibold text-gray-800 mb-2">
               Administrative Status
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div 
-                onClick={() => setStatus("Active")}
+                onClick={() => setStatus("active")}
                 className={`flex flex-col items-center justify-center p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                  status === "Active" 
+                  status === "active" 
                     ? "border-emerald-500 bg-emerald-50/50" 
                     : "border-gray-100 hover:border-gray-200 bg-white"
                 }`}
               >
-                <ShieldCheck className={`w-6 h-6 mb-1 ${status === "Active" ? "text-emerald-500" : "text-gray-400"}`} />
-                <span className={`text-xs font-bold ${status === "Active" ? "text-emerald-700" : "text-gray-500"}`}>Active</span>
+                <ShieldCheck className={`w-6 h-6 mb-1 ${status === "active" ? "text-emerald-500" : "text-gray-400"}`} />
+                <span className={`text-xs font-bold ${status === "active" ? "text-emerald-700" : "text-gray-500"}`}>Active</span>
+              </div>
+
+              <div 
+                onClick={() => setStatus("trial")}
+                className={`flex flex-col items-center justify-center p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                  status === "trial" 
+                    ? "border-indigo-500 bg-indigo-50/50" 
+                    : "border-gray-100 hover:border-gray-200 bg-white"
+                }`}
+              >
+                <ShieldCheck className={`w-6 h-6 mb-1 ${status === "trial" ? "text-indigo-500" : "text-gray-400"}`} />
+                <span className={`text-xs font-bold ${status === "trial" ? "text-indigo-700" : "text-gray-500"}`}>Trial</span>
               </div>
               
               <div 
-                onClick={() => setStatus("Suspended")}
+                onClick={() => setStatus("suspended")}
                 className={`flex flex-col items-center justify-center p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                  status === "Suspended" 
+                  status === "suspended" 
                     ? "border-amber-500 bg-amber-50/50" 
                     : "border-gray-100 hover:border-gray-200 bg-white"
                 }`}
               >
-                <ShieldAlert className={`w-6 h-6 mb-1 ${status === "Suspended" ? "text-amber-500" : "text-gray-400"}`} />
-                <span className={`text-xs font-bold ${status === "Suspended" ? "text-amber-700" : "text-gray-500"}`}>Suspended</span>
+                <ShieldAlert className={`w-6 h-6 mb-1 ${status === "suspended" ? "text-amber-500" : "text-gray-400"}`} />
+                <span className={`text-xs font-bold ${status === "suspended" ? "text-amber-700" : "text-gray-500"}`}>Suspended</span>
               </div>
               
               <div 
-                onClick={() => setStatus("Blocked")}
+                onClick={() => setStatus("blocked")}
                 className={`flex flex-col items-center justify-center p-3 rounded-xl border-2 cursor-pointer transition-all ${
-                  status === "Blocked" 
+                  status === "blocked" 
                     ? "border-rose-500 bg-rose-50/50" 
                     : "border-gray-100 hover:border-gray-200 bg-white"
                 }`}
               >
-                <ShieldAlert className={`w-6 h-6 mb-1 ${status === "Blocked" ? "text-rose-500" : "text-gray-400"}`} />
-                <span className={`text-xs font-bold ${status === "Blocked" ? "text-rose-700" : "text-gray-500"}`}>Blocked</span>
+                <ShieldAlert className={`w-6 h-6 mb-1 ${status === "blocked" ? "text-rose-500" : "text-gray-400"}`} />
+                <span className={`text-xs font-bold ${status === "blocked" ? "text-rose-700" : "text-gray-500"}`}>Blocked</span>
               </div>
             </div>
           </div>
 
           {/* Custom Message Field */}
-          <div className={`transition-all duration-300 overflow-hidden ${status !== "Active" ? "opacity-100 max-h-96" : "opacity-0 max-h-0"}`}>
+          <div className={`transition-all duration-300 overflow-hidden ${["suspended", "blocked"].includes(status) ? "opacity-100 max-h-96" : "opacity-0 max-h-0"}`}>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Custom Suspension/Block Notice
             </label>
@@ -111,8 +123,9 @@ const ChangeStatusModal = ({ isOpen, onClose, madrasa }) => {
             type="submit"
             disabled={loading}
             className={`flex-1 text-white rounded-xl font-medium shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer ${
-              status === "Active" ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/25" :
-              status === "Suspended" ? "bg-amber-500 hover:bg-amber-600 shadow-amber-500/25" :
+              status === "active" ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/25" :
+              status === "trial" ? "bg-indigo-600 hover:bg-indigo-700 shadow-indigo-500/25" :
+              status === "suspended" ? "bg-amber-500 hover:bg-amber-600 shadow-amber-500/25" :
               "bg-rose-600 hover:bg-rose-700 shadow-rose-500/25"
             }`}
           >

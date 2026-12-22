@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import {
   Search,
@@ -29,30 +29,37 @@ import EditMadrasaModal from "../../components/EditMadrasaModal";
 import ChangeStatusModal from "../../components/ChangeStatusModal";
 import DeleteConfirmationModal from "../../components/DeleteConfirmationModal";
 import CopyableMadrasaId from "../../components/CopyableMadrasaId";
+import PaginationBar from "../../components/PaginationBar";
 import adminService from "../../services/adminService";
 import toast from "react-hot-toast";
 import { formatLimitLabel, isUnlimitedLimit } from "../../utils/planUtils";
 
 const STATUS_META = {
-  Active: {
+  active: {
     label: "Active",
     badge: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
     dot: "bg-emerald-500",
     Icon: ShieldCheck,
   },
-  Suspended: {
+  trial: {
+    label: "Trial",
+    badge: "bg-indigo-50 text-indigo-700 border-indigo-200/80",
+    dot: "bg-indigo-500",
+    Icon: Sparkles,
+  },
+  suspended: {
     label: "Suspended",
     badge: "bg-amber-50 text-amber-700 border-amber-200/80",
     dot: "bg-amber-500",
     Icon: ShieldAlert,
   },
-  Blocked: {
+  blocked: {
     label: "Blocked",
     badge: "bg-rose-50 text-rose-700 border-rose-200/80",
     dot: "bg-rose-500",
     Icon: Ban,
   },
-  Pending: {
+  pending: {
     label: "Pending",
     badge: "bg-slate-100 text-slate-700 border-slate-200",
     dot: "bg-slate-400",
@@ -75,13 +82,25 @@ const getPlanBadgeClass = (planName) => {
 };
 
 const MadrasaList = () => {
-  const [allMadrasas, setAllMadrasas] = useState([]);
+  const [madrasas, setMadrasas] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
+  const [summary, setSummary] = useState({ all: 0, active: 0, trial: 0, suspended: 0, blocked: 0 });
+  const [availablePlans, setAvailablePlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [planFilter, setPlanFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [planFilter, setPlanFilter] = useState("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // Debounce search -> backend API
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearchTerm(searchInput.trim());
+    }, 350);
+    return () => clearTimeout(t);
+  }, [searchInput]);
 
   // CRUD States
   const [selectedMadrasa, setSelectedMadrasa] = useState(null);
@@ -94,9 +113,36 @@ const MadrasaList = () => {
   const [dropdownMenu, setDropdownMenu] = useState(null);
   const menuRef = useRef(null);
 
+  const fetchMadrasas = useCallback(async (isManualRefresh = false, targetPage = 1) => {
+    try {
+      if (isManualRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      const res = await adminService.getMadrasas({
+        page: targetPage,
+        limit: 10,
+        search: searchTerm || undefined,
+        status: statusFilter !== "all" ? statusFilter : undefined,
+        plan: planFilter !== "all" ? planFilter : undefined,
+      });
+      setMadrasas(res?.data || []);
+      setPagination(res?.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
+      if (res?.summary) setSummary(res.summary);
+      if (Array.isArray(res?.availablePlans)) setAvailablePlans(res.availablePlans);
+    } catch (err) {
+      console.error("Failed to fetch madrasas", err);
+      toast.error("Failed to load madrasa list.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [searchTerm, statusFilter, planFilter]);
+
   useEffect(() => {
-    fetchMadrasas();
-  }, []);
+    fetchMadrasas(false, 1);
+  }, [fetchMadrasas]);
 
   // Close portal dropdown on outside click, escape, resize, or scroll
   useEffect(() => {
@@ -132,22 +178,13 @@ const MadrasaList = () => {
     };
   }, [dropdownMenu]);
 
-  const fetchMadrasas = async (isManualRefresh = false) => {
-    try {
-      if (isManualRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-      const data = await adminService.getMadrasas();
-      setAllMadrasas(data.data || []);
-    } catch (err) {
-      console.error("Failed to fetch madrasas", err);
-      toast.error("Failed to load madrasa list.");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+  const hasActiveFilters = searchInput.trim() !== "" || statusFilter !== "all" || planFilter !== "all";
+
+  const resetFilters = () => {
+    setSearchInput("");
+    setSearchTerm("");
+    setStatusFilter("all");
+    setPlanFilter("all");
   };
 
   const handleToggleDropdown = (e, item) => {
@@ -183,55 +220,14 @@ const MadrasaList = () => {
     });
   };
 
-  // Summary counts
-  const counts = useMemo(() => {
-    const summary = { All: allMadrasas.length, Active: 0, Suspended: 0, Blocked: 0 };
-    allMadrasas.forEach((m) => {
-      if (m.status === "Active") summary.Active += 1;
-      else if (m.status === "Suspended") summary.Suspended += 1;
-      else if (m.status === "Blocked") summary.Blocked += 1;
-    });
-    return summary;
-  }, [allMadrasas]);
-
-  // Unique plans for filter dropdown
-  const availablePlans = useMemo(() => {
-    const set = new Set();
-    allMadrasas.forEach((m) => {
-      const p = m.subscription?.plan || m.plan;
-      if (p) set.add(p);
-    });
-    return Array.from(set);
-  }, [allMadrasas]);
-
-  // Filter Logic
-  const filteredMadrasas = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-    return allMadrasas.filter((madrasa) => {
-      const matchesSearch =
-        !query ||
-        madrasa.name?.toLowerCase().includes(query) ||
-        madrasa.madrasa_code?.toLowerCase().includes(query) ||
-        madrasa.admin?.toLowerCase().includes(query) ||
-        madrasa.phone?.toLowerCase().includes(query) ||
-        madrasa.email?.toLowerCase().includes(query) ||
-        madrasa.location?.toLowerCase().includes(query);
-
-      const matchesStatus = statusFilter === "All" || madrasa.status === statusFilter;
-      const itemPlan = madrasa.subscription?.plan || madrasa.plan || "Basic";
-      const matchesPlan = planFilter === "All" || itemPlan === planFilter;
-
-      return matchesSearch && matchesStatus && matchesPlan;
-    });
-  }, [allMadrasas, searchTerm, statusFilter, planFilter]);
-
-  const hasActiveFilters = searchTerm.trim() !== "" || statusFilter !== "All" || planFilter !== "All";
-
-  const resetFilters = () => {
-    setSearchTerm("");
-    setStatusFilter("All");
-    setPlanFilter("All");
+  const counts = {
+    All: summary.all || 0,
+    Active: summary.active || 0,
+    Trial: summary.trial || 0,
+    Suspended: summary.suspended || 0,
+    Blocked: summary.blocked || 0,
   };
+  const filteredMadrasas = madrasas;
 
   return (
     <div className="space-y-6 animate-fade-in pb-8">
@@ -345,10 +341,11 @@ const MadrasaList = () => {
           {/* Status Pills */}
           <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-full bg-white border border-primary/15 shadow-xs w-fit">
             {[
-              { key: "All", label: "All", count: counts.All },
-              { key: "Active", label: "Active", count: counts.Active },
-              { key: "Suspended", label: "Suspended", count: counts.Suspended },
-              { key: "Blocked", label: "Blocked", count: counts.Blocked },
+              { key: "all", label: "All", count: counts.All },
+              { key: "active", label: "Active", count: counts.Active },
+              { key: "trial", label: "Trial", count: counts.Trial },
+              { key: "suspended", label: "Suspended", count: counts.Suspended },
+              { key: "blocked", label: "Blocked", count: counts.Blocked },
             ].map((tab) => {
               const active = statusFilter === tab.key;
               return (
@@ -381,15 +378,18 @@ const MadrasaList = () => {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search name, code, admin, phone..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search name, code, phone, email..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
                 className="pl-9 pr-8 py-2 rounded-[8px] border border-gray-200 bg-white text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 w-full sm:w-64 transition-all"
               />
-              {searchTerm && (
+              {searchInput && (
                 <button
                   type="button"
-                  onClick={() => setSearchTerm("")}
+                  onClick={() => {
+                    setSearchInput("");
+                    setSearchTerm("");
+                  }}
                   aria-label="Clear search"
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
                 >
@@ -403,7 +403,7 @@ const MadrasaList = () => {
               onChange={(e) => setPlanFilter(e.target.value)}
               className="px-3.5 py-2 rounded-[8px] border border-gray-200 bg-white text-sm font-medium text-gray-700 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 cursor-pointer"
             >
-              <option value="All">All Plans</option>
+              <option value="all">All Plans</option>
               {availablePlans.map((plan) => (
                 <option key={plan} value={plan}>
                   {plan}
@@ -498,14 +498,14 @@ const MadrasaList = () => {
                     Number(addons.teachers || 0) > 0 ||
                     Number(addons.staff || 0) > 0;
 
-                  const statusMeta = STATUS_META[item.status] || STATUS_META.Active;
+                  const statusMeta = STATUS_META[String(item.status || "active").toLowerCase()] || STATUS_META.active;
                   const StatusIcon = statusMeta.Icon;
                   const isMenuOpen = dropdownMenu?.id === rowId;
 
                   return (
                     <tr
                       key={rowId}
-                      className={`transition-colors group ${isMenuOpen ? "bg-primary/5" : "hover:bg-gray-50/80"
+                      className={`transition-colors group whitespace-nowrap ${isMenuOpen ? "bg-primary/5" : "hover:bg-gray-50/80"
                         }`}
                     >
                       {/* Madrasa & Code */}
@@ -677,6 +677,11 @@ const MadrasaList = () => {
               )}
             </tbody>
           </table>
+          <PaginationBar
+            pagination={pagination}
+            onPageChange={(p) => fetchMadrasas(false, p)}
+            loading={loading || refreshing}
+          />
         </div>
 
 
@@ -698,14 +703,7 @@ const MadrasaList = () => {
             onClick={(e) => e.stopPropagation()}
             className="w-56 bg-white rounded-2xl shadow-2xl border border-gray-200/90 z-[9990] py-1.5 overflow-y-auto animate-fade-in-down text-left"
           >
-            <div className="px-3.5 py-2 border-b border-gray-100">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                Actions
-              </p>
-              <p className="text-xs font-semibold text-gray-800 truncate mt-0.5">
-                {dropdownMenu.item.name}
-              </p>
-            </div>
+
 
             <div className="py-1">
               <button
@@ -723,7 +721,6 @@ const MadrasaList = () => {
                 </span>
                 <div>
                   <p className="font-semibold leading-tight">View Details</p>
-                  <p className="text-[11px] text-gray-400">Profile & subscription</p>
                 </div>
               </button>
 
@@ -742,7 +739,6 @@ const MadrasaList = () => {
                 </span>
                 <div>
                   <p className="font-semibold leading-tight">Edit Info</p>
-                  <p className="text-[11px] text-gray-400">Update details & plan</p>
                 </div>
               </button>
 
@@ -761,7 +757,6 @@ const MadrasaList = () => {
                 </span>
                 <div>
                   <p className="font-semibold leading-tight">Change Status</p>
-                  <p className="text-[11px] text-gray-400">Active, suspend or block</p>
                 </div>
               </button>
             </div>
@@ -784,7 +779,6 @@ const MadrasaList = () => {
                 </span>
                 <div>
                   <p className="font-semibold leading-tight">Delete Madrasa</p>
-                  <p className="text-[11px] text-rose-400">Permanently remove</p>
                 </div>
               </button>
             </div>

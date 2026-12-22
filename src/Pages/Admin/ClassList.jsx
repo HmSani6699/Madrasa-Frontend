@@ -6,6 +6,7 @@ import {
   X,
   SquarePen,
   ArrowLeft,
+  Check,
 } from "lucide-react";
 import XLSX from "xlsx-js-style";
 import axiosInstance from "../../api/axiosInstance";
@@ -15,34 +16,99 @@ import SelectInputField from "../../components/SelectInputField";
 import ExportMenu from "../../components/ExportMenu";
 import { useAuth } from "../../context/AuthContext";
 import { exportToCSV, printHtmlReport } from "../../utils/reportExport";
+import { toBanglaDigits } from "../../components/PrintStudio/printPresets";
 
 const ClassList = () => {
   const { currentMadrasa } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [sections, setSections] = useState([]);
+  const [sectionTemplates, setSectionTemplates] = useState([]);
+  const [newSectionInput, setNewSectionInput] = useState("");
   const [classes, setClasses] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalType, setModalType] = useState("add"); // "add" | "edit"
   const [selectedClass, setSelectedClass] = useState(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   // Form States
   const [formData, setFormData] = useState({
     name: "",
-
-    section_id: "", // Store selected section ID
-    students: "",
-    subjects: "",
+    section_names: [], // Reusable section names (independent per class in MySQL)
     status: "active",
   });
+
+  const getClassId = (cls) => cls?._id ?? cls?.id;
+
+  const getClassSections = (cls) => {
+    if (Array.isArray(cls?.sections) && cls.sections.length > 0) {
+      return cls.sections;
+    }
+    const targetId = String(getClassId(cls) ?? "");
+    return sections.filter((s) => String(s.class_id ?? "") === targetId);
+  };
+
+  const getClassSectionNames = (cls) => {
+    const clsSections = getClassSections(cls);
+    return clsSections.length > 0
+      ? clsSections.map((s) => s.name).join(", ")
+      : "নেই";
+  };
+
+  const availableSectionNames = (() => {
+    const seen = new Set();
+    const list = [];
+    const addName = (raw) => {
+      const name = String(raw ?? "").trim();
+      if (!name) return;
+      const key = name.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push(name);
+    };
+    sectionTemplates.forEach((t) => addName(t.name));
+    sections.forEach((s) => addName(s.name));
+    formData.section_names.forEach((n) => addName(n));
+    return list;
+  })();
+
+  const toggleSectionName = (name) => {
+    setFormData((prev) => {
+      const exists = prev.section_names.some(
+        (n) => n.toLowerCase() === name.toLowerCase()
+      );
+      return {
+        ...prev,
+        section_names: exists
+          ? prev.section_names.filter((n) => n.toLowerCase() !== name.toLowerCase())
+          : [...prev.section_names, name],
+      };
+    });
+  };
+
+  const handleAddInlineSectionName = () => {
+    const trimmed = newSectionInput.trim();
+    if (!trimmed) return;
+    setFormData((prev) => {
+      const exists = prev.section_names.some(
+        (n) => n.toLowerCase() === trimmed.toLowerCase()
+      );
+      return {
+        ...prev,
+        section_names: exists ? prev.section_names : [...prev.section_names, trimmed],
+      };
+    });
+    setNewSectionInput("");
+  };
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [classRes, sectionRes] = await Promise.all([
+      const [classRes, sectionRes, templateRes] = await Promise.all([
         axiosInstance.get("/v1/classes"),
-        axiosInstance.get("/v1/sections")
+        axiosInstance.get("/v1/sections"),
+        axiosInstance.get("/v1/sections/templates").catch(() => ({ data: { success: false, data: [] } })),
       ]);
 
       if (classRes.data.success) {
@@ -51,9 +117,12 @@ const ClassList = () => {
       if (sectionRes.data.success) {
         setSections(sectionRes.data.data);
       }
+      if (templateRes?.data?.success) {
+        setSectionTemplates(templateRes.data.data || []);
+      }
     } catch (err) {
       console.error("Error fetching data:", err);
-      toast.error("Failed to fetch data");
+      toast.error("তথ্য লোড করতে সমস্যা হয়েছে");
     } finally {
       setLoading(false);
     }
@@ -70,13 +139,15 @@ const ClassList = () => {
   };
 
   const openEditModal = (cls) => {
+    const clsSections = getClassSections(cls);
+    const names = Array.isArray(cls.section_names) && cls.section_names.length > 0
+      ? cls.section_names
+      : clsSections.map((s) => s.name);
     setSelectedClass(cls);
+    setNewSectionInput("");
     setFormData({
       name: cls.name || "",
-
-      section_id: cls.section_id || "",
-      students: cls.students || "",
-      subjects: cls.subjects || "",
+      section_names: names,
       status: cls.status || "active",
     });
     setModalType("edit");
@@ -89,59 +160,87 @@ const ClassList = () => {
   };
 
   const handleAction = async () => {
+    const trimmedName = (formData.name || "").trim();
+    if (!trimmedName) {
+      toast.error("ক্লাসের নাম লিখুন");
+      return;
+    }
+
+    const finalSectionNames = [...formData.section_names];
+    const pendingInline = newSectionInput.trim();
+    if (pendingInline && !finalSectionNames.some((n) => n.toLowerCase() === pendingInline.toLowerCase())) {
+      finalSectionNames.push(pendingInline);
+    }
+
+    const payload = {
+      name: trimmedName,
+      section_names: finalSectionNames,
+      status: formData.status || "active",
+    };
+
+    setSubmitting(true);
     try {
       if (modalType === "add") {
-        const response = await axiosInstance.post("/v1/classes", formData);
+        const response = await axiosInstance.post("/v1/classes", payload);
         if (response.data.success) {
-          toast.success("Class added successfully!");
-          fetchData();
+          toast.success("ক্লাস সফলভাবে যোগ করা হয়েছে!");
+          await fetchData();
         }
       } else {
-        const response = await axiosInstance.put(`/v1/classes/${selectedClass._id}`, formData);
+        const classId = getClassId(selectedClass);
+        const response = await axiosInstance.put(`/v1/classes/${classId}`, payload);
         if (response.data.success) {
-          toast.success("Class updated successfully!");
-          fetchData();
+          toast.success("ক্লাস সফলভাবে আপডেট করা হয়েছে!");
+          await fetchData();
         }
       }
       setIsModalOpen(false);
       resetForm();
     } catch (err) {
       console.error("Action error:", err);
-      toast.error("Operation failed");
+      toast.error(err?.response?.data?.message || "কাজটি সম্পন্ন করা যায়নি");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleDelete = async () => {
+    setSubmitting(true);
     try {
-      const response = await axiosInstance.delete(`/v1/classes/${selectedClass._id}`);
+      const classId = getClassId(selectedClass);
+      const response = await axiosInstance.delete(`/v1/classes/${classId}`);
       if (response.data.success) {
-        toast.success("Class deleted successfully!");
-        fetchData();
+        toast.success("ক্লাস সফলভাবে মুছে ফেলা হয়েছে!");
+        await fetchData();
       }
       setIsDeleteModalOpen(false);
       setSelectedClass(null);
     } catch (err) {
       console.error("Delete error:", err);
-      toast.error("Failed to delete class");
+      toast.error(err?.response?.data?.message || "ক্লাস মুছে ফেলতে সমস্যা হয়েছে");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const resetForm = () => {
     setFormData({
       name: "",
-      level: "Primary",
-      section_id: "",
-      students: "",
-      subjects: "",
+      section_names: [],
       status: "active",
     });
+    setNewSectionInput("");
     setSelectedClass(null);
   };
 
   const filteredClasses = Array.isArray(classes)
-    ? classes.filter((c) =>
-        (c.name || "").toLowerCase().includes(searchTerm.toLowerCase())
-      )
+    ? classes.filter((c) => {
+        const q = searchTerm.toLowerCase();
+        return (
+          (c.name || "").toLowerCase().includes(q) ||
+          getClassSectionNames(c).toLowerCase().includes(q)
+        );
+      })
     : [];
 
   const buildClassExportRows = (list) =>
@@ -149,15 +248,15 @@ const ClassList = () => {
       const rawStatus = (cls.status || "").toLowerCase();
       const statusLabel =
         rawStatus === "active"
-          ? "Active"
+          ? "সক্রিয়"
           : rawStatus === "inactive"
-            ? "Inactive"
+            ? "নিষ্ক্রিয়"
             : cls.status || "-";
 
       return {
         sl: idx + 1,
         name: cls.name || "-",
-        sectionName: sections.find((s) => s._id === cls.section_id)?.name || "N/A",
+        sectionName: getClassSectionNames(cls),
         students: Number(cls.students ?? 0),
         subjects: Number(cls.subjects ?? 0),
         status: cls.status || "",
@@ -174,19 +273,19 @@ const ClassList = () => {
     ).length;
 
     const subtitleParts = [
-      `Total: ${rows.length}`,
-      `Active: ${activeCount}`,
-      `Inactive: ${inactiveCount}`,
+      `মোট: ${toBanglaDigits(rows.length)}`,
+      `সক্রিয়: ${toBanglaDigits(activeCount)}`,
+      `নিষ্ক্রিয়: ${toBanglaDigits(inactiveCount)}`,
     ];
     if (searchTerm.trim()) {
-      subtitleParts.push(`Search: "${searchTerm.trim()}"`);
+      subtitleParts.push(`অনুসন্ধান: "${searchTerm.trim()}"`);
     }
     return { activeCount, inactiveCount, subtitleParts };
   };
 
   const handleExportPDF = () => {
     if (!filteredClasses.length) {
-      toast.error("No class records available to export");
+      toast.error("এক্সপোর্ট করার জন্য কোনো ক্লাসের তথ্য নেই");
       return;
     }
 
@@ -194,48 +293,48 @@ const ClassList = () => {
     const { activeCount, inactiveCount, subtitleParts } = getClassExportMeta(rows);
 
     printHtmlReport({
-      title: "Class List Report",
+      title: "ক্লাস তালিকা রিপোর্ট",
       subtitle: subtitleParts.join(" • "),
-      madrasaName: currentMadrasa?.name || "Madrasa Management System",
+      madrasaName: currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা সিস্টেম",
       madrasaAddress: currentMadrasa?.address || "",
       madrasaPhone: currentMadrasa?.phone || "",
       logo: currentMadrasa?.logo || "",
       summaryItems: [
-        { label: "Total Classes", value: String(rows.length) },
-        { label: "Active", value: String(activeCount) },
-        { label: "Inactive", value: String(inactiveCount) },
+        { label: "মোট ক্লাস", value: toBanglaDigits(rows.length) },
+        { label: "সক্রিয়", value: toBanglaDigits(activeCount) },
+        { label: "নিষ্ক্রিয়", value: toBanglaDigits(inactiveCount) },
       ],
       columns: [
-        { label: "SL", align: "center" },
-        { label: "Class Name", align: "left" },
-        { label: "Section", align: "center" },
-        { label: "Students", align: "center" },
-        { label: "Subjects", align: "center" },
-        { label: "Status", align: "center" },
+        { label: "ক্রমিক", align: "center" },
+        { label: "ক্লাসের নাম", align: "left" },
+        { label: "সেকশন", align: "center" },
+        { label: "ছাত্র সংখ্যা", align: "center" },
+        { label: "বিষয় সংখ্যা", align: "center" },
+        { label: "অবস্থা", align: "center" },
       ],
       rows: rows.map((r) => [
-        r.sl,
+        toBanglaDigits(r.sl),
         r.name,
         r.sectionName,
-        r.students,
-        r.subjects,
+        toBanglaDigits(r.students),
+        toBanglaDigits(r.subjects),
         r.statusLabel,
       ]),
-      signatureLabel: "Authorized Signature",
+      signatureLabel: "অনুমোদিত স্বাক্ষর",
       orientation: "portrait",
     });
   };
 
   const handleExportExcel = () => {
     if (!filteredClasses.length) {
-      toast.error("No class records available to export");
+      toast.error("এক্সপোর্ট করার জন্য কোনো ক্লাসের তথ্য নেই");
       return;
     }
 
     const rows = buildClassExportRows(filteredClasses);
     const { subtitleParts } = getClassExportMeta(rows);
 
-    const headers = ["SL", "Class Name", "Section", "Students", "Subjects", "Status"];
+    const headers = ["ক্রমিক", "ক্লাসের নাম", "সেকশন", "ছাত্র সংখ্যা", "বিষয় সংখ্যা", "অবস্থা"];
     const totalCols = headers.length;
     const borderThin = {
       top: { style: "thin", color: { rgb: "CBD5E1" } },
@@ -262,8 +361,8 @@ const ClassList = () => {
     };
 
     const aoa = [
-      [{ v: `${currentMadrasa?.name || "Madrasa Management"} — Class List`, s: titleStyle }],
-      [{ v: [`Generated: ${new Date().toLocaleDateString("en-GB")}`, ...subtitleParts].join("  •  "), s: subtitleStyle }],
+      [{ v: `${currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা"} — ক্লাস তালিকা`, s: titleStyle }],
+      [{ v: [`তৈরির তারিখ: ${new Date().toLocaleDateString("bn-BD")}`, ...subtitleParts].join("  •  "), s: subtitleStyle }],
       [],
       headers.map((h) => ({ v: h, s: headerStyle })),
       ...rows.map((r, idx) => {
@@ -306,8 +405,8 @@ const ClassList = () => {
       ...rows.map(() => ({ hpt: 22 })),
     ];
 
-    const minWidths = [6, 22, 16, 12, 12, 12];
-    const maxWidths = [8, 36, 26, 16, 16, 16];
+    const minWidths = [8, 24, 18, 14, 14, 14];
+    const maxWidths = [10, 36, 26, 18, 18, 18];
     const rawValues = rows.map((r) => [
       String(r.sl),
       r.name,
@@ -329,22 +428,22 @@ const ClassList = () => {
     ws["!autofilter"] = { ref: `A4:${lastColLetter}${4 + rows.length}` };
 
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Classes");
+    XLSX.utils.book_append_sheet(wb, ws, "ক্লাস তালিকা");
     const dateStr = new Date().toISOString().split("T")[0];
     XLSX.writeFile(wb, `Class_List_${dateStr}.xlsx`);
-    toast.success("Excel file downloaded");
+    toast.success("এক্সেল ফাইল ডাউনলোড হয়েছে");
   };
 
   const handleExportCSV = () => {
     if (!filteredClasses.length) {
-      toast.error("No class records available to export");
+      toast.error("এক্সপোর্ট করার জন্য কোনো ক্লাসের তথ্য নেই");
       return;
     }
 
     const rows = buildClassExportRows(filteredClasses);
     exportToCSV({
       filename: "Class_List",
-      headers: ["SL", "Class Name", "Section", "Students", "Subjects", "Status"],
+      headers: ["ক্রমিক", "ক্লাসের নাম", "সেকশন", "ছাত্র সংখ্যা", "বিষয় সংখ্যা", "অবস্থা"],
       rows: rows.map((r) => [
         r.sl,
         r.name,
@@ -354,7 +453,7 @@ const ClassList = () => {
         r.statusLabel,
       ]),
     });
-    toast.success("CSV file downloaded");
+    toast.success("সিএসভি ফাইল ডাউনলোড হয়েছে");
   };
 
   return (
@@ -370,7 +469,7 @@ const ClassList = () => {
         >
           <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
           <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            Class Name
+            ক্লাস তালিকা
           </h1>
         </button>
 
@@ -380,7 +479,7 @@ const ClassList = () => {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search by Class Name..."
+                placeholder="ক্লাসের নাম দিয়ে খুঁজুন..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 bg-[#fff] border border-slate-200 text-slate-900 rounded-[8px] outline-none focus:ring-0.5 focus:ring-blue-500 transition-all"
@@ -394,13 +493,18 @@ const ClassList = () => {
               onExportPDF={handleExportPDF}
               onExportExcel={handleExportExcel}
               onExportCSV={handleExportCSV}
+              label="এক্সপোর্ট"
+              pdfLabel="পিডিএফ এক্সপোর্ট"
+              preparingLabel="প্রস্তুত হচ্ছে..."
+              excelLabel="এক্সেল এক্সপোর্ট"
+              csvLabel="সিএসভি এক্সপোর্ট"
             />
             <button
               onClick={openAddModal}
               className="px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer flex items-center gap-2 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
-              Add Class
+              ক্লাস যোগ করুন
             </button>
           </div>
         </div>
@@ -411,7 +515,7 @@ const ClassList = () => {
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center py-20">
             <div className="w-12 h-12 border-4 border-[#1C7D5A] border-t-transparent rounded-full animate-spin mb-4"></div>
-            <p className="text-slate-500 font-bold">Loading classes...</p>
+            <p className="text-slate-500 font-bold">ক্লাস লোড হচ্ছে...</p>
           </div>
         ) : (
           <div className="overflow-x-auto border border-gray-200 rounded-[8px]">
@@ -420,29 +524,41 @@ const ClassList = () => {
               <thead className="bg-[#1C7D5A18]">
                 <tr>
                   <th className="px-10 py-3.5 text-left text-[12px] font-black">
-                    Name
+                    ক্লাসের নাম
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Section
+                    সেকশন
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Students
+                    ছাত্র সংখ্যা
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Subjects
+                    বিষয় সংখ্যা
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Status
+                    অবস্থা
                   </th>
                   <th className="px-10 py-3.5 text-center text-[12px] font-black">
-                    Action
+                    অ্যাকশন
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y-2 divide-slate-50">
-                {filteredClasses.map((cls) => (
+                {filteredClasses.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-10 py-12 text-center text-sm font-bold text-slate-400"
+                    >
+                      কোনো ক্লাস পাওয়া যায়নি
+                    </td>
+                  </tr>
+                ) : (
+                  filteredClasses.map((cls) => {
+                    const clsSections = getClassSections(cls);
+                    return (
                   <tr
-                    key={cls._id}
+                    key={getClassId(cls)}
                     className="group hover:bg-amber-50/10 transition-all duration-300"
                   >
                     <td className="px-10 py-3.5">
@@ -454,23 +570,36 @@ const ClassList = () => {
                       </span>
                     </td>
                     <td className="px-10 py-3.5 text-center">
-                      <span className="px-3 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs font-bold">
-                        {sections.find(s => s._id === cls.section_id)?.name || "N/A"}
+                      {clsSections.length > 0 ? (
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          {clsSections.map((sec) => (
+                            <span
+                              key={sec._id ?? sec.id}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-50 text-[#1C7D5A] border border-emerald-100 text-xs font-bold"
+                            >
+                              {sec.name}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="px-3 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs font-bold">
+                          নেই
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-10 py-3.5 text-center">
+                      <span className="text-sm font-bold text-slate-500">
+                        {toBanglaDigits(cls.students ?? 0)}
                       </span>
                     </td>
                     <td className="px-10 py-3.5 text-center">
                       <span className="text-sm font-bold text-slate-500">
-                        {cls.students}
-                      </span>
-                    </td>
-                    <td className="px-10 py-3.5 text-center">
-                      <span className="text-sm font-bold text-slate-500">
-                        {cls.subjects}
+                        {toBanglaDigits(cls.subjects ?? 0)}
                       </span>
                     </td>
                     <td className="px-10 py-3.5 text-center">
                       <span
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest  ${cls.status === "active"
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-bold ${cls.status === "active"
                           ? "bg-blue-50 text-blue-700 border-blue-100"
                           : "bg-rose-50 text-rose-700 border-rose-100"
                           }`}
@@ -481,21 +610,22 @@ const ClassList = () => {
                             : "bg-rose-500"
                             }`}
                         />
-                        {cls.status}
+                        {cls.status === "active" ? "সক্রিয়" : cls.status === "inactive" ? "নিষ্ক্রিয়" : cls.status || "-"}
                       </span>
                     </td>
                     <td>
                       <div className="flex items-center gap-3 justify-center">
-                        <button className="cursor-pointer" onClick={() => openEditModal(cls)}>
+                        <button className="cursor-pointer" onClick={() => openEditModal(cls)} title="সম্পাদনা করুন" aria-label="সম্পাদনা করুন">
                           <SquarePen className="w-4 h-4 text-[#1C7D5A]" />
                         </button>
-                        <button className="cursor-pointer" onClick={() => openDeleteModal(cls)}>
+                        <button className="cursor-pointer" onClick={() => openDeleteModal(cls)} title="মুছে ফেলুন" aria-label="মুছে ফেলুন">
                           <Trash2 className="w-4 w-4 text-red-500" />
                         </button>
                       </div>
                     </td>
                   </tr>
-                ))}
+                    );
+                  }))}
               </tbody>
             </table>
           </div>
@@ -508,11 +638,13 @@ const ClassList = () => {
           <div className="bg-white rounded-[8px] w-full max-w-lg shadow-[0_32px_64px_-16px_rgba(0,0,0,0.2)] animate-in fade-in zoom-in duration-300 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="p-6 border-b-2 border-slate-100 flex items-center justify-between bg-white">
               <h2 className="text-xl font-black text-slate-800 tracking-tight">
-                {modalType === "add" ? "Add New Class" : "Update Class"}
+                {modalType === "add" ? "নতুন ক্লাস যোগ করুন" : "ক্লাস আপডেট করুন"}
               </h2>
               <button
                 onClick={() => setIsModalOpen(false)}
                 className="p-2 hover:bg-slate-100 rounded-xl transition-all cursor-pointer"
+                title="বন্ধ করুন"
+                aria-label="বন্ধ করুন"
               >
                 <X className="w-5 h-5 text-slate-400" />
               </button>
@@ -521,53 +653,107 @@ const ClassList = () => {
             <div className="p-5 flex flex-col gap-4">
 
               <InputField
-                title={'Class Name'}
-                placeholder={'Enter your calss name'}
+                title={'ক্লাসের নাম'}
+                required={true}
+                placeholder={'ক্লাসের নাম লিখুন'}
                 value={formData.name}
                 setValue={(val) => setFormData({ ...formData, name: val })}
               />
 
-              <SelectInputField
-                title={'Section'}
-                options={sections.map(s => ({ value: s._id, label: s.name }))}
-                value={formData.section_id}
-                setValue={(val) => setFormData({ ...formData, section_id: val })}
-              />
+              <div className="w-full">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  সেকশন / গ্রুপ (একাধিক নির্বাচন করা যাবে)
+                </label>
 
-              <div className="flex items-center justify-between gap-4">
-                <InputField
-                  title={'No of Students'}
-                  placeholder={'Enter your  number'}
-                  type={'number'}
-                  value={formData.students}
-                  setValue={(val) => setFormData({ ...formData, students: parseInt(val) || 0 })}
-                />
-                <InputField
-                  title={'No of Subjects'}
-                  placeholder={'Enter your  number'}
-                  type={'number'}
-                  value={formData.subjects}
-                  setValue={(val) => setFormData({ ...formData, subjects: parseInt(val) || 0 })}
-                />
+                {availableSectionNames.length > 0 ? (
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {availableSectionNames.map((name) => {
+                      const isSelected = formData.section_names.some(
+                        (n) => n.toLowerCase() === name.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={name}
+                          type="button"
+                          onClick={() => toggleSectionName(name)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-bold border transition-all cursor-pointer ${
+                            isSelected
+                              ? "bg-[#1C7D5A] text-white border-[#1C7D5A] shadow-sm"
+                              : "bg-slate-50 text-slate-700 border-slate-200 hover:border-[#1C7D5A]"
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3.5 h-3.5" />}
+                          {name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400 mb-2">
+                    এখনো কোনো সেকশন নেই — নিচে নতুন সেকশনের নাম লিখে যোগ করুন।
+                  </p>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newSectionInput}
+                    onChange={(e) => setNewSectionInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddInlineSectionName();
+                      }
+                    }}
+                    placeholder="নতুন সেকশন নাম লিখুন (যেমন: ক, গ)"
+                    className="flex-1 px-3 py-1.5 bg-white border border-slate-200 text-slate-900 rounded-[6px] text-sm outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddInlineSectionName}
+                    className="px-3 py-1.5 bg-emerald-50 text-[#1C7D5A] border border-emerald-200 rounded-[6px] text-xs font-bold hover:bg-emerald-100 cursor-pointer whitespace-nowrap"
+                  >
+                    + যোগ
+                  </button>
+                </div>
+
+                <p className="text-[11px] text-slate-400 mt-1.5">
+                  একই সেকশন নাম (যেমন: ক, গ) একাধিক ক্লাসে ব্যবহার করা যাবে — প্রতিটি ক্লাসের তথ্য আলাদা থাকবে।
+                </p>
               </div>
+
+              {modalType === "edit" && selectedClass && (
+                <div className="grid grid-cols-2 gap-3 bg-slate-50 border border-slate-200 rounded-[6px] p-3 text-xs font-bold text-slate-600">
+                  <div>ছাত্র সংখ্যা (স্বয়ংক্রিয়): <span className="text-slate-800">{toBanglaDigits(selectedClass.students ?? 0)}</span></div>
+                  <div>বিষয় সংখ্যা (স্বয়ংক্রিয়): <span className="text-slate-800">{toBanglaDigits(selectedClass.subjects ?? 0)}</span></div>
+                </div>
+              )}
+
               <SelectInputField
-                title={'Status'}
-                options={[{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]}
+                title={'অবস্থা'}
+                placeholder={'অবস্থা নির্বাচন করুন'}
+                options={[{ value: "active", label: "সক্রিয়" }, { value: "inactive", label: "নিষ্ক্রিয়" }]}
                 value={formData.status}
                 setValue={(val) => setFormData({ ...formData, status: val })}
               />
               <div className="p-6 border-t-2 border-slate-100 bg-slate-50 flex justify-end gap-4 mt-2.5 -mx-5 -mb-5">
                 <button
                   onClick={() => setIsModalOpen(false)}
-                  className="px-6 py-3 font-bold text-slate-600 hover:bg-white rounded-xl transition-all border-2 border-transparent hover:border-slate-200 cursor-pointer"
+                  disabled={submitting}
+                  className="px-6 py-3 font-bold text-slate-600 hover:bg-white rounded-xl transition-all border-2 border-transparent hover:border-slate-200 cursor-pointer disabled:opacity-50"
                 >
-                  Cancel
+                  বাতিল
                 </button>
                 <button
                   onClick={handleAction}
-                  className="px-8 py-3 bg-[#1C7D5A] hover:bg-blue-900 text-white font-bold rounded-[8px] shadow-lg  transition-all flex items-center gap-2 cursor-pointer"
+                  disabled={submitting}
+                  className="px-8 py-3 bg-[#1C7D5A] hover:bg-[#156347] text-white font-bold rounded-[8px] shadow-lg transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  {modalType === "add" ? "Add Class" : "Update Class"}
+                  {submitting
+                    ? "সংরক্ষণ হচ্ছে..."
+                    : modalType === "add"
+                      ? "ক্লাস যোগ করুন"
+                      : "আপডেট করুন"}
                 </button>
               </div>
             </div>
@@ -585,23 +771,25 @@ const ClassList = () => {
                 <Trash2 className="w-8 h-8" />
               </div>
               <div className="space-y-2">
-                <h2 className="text-xl font-bold text-slate-800">Confirm Deletion</h2>
+                <h2 className="text-xl font-bold text-slate-800">মুছে ফেলার নিশ্চিতকরণ</h2>
                 <p className="text-slate-500">
-                  Are you sure you want to delete class <span className="font-bold text-slate-700">{selectedClass?.name}</span>?
+                  আপনি কি নিশ্চিতভাবে <span className="font-bold text-slate-700">{selectedClass?.name}</span> ক্লাসটি মুছে ফেলতে চান?
                 </p>
               </div>
               <div className="flex gap-3">
                 <button
                   onClick={() => setIsDeleteModalOpen(false)}
-                  className="flex-1 py-2 bg-slate-100 text-slate-600 rounded-[8px] font-bold cursor-pointer"
+                  disabled={submitting}
+                  className="flex-1 py-2 bg-slate-100 text-slate-600 rounded-[8px] font-bold cursor-pointer disabled:opacity-50"
                 >
-                  Cancel
+                  বাতিল
                 </button>
                 <button
                   onClick={handleDelete}
-                  className="flex-1 py-2 bg-red-500 text-white rounded-[8px] font-bold cursor-pointer"
+                  disabled={submitting}
+                  className="flex-1 py-2 bg-red-500 text-white rounded-[8px] font-bold cursor-pointer disabled:opacity-50"
                 >
-                  Delete
+                  {submitting ? "মুছে ফেলা হচ্ছে..." : "মুছে ফেলুন"}
                 </button>
               </div>
             </div>

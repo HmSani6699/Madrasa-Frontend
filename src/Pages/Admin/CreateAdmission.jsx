@@ -1,50 +1,52 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import {
-  User,
-  Users,
-  MapPin,
-  Home,
-  Calendar,
-  Phone,
-  Mail,
-  BookOpen,
-  Save,
-  X,
-  Upload,
-  ImageIcon,
-  Search,
-  UserPlus,
-  Smartphone,
-  UserCheck,
-  Lock,
-  Calculator,
-  Plus,
-  Trash2,
-  Printer,
-  CheckCircle2,
-  Bus,
-  QrCode,
-  Globe,
-  Utensils,
   ArrowLeft,
   ArrowRight,
+  Camera,
+  ImagePlus,
+  UserCheck,
+  Search,
+  Upload,
+  Plus,
+  Trash2,
+  Loader2,
+  X,
   Check,
-  MoveLeft,
-  Download,
+  Wallet,
+  AlertTriangle,
+  Users,
+  Phone,
+  Sparkles,
+  RefreshCw,
 } from "lucide-react";
-import { useSearchParams, useNavigate, useLocation } from "react-router";
-import { toPng } from "html-to-image";
-import { jsPDF } from "jspdf";
-import InputField from "../../components/InputField";
-import TextareaField from "../../components/TextareaField";
-import SelectInputField from "../../components/SelectInputField";
-import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
+import axiosInstance from "../../api/axiosInstance";
 import { useAuth } from "../../context/AuthContext";
-import AdmissionFormPdfTemplate from "../../components/AdmissionFormPdfTemplate";
-
 import VoucherModal from "../../components/VoucherModal/VoucherModal";
-import { MEAL_PLANS, formatCurrency } from "./Boarding/boardingConstants";
+import {
+  compressImageFile,
+  ACADEMIC_YEAR_OPTIONS,
+  toBnNumber,
+  useDebouncedValue,
+} from "../../utils/admissionHelpers";
+
+const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"];
+
+const STEPS = [
+  { id: 1, key: "student", label: "শিক্ষার্থীর তথ্য" },
+  { id: 2, key: "parent", label: "অভিভাবকের তথ্য" },
+  { id: 3, key: "academic", label: "একাডেমিক তথ্য" },
+];
+
+const DEFAULT_BOARDING = {
+  enrolled: false,
+  residential_type: "Non-Residential",
+  meal_plan_id: "full_3_meals",
+  monthly_fee: 0,
+  waiver_percent: 0,
+  billing_mode: "Fixed",
+};
 
 const DEFAULT_TRANSPORT = {
   required: false,
@@ -56,517 +58,644 @@ const DEFAULT_TRANSPORT = {
   waiver_percent: 0,
 };
 
-const computeTransportNetFee = (transport) => {
-  if (!transport?.required) return 0;
-  const fee = Math.max(0, Number(transport.monthly_fee) || 0);
-  const waiver = Math.min(100, Math.max(0, Number(transport.waiver_percent) || 0));
-  return Math.max(0, Math.round(fee * (1 - waiver / 100)));
+const createBlankStudent = (seed = 1) => ({
+  _key: `${Date.now()}-${seed}`,
+  firstName: "",
+  gender: "Male",
+  dateOfBirth: "",
+  bloodGroup: "",
+  class_id: "",
+  section_id: "",
+  roll_number: "",
+  rollMode: "auto",
+  photo: "",
+  residentialType: "Residential",
+  presentAddress: "",
+  permanentAddress: "",
+  previousInstitution: "",
+  previousClass: "",
+  note: "",
+  boarding: {
+    ...DEFAULT_BOARDING,
+    enrolled: true,
+    residential_type: "Residential",
+    meal_plan_id: "full_3_meals",
+    monthly_fee: 3500,
+    waiver_percent: 0,
+  },
+  hostel: { required: true, roomType: "" },
+  transport: { ...DEFAULT_TRANSPORT },
+  fees: {},
+});
+
+const DEFAULT_GUARDIAN = {
+  fatherName: "",
+  fatherOccupation: "",
+  contact: "",
+  motherName: "",
+  motherOccupation: "",
+  motherContact: "",
+  email: "",
+  presentAddress: "",
+  permanentAddress: "",
+  address: "",
+  localGuardianName: "",
+  localGuardianOccupation: "",
+  localGuardianRelation: "",
+  fatherPhoto: "",
+  motherPhoto: "",
+  guardianNID: "",
 };
-
-const DEFAULT_BOARDING = {
-  enrolled: false,
-  residential_type: "Residential",
-  meal_plan_id: "full_3_meals",
-  monthly_fee: 3500,
-  waiver_percent: 0,
-  billing_mode: "Fixed",
-};
-
-const isBoardingFeeName = (name) =>
-  /boarding|hostel|বোর্ডিং|খোরাকি|হোস্টেল|আবাসিক/i.test(name || "");
-
-const computeBoardingNetFee = (boarding) => {
-  if (!boarding?.enrolled || boarding.residential_type === "Lillah" || boarding.meal_plan_id === "lillah_free") {
-    return 0;
-  }
-  const fee = Math.max(0, Number(boarding.monthly_fee) || 0);
-  const waiver = Math.min(100, Math.max(0, Number(boarding.waiver_percent) || 0));
-  return Math.max(0, Math.round(fee * (1 - waiver / 100)));
-};
-
-const ADMISSION_TABS = [
-  { id: "student", step: 1, label: "শিক্ষার্থীর তথ্য", subLabel: "তথ্য, বোর্ডিং ও ফি" },
-  { id: "parent", step: 2, label: "অভিভাবকের তথ্য", subLabel: "পিতা-মাতা ও এনআইডি" },
-  { id: "academic", step: 3, label: "একাডেমিক তথ্য", subLabel: "শিক্ষাবর্ষ ও তারিখ" },
-];
 
 const CreateAdmission = () => {
   const { currentMadrasa } = useAuth();
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const isEdit = searchParams.get("edit") === "true";
   const editId = searchParams.get("id");
-  const guardianIdParam = searchParams.get("guardianId");
 
-  const [activeTab, setActiveTab] = useState("student");
-  const [useExistingGuardian, setUseExistingGuardian] = useState(false);
-  const [guardianSearchTerm, setGuardianSearchTerm] = useState("");
-  const [sameAsPresentAddress, setSameAsPresentAddress] = useState(false);
+  const [currentStep, setCurrentStep] = useState(1);
+  const [activeStudentIdx, setActiveStudentIdx] = useState(0);
+  const [sameAsPresent, setSameAsPresent] = useState(false);
+  const [showFeeSetup, setShowFeeSetup] = useState(true);
 
-  const [showVoucher, setShowVoucher] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [downloadingForm, setDownloadingForm] = useState(false);
-  const admissionFormRef = useRef(null);
-  const [guardians, setGuardians] = useState([]);
-  const [subscriptionLimitError, setSubscriptionLimitError] = useState(null);
+  // Parent step mode: "search" (Screen 3) or "new" (Screen 4)
+  const [parentMode, setParentMode] = useState(isEdit ? "new" : "search");
+  const [guardianQuery, setGuardianQuery] = useState("");
+  const debouncedGuardianQuery = useDebouncedValue(guardianQuery, 350);
+  const [guardianResults, setGuardianResults] = useState([]);
+  const [guardianSearching, setGuardianSearching] = useState(false);
+  const [selectedGuardianMeta, setSelectedGuardianMeta] = useState(null);
+
+  // Reference lists from backend
   const [classes, setClasses] = useState([]);
   const [allSections, setAllSections] = useState([]);
-  const [feeTypes, setFeeTypes] = useState([]);
-  const [transportRoutes, setTransportRoutes] = useState([]);
+  const [feeCatalog, setFeeCatalog] = useState([]);
+  const [feeAmountsByHead, setFeeAmountsByHead] = useState({});
+  const [loadingFees, setLoadingFees] = useState(false);
 
-  const fetchData = useCallback(async () => {
+  // Form state
+  const [academicYear, setAcademicYear] = useState("2026");
+  const [admissionDate, setAdmissionDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [position, setPosition] = useState("New");
+  const [students, setStudents] = useState(() => [createBlankStudent(1)]);
+  const [guardian, setGuardian] = useState({ ...DEFAULT_GUARDIAN });
+  const [guardianId, setGuardianId] = useState(null);
+
+  // Submission / modals
+  const [loadingInit, setLoadingInit] = useState(isEdit);
+  const [submitting, setSubmitting] = useState(false);
+  const [rollingAuto, setRollingAuto] = useState(false);
+  const [showVoucher, setShowVoucher] = useState(false);
+  const [limitError, setLimitError] = useState(null);
+  const [createdSummary, setCreatedSummary] = useState(null);
+  const photoInputRef = useRef(null);
+
+  const activeStudent = students[activeStudentIdx] || students[0];
+
+  // Fetch classes & sections (NO full parent table dump!)
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      axiosInstance.get("/v1/classes"),
+      axiosInstance.get("/v1/sections"),
+    ])
+      .then(([clsRes, secRes]) => {
+        if (!active) return;
+        if (clsRes.data?.success) setClasses(clsRes.data.data || []);
+        if (secRes.data?.success) setAllSections(secRes.data.data || []);
+      })
+      .catch((err) => console.error("Admission init error:", err));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Fetch dynamic Fee Setup items (fee heads/setups + fee types)
+  const fetchFeeCatalog = useCallback(async () => {
+    setLoadingFees(true);
     try {
-      const [parentsRes, classesRes, sectionsRes, feeTypesRes, routesRes] = await Promise.all([
-        axiosInstance.get("/v1/parents"),
-        axiosInstance.get("/v1/classes"),
-        axiosInstance.get("/v1/sections"),
-        axiosInstance.get("/fee-type/v1"),
-        axiosInstance.get("/transport/v1/routes").catch(() => ({ data: { success: false } })),
+      const [headsRes, typesRes] = await Promise.all([
+        axiosInstance.get("/fee-setup/v1/heads").catch(() => ({ data: { success: false, data: [] } })),
+        axiosInstance.get("/fee-type/v1").catch(() => ({ data: { success: false, data: [] } })),
       ]);
 
-      if (parentsRes.data.success) {
-        console.log("Fetched guardians:", parentsRes.data.data);
-        setGuardians(parentsRes.data.data);
+      const merged = [];
+      const seenNames = new Set();
+      const activeHeads = [];
+
+      if (headsRes.data?.success && Array.isArray(headsRes.data.data)) {
+        for (const h of headsRes.data.data) {
+          const name = String(h.name || "").trim();
+          if (!name || String(h.status || "active").toLowerCase() === "inactive") continue;
+          const lower = name.toLowerCase();
+          if (seenNames.has(lower)) continue;
+          seenNames.add(lower);
+          const headId = h.id ?? h._id;
+          activeHeads.push(headId);
+          merged.push({
+            key: `head-${headId}`,
+            id: headId,
+            source: "head",
+            name,
+            payType: h.frequency_type || h.type || "",
+            description: h.description || "",
+          });
+        }
       }
-      if (classesRes.data.success) setClasses(classesRes.data.data);
-      if (sectionsRes.data.success) setAllSections(sectionsRes.data.data);
-      if (feeTypesRes.data.success) setFeeTypes(feeTypesRes.data.data);
-      if (routesRes.data?.success) setTransportRoutes(routesRes.data.data || []);
+
+      if (typesRes.data?.success && Array.isArray(typesRes.data.data)) {
+        for (const ft of typesRes.data.data) {
+          const name = String(ft.name || "").trim();
+          if (!name || String(ft.status || "active").toLowerCase() === "inactive") continue;
+          const lower = name.toLowerCase();
+          if (seenNames.has(lower)) continue;
+          seenNames.add(lower);
+          const typeId = ft.id ?? ft._id;
+          merged.push({
+            key: `type-${typeId}`,
+            id: typeId,
+            source: "type",
+            name,
+            payType: ft.pay_type || "",
+            description: ft.description || "",
+          });
+        }
+      }
+
+      setFeeCatalog(merged);
+
+      if (activeHeads.length > 0) {
+        const setupResults = await Promise.all(
+          activeHeads.map((hid) =>
+            axiosInstance
+              .get(`/fee-setup/v1/setups/${hid}`)
+              .then((res) => ({ hid, rows: res.data?.success ? res.data.data || [] : [] }))
+              .catch(() => ({ hid, rows: [] }))
+          )
+        );
+        const amountMap = {};
+        for (const { hid, rows } of setupResults) {
+          amountMap[String(hid)] = {};
+          for (const row of rows) {
+            if (String(row.status || "active").toLowerCase() === "inactive") continue;
+            amountMap[String(hid)][String(row.class_id)] = Number(row.amount || 0);
+          }
+        }
+        setFeeAmountsByHead(amountMap);
+      } else {
+        setFeeAmountsByHead({});
+      }
     } catch (err) {
-      console.error("Error fetching admission data:", err);
+      console.error("Failed to fetch fee setup:", err);
+    } finally {
+      setLoadingFees(false);
     }
   }, []);
 
-  const fetchEditData = useCallback(async () => {
-    if (!isEdit || !editId) return;
-    setLoading(true);
-    try {
-      const res = await axiosInstance.get(`/v1/students/${editId}`);
-      if (res.data.success) {
-        const studentData = res.data.data;
-        const guardianData = studentData.guardian;
+  useEffect(() => {
+    fetchFeeCatalog();
+  }, [fetchFeeCatalog]);
 
-        setFormData({
-          academicYear: studentData.academicYear || "2026",
-          admissionDate: studentData.admissionDate ? new Date(studentData.admissionDate).toISOString().split("T")[0] : "",
-          position: "Existing", // Assuming existing if editing
-          admissionExamName: studentData.admissionExamName || "",
-          admissionExamResult: studentData.admissionExamResult || "",
-          students: [{
-            _id: studentData._id,
-            firstName: studentData.firstName,
-            gender: studentData.gender,
-            dateOfBirth: studentData.dateOfBirth ? new Date(studentData.dateOfBirth).toISOString().split("T")[0] : "",
-            bloodGroup: studentData.bloodGroup,
-            class_id: studentData.class_id,
-            section_id: studentData.section_id,
-            photo: studentData.photo,
-            transport: studentData.transport
-              ? { ...DEFAULT_TRANSPORT, ...studentData.transport }
-              : { ...DEFAULT_TRANSPORT },
-            hostel: studentData.hostel || { required: false, roomType: "" },
-            boarding: studentData.boarding || {
-              ...DEFAULT_BOARDING,
-              enrolled: Boolean(studentData.hostel?.required),
-            },
-            fees: studentData.fees || {},
-            note: studentData.note || "",
-            student_id: studentData.student_id
-          }],
-          guardian: {
-            fatherName: guardianData?.fatherName || "",
-            motherName: guardianData?.motherName || "",
-            fatherOccupation: guardianData?.fatherOccupation || "",
-            motherOccupation: guardianData?.motherOccupation || "",
-            contact: guardianData?.contact || "",
-            motherContact: guardianData?.motherContact || "",
-            email: guardianData?.email || "",
-            address: guardianData?.address || guardianData?.presentAddress || guardianData?.permanentAddress || "",
-            presentAddress: guardianData?.presentAddress || guardianData?.address || "",
-            permanentAddress: guardianData?.permanentAddress || guardianData?.address || "",
-            localGuardianName: guardianData?.localGuardianName || "",
-            localGuardianOccupation: guardianData?.localGuardianOccupation || "",
-            localGuardianRelation: guardianData?.localGuardianRelation || "",
-            fatherPhoto: guardianData?.fatherPhoto || "",
-            motherPhoto: guardianData?.motherPhoto || "",
-            guardianNID: guardianData?.guardianNID || "",
-          }
+  // Load edit student data
+  useEffect(() => {
+    if (!isEdit || !editId) return;
+    let active = true;
+    setLoadingInit(true);
+    axiosInstance
+      .get(`/v1/students/${editId}`)
+      .then((res) => {
+        if (!active || !res.data?.success) return;
+        const st = res.data.data;
+        const g = st.guardian || {};
+        setAcademicYear(st.academicYear || "2026");
+        setAdmissionDate(
+          st.admissionDate ? new Date(st.admissionDate).toISOString().split("T")[0] : new Date().toISOString().split("T")[0]
+        );
+        setPosition("Existing");
+        setGuardianId(st.guardian_id || g.id || null);
+        setParentMode("new");
+        setGuardian({
+          fatherName: g.fatherName || "",
+          fatherOccupation: g.fatherOccupation || "",
+          contact: g.contact || "",
+          motherName: g.motherName || "",
+          motherOccupation: g.motherOccupation || "",
+          motherContact: g.motherContact || "",
+          email: g.email || "",
+          presentAddress: g.presentAddress || g.address || st.presentAddress || "",
+          permanentAddress: g.permanentAddress || g.address || st.permanentAddress || "",
+          address: g.address || "",
+          localGuardianName: g.localGuardianName || "",
+          localGuardianOccupation: g.localGuardianOccupation || "",
+          localGuardianRelation: g.localGuardianRelation || "",
+          fatherPhoto: g.fatherPhoto || "",
+          motherPhoto: g.motherPhoto || "",
+          guardianNID: g.guardianNID || "",
         });
-      }
-    } catch (err) {
-      console.error("Error fetching edit data:", err);
-      toast.error("সম্পাদনার জন্য ভর্তির তথ্য লোড করা যায়নি");
-    } finally {
-      setLoading(false);
-    }
+
+        const resType =
+          st.residentialType ||
+          st.boarding?.residential_type ||
+          (st.hostel?.required ? "Residential" : "Non-Residential");
+
+        setStudents([
+          {
+            _key: `edit-${st.id}`,
+            id: st.id,
+            _id: st.id,
+            student_id: st.student_id,
+            firstName: st.fullName || st.firstName || "",
+            gender: st.gender || "Male",
+            dateOfBirth: st.dateOfBirth ? new Date(st.dateOfBirth).toISOString().split("T")[0] : "",
+            bloodGroup: st.bloodGroup || "",
+            class_id: st.class_id || "",
+            section_id: st.section_id || "",
+            roll_number: st.roll_number || "",
+            rollMode: "manual",
+            photo: st.photo || "",
+            residentialType: resType,
+            presentAddress: st.presentAddress || g.presentAddress || g.address || "",
+            permanentAddress: st.permanentAddress || g.permanentAddress || g.address || "",
+            previousInstitution: st.previousInstitution || "",
+            previousClass: st.previousClass || "",
+            note: st.note || "",
+            boarding: st.boarding
+              ? { ...DEFAULT_BOARDING, ...st.boarding }
+              : { ...DEFAULT_BOARDING, enrolled: resType !== "Non-Residential", residential_type: resType },
+            hostel: st.hostel || { required: resType !== "Non-Residential", roomType: "" },
+            transport: st.transport ? { ...DEFAULT_TRANSPORT, ...st.transport } : { ...DEFAULT_TRANSPORT },
+            fees: st.fees || {},
+          },
+        ]);
+      })
+      .catch(() => toast.error("সম্পাদনার জন্য শিক্ষার্থীর তথ্য লোড করা যায়নি"))
+      .finally(() => {
+        if (active) setLoadingInit(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [isEdit, editId]);
 
+  // Pre-fill from Online Admission approval
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (!location.state?.preFill || !location.state?.applicationData) return;
+    const app = location.state.applicationData;
+    const g = app.guardian || {};
+    const appStudents = Array.isArray(app.students) && app.students.length > 0
+      ? app.students
+      : app.student
+        ? [app.student]
+        : [];
 
-  useEffect(() => {
-    if (isEdit) fetchEditData();
-  }, [isEdit, fetchEditData]);
+    const present =
+      g.presentAddress || g.address?.present || (typeof g.address === "string" ? g.address : "") || "";
+    const permanent =
+      g.permanentAddress || g.address?.permanent || (typeof g.address === "string" ? g.address : "") || "";
 
-  // Handle Pre-fill from Online Admission
-  useEffect(() => {
-    if (location.state?.preFill && location.state?.applicationData) {
-      const app = location.state.applicationData;
-      const prefillPresent =
-        app.guardian?.presentAddress ||
-        app.guardian?.address?.present ||
-        (typeof app.guardian?.address === "string" ? app.guardian.address : "") ||
-        "";
-      const prefillPermanent =
-        app.guardian?.permanentAddress ||
-        app.guardian?.address?.permanent ||
-        (typeof app.guardian?.address === "string" ? app.guardian.address : "") ||
-        "";
-      setFormData(prev => ({
-        ...prev,
-        guardian: {
-          ...prev.guardian,
-          fatherName: app.guardian?.fatherName || "",
-          motherName: app.guardian?.motherName || "",
-          fatherOccupation: app.guardian?.fatherOccupation || "",
-          motherOccupation: app.guardian?.motherOccupation || "",
-          // fatherContact: app.guardian?.fatherContact || app.guardian?.fatherContact || "",
-          contact: app.guardian?.fatherContact || "",
-          motherContact: app.guardian?.motherContact || app.guardian?.motherContact || "",
-          email: app.guardian?.email || "",
-          address: prefillPresent || prefillPermanent,
-          presentAddress: prefillPresent,
-          permanentAddress: prefillPermanent,
-          localGuardianName: app.guardian?.localGuardianName || "",
-          localGuardianOccupation: app.guardian?.localGuardianOccupation || "",
-          localGuardianRelation: app.guardian?.localGuardianRelation || "",
-          fatherPhoto: app.guardian?.fatherPhoto || app.guardian?.fatherNID || "",
-          motherPhoto: app.guardian?.motherPhoto || app.guardian?.motherNID || "",
-          guardianNID: app.guardian?.guardianNID || "",
-        },
-        students: app.students?.map((s, idx) => ({
-          firstName: s.name || s.firstName || "",
-          gender: s.gender === "male" ? "Male" : s.gender === "female" ? "Female" : (s.gender || "Male"),
+    setAcademicYear(app.academic_year || "2026");
+    setParentMode("new");
+    setGuardian({
+      ...DEFAULT_GUARDIAN,
+      fatherName: g.fatherName || app.guardian_name || "",
+      motherName: g.motherName || "",
+      fatherOccupation: g.fatherOccupation || "",
+      motherOccupation: g.motherOccupation || "",
+      contact: g.fatherContact || g.contact || app.guardian_phone || "",
+      motherContact: g.motherContact || "",
+      email: g.email || "",
+      presentAddress: present,
+      permanentAddress: permanent,
+      address: present || permanent,
+      localGuardianName: g.localGuardianName || "",
+      localGuardianOccupation: g.localGuardianOccupation || "",
+      localGuardianRelation: g.localGuardianRelation || "",
+      fatherPhoto: g.fatherPhoto || g.fatherNID || "",
+      motherPhoto: g.motherPhoto || g.motherNID || "",
+      guardianNID: g.guardianNID || "",
+    });
+
+    if (appStudents.length > 0) {
+      setStudents(
+        appStudents.map((s, idx) => ({
+          ...createBlankStudent(idx + 1),
+          firstName: s.name || s.firstName || app.student_name || "",
+          gender: String(s.gender || "").toLowerCase() === "female" ? "Female" : "Male",
           dateOfBirth: s.dob || s.dateOfBirth || "",
           bloodGroup: s.bloodGroup || "",
-          class_id: s.appliedClass || s.class_id || "",
+          class_id: s.appliedClass || s.class_id || app.desired_class_id || "",
           section_id: s.section || s.section_id || "",
           photo: s.photo || "",
-          password: "password",
-          transport: { ...DEFAULT_TRANSPORT },
-          hostel: { required: false, roomType: "" },
-          boarding: { ...DEFAULT_BOARDING },
-          fees: {},
+          presentAddress: present,
+          permanentAddress: permanent,
           note: s.note || "",
-          student_id: `TS${Math.random().toString(10).slice(2, 6)}`,
-          id: Date.now() + idx
-        })) || prev.students
-      }));
-      toast.success("আবেদন থেকে তথ্যগুলো লোড করা হয়েছে");
+        }))
+      );
     }
+    toast.success("অনলাইন আবেদন থেকে তথ্য লোড হয়েছে");
   }, [location.state]);
 
-  const initialStudent = {
-    firstName: "",
-    gender: "Male",
-    dateOfBirth: "",
-    bloodGroup: "",
-    class_id: "",
-    section_id: "",
-    photo: "",
-    password: "password",
-    transport: { ...DEFAULT_TRANSPORT },
-    hostel: {
-      required: false,
-      roomType: "",
-    },
-    boarding: { ...DEFAULT_BOARDING },
-    fees: {}, // To store { "Fee Name": "Amount" }
-    note: "",
-    student_id: `TS${Math.random().toString(10).slice(2, 6)}`
-  };
-
-  const [formData, setFormData] = useState({
-    academicYear: "2025-2026",
-    admissionDate: new Date().toISOString().split("T")[0],
-    position: "New",
-    admissionExamName: "",
-    admissionExamResult: "",
-    students: [{ ...initialStudent }],
-    guardian: {
-      fatherName: "",
-      motherName: "",
-      fatherOccupation: "",
-      motherOccupation: "",
-      contact: "",
-      email: "",
-      address: "",
-      presentAddress: "",
-      permanentAddress: "",
-      localGuardianName: "",
-      localGuardianOccupation: "",
-      localGuardianRelation: "",
-      fatherPhoto: "",
-      motherPhoto: "",
-      guardianNID: "",
-    },
-    guardian_id: null,
-  });
-
-  const handleInputChange = (section, field, value) => {
-    if (section) {
-      setFormData((prev) => ({
-        ...prev,
-        [section]: {
-          ...prev[section],
-          [field]: value,
-        },
-      }));
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        [field]: value,
-      }));
-    }
-  };
-
-  const handleStudentChange = (index, field, value, subSection = null) => {
-    const updatedStudents = [...formData.students];
-    if (subSection) {
-      updatedStudents[index][subSection] = {
-        ...updatedStudents[index][subSection],
-        [field]: value,
-      };
-    } else {
-      updatedStudents[index][field] = value;
-    }
-    setFormData((prev) => ({ ...prev, students: updatedStudents }));
-  };
-
-  const handleBoardingPreset = (index, presetKey) => {
-    setFormData((prev) => {
-      const updatedStudents = [...prev.students];
-      const current = updatedStudents[index];
-      let nextBoarding;
-      let hostelRequired = false;
-
-      if (presetKey === "none") {
-        nextBoarding = { ...DEFAULT_BOARDING, enrolled: false };
-      } else if (presetKey === "Lillah") {
-        nextBoarding = {
-          ...DEFAULT_BOARDING,
-          enrolled: true,
-          residential_type: "Lillah",
-          meal_plan_id: "lillah_free",
-          monthly_fee: 0,
-          waiver_percent: 100,
-        };
-        hostelRequired = true;
-      } else if (presetKey === "Non-Residential") {
-        nextBoarding = {
-          ...DEFAULT_BOARDING,
-          enrolled: true,
-          residential_type: "Non-Residential",
-          meal_plan_id: "daycare_lunch",
-          monthly_fee: 1500,
-          waiver_percent: 0,
-        };
-      } else {
-        nextBoarding = {
-          ...DEFAULT_BOARDING,
-          enrolled: true,
-          residential_type: "Residential",
-          meal_plan_id: "full_3_meals",
-          monthly_fee: 3500,
-          waiver_percent: 0,
-        };
-        hostelRequired = true;
-      }
-
-      updatedStudents[index] = {
-        ...current,
-        boarding: nextBoarding,
-        hostel: { ...(current.hostel || {}), required: hostelRequired },
-      };
-      return { ...prev, students: updatedStudents };
-    });
-  };
-
-  const handleBoardingPlanChange = (index, planId) => {
-    const plan = MEAL_PLANS.find((p) => p.id === planId) || MEAL_PLANS[0];
-    setFormData((prev) => {
-      const updatedStudents = [...prev.students];
-      const current = updatedStudents[index];
-      const isLillah = planId === "lillah_free";
-      const nextResidential = isLillah
-        ? "Lillah"
-        : current.boarding?.residential_type === "Lillah"
-          ? "Residential"
-          : current.boarding?.residential_type || "Residential";
-
-      updatedStudents[index] = {
-        ...current,
-        boarding: {
-          ...(current.boarding || DEFAULT_BOARDING),
-          enrolled: true,
-          residential_type: nextResidential,
-          meal_plan_id: planId,
-          monthly_fee: plan.default_fee,
-          waiver_percent: isLillah ? 100 : current.boarding?.waiver_percent || 0,
-        },
-        hostel: {
-          ...(current.hostel || {}),
-          required: nextResidential !== "Non-Residential",
-        },
-      };
-      return { ...prev, students: updatedStudents };
-    });
-  };
-
-  const addStudent = () => {
-    if (isEdit) {
-      toast.error("একক শিক্ষার্থী সম্পাদনা মোডে নতুন শিক্ষার্থী যোগ করা যাবে না");
+  // Backend guardian search (only runs when user types!)
+  useEffect(() => {
+    if (parentMode !== "search") return;
+    const term = debouncedGuardianQuery.trim();
+    if (term.length < 2) {
+      setGuardianResults([]);
       return;
     }
-    setFormData((prev) => ({
-      ...prev,
-      students: [...prev.students, { ...initialStudent, id: Date.now() }],
-    }));
+    let active = true;
+    setGuardianSearching(true);
+    axiosInstance
+      .get("/v1/parents", { params: { search: term, limit: 8 } })
+      .then((res) => {
+        if (active && res.data?.success) setGuardianResults(res.data.data || []);
+      })
+      .catch(() => {
+        if (active) setGuardianResults([]);
+      })
+      .finally(() => {
+        if (active) setGuardianSearching(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [parentMode, debouncedGuardianQuery]);
+
+  // Helper: fetch sections belonging to a class from preloaded small list
+  const getSectionsForClass = useCallback(
+    (classId) => {
+      if (!classId) return [];
+      return allSections.filter((s) => {
+        const cid = s.class_id?._id || s.class_id || s.classId?._id || s.classId;
+        return String(cid) === String(classId);
+      });
+    },
+    [allSections]
+  );
+
+  // Backend indexed next-roll fetcher for Step 3
+  const fetchNextRollForStudent = useCallback(
+    async (idx, overrideClassId, overrideSectionId, overrideYear) => {
+      const target = students[idx];
+      const cid = overrideClassId ?? target?.class_id;
+      const sid = overrideSectionId !== undefined ? overrideSectionId : target?.section_id;
+      const yr = overrideYear ?? academicYear;
+      if (!cid || isEdit) return;
+
+      setRollingAuto(true);
+      try {
+        const res = await axiosInstance.get("/v1/students/next-roll", {
+          params: { class_id: cid, section_id: sid || "", academicYear: yr },
+        });
+        if (res.data?.success && res.data.data?.nextRoll) {
+          const baseNum = Number(res.data.data.nextNumber || 1);
+          // Offset by index if multiple siblings share same class+section
+          const sameGroupBefore = students
+            .slice(0, idx)
+            .filter((s) => String(s.class_id) === String(cid) && String(s.section_id || "") === String(sid || ""))
+            .length;
+          const rollStr = String(baseNum + sameGroupBefore).padStart(3, "0");
+          setStudents((prev) =>
+            prev.map((item, i) => (i === idx ? { ...item, roll_number: rollStr } : item))
+          );
+        }
+      } catch {
+        // Ignore silent roll fetch failure; user can enter manually
+      } finally {
+        setRollingAuto(false);
+      }
+    },
+    [students, academicYear, isEdit]
+  );
+
+  // Trigger auto-roll when entering Step 3 in auto mode
+  useEffect(() => {
+    if (currentStep !== 3 || isEdit) return;
+    students.forEach((st, idx) => {
+      if (st.class_id && st.rollMode === "auto" && !st.roll_number) {
+        fetchNextRollForStudent(idx, st.class_id, st.section_id, academicYear);
+      }
+    });
+  }, [currentStep]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const updateStudentField = (idx, field, value) => {
+    setStudents((prev) => prev.map((s, i) => (i === idx ? { ...s, [field]: value } : s)));
   };
 
-  const removeStudent = (indexToRemove) => {
-    if (formData.students.length > 1) {
-      setFormData((prev) => ({
-        ...prev,
-        students: prev.students.filter((_, idx) => idx !== indexToRemove),
-      }));
+  const getDefaultFeeAmount = useCallback(
+    (feeItem, classId) => {
+      if (!feeItem || feeItem.source !== "head" || !classId) return 0;
+      const val = feeAmountsByHead[String(feeItem.id)]?.[String(classId)];
+      return val !== undefined ? Number(val || 0) : 0;
+    },
+    [feeAmountsByHead]
+  );
+
+  const toggleStudentFee = (idx, feeName, checked, defaultAmount = 0) => {
+    setStudents((prev) =>
+      prev.map((s, i) => {
+        if (i !== idx) return s;
+        const nextFees = { ...(s.fees || {}) };
+        if (checked) {
+          nextFees[feeName] =
+            nextFees[feeName] !== undefined ? nextFees[feeName] : Number(defaultAmount || 0);
+        } else {
+          delete nextFees[feeName];
+        }
+        return { ...s, fees: nextFees };
+      })
+    );
+  };
+
+  const updateStudentFeeAmount = (idx, feeName, value) => {
+    setStudents((prev) =>
+      prev.map((s, i) => {
+        if (i !== idx) return s;
+        const normalized = value === "" ? "" : Math.max(0, Number(value));
+        return {
+          ...s,
+          fees: {
+            ...(s.fees || {}),
+            [feeName]: normalized,
+          },
+        };
+      })
+    );
+  };
+
+  const handleResidentialChange = (idx, resType) => {
+    setStudents((prev) =>
+      prev.map((s, i) => {
+        if (i !== idx) return s;
+        const isLillah = resType === "Lillah";
+        const isNonRes = resType === "Non-Residential";
+        return {
+          ...s,
+          residentialType: resType,
+          hostel: { ...(s.hostel || {}), required: !isNonRes },
+          boarding: {
+            ...(s.boarding || DEFAULT_BOARDING),
+            enrolled: !isNonRes,
+            residential_type: resType,
+            meal_plan_id: isLillah ? "lillah_free" : isNonRes ? "daycare_lunch" : "full_3_meals",
+            monthly_fee: isLillah ? 0 : isNonRes ? 0 : s.boarding?.monthly_fee || 3500,
+            waiver_percent: isLillah ? 100 : 0,
+          },
+        };
+      })
+    );
+  };
+
+  const handleStudentPhotoUpload = async (file) => {
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, { maxWidth: 320, maxHeight: 320, quality: 0.78 });
+      updateStudentField(activeStudentIdx, "photo", compressed);
+    } catch (err) {
+      toast.error(err.message || "ছবি আপলোড করা যায়নি");
     }
   };
 
-  const validateTab = (tabId) => {
-    if (tabId === "academic") {
-      if (!formData.academicYear) {
-        return { valid: false, message: "অনুগ্রহ করে শিক্ষাবর্ষ নির্বাচন করুন" };
-      }
-      if (!formData.admissionDate) {
-        return { valid: false, message: "অনুগ্রহ করে ভর্তির তারিখ নির্বাচন করুন" };
-      }
-      if (!formData.position) {
-        return { valid: false, message: "অনুগ্রহ করে শিক্ষার্থীর ধরন নির্বাচন করুন" };
-      }
-      return { valid: true };
+  const handleNidUpload = async (field, file) => {
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, { maxWidth: 960, maxHeight: 640, quality: 0.75 });
+      setGuardian((prev) => ({ ...prev, [field]: compressed }));
+      toast.success("ডকুমেন্ট যুক্ত হয়েছে");
+    } catch (err) {
+      toast.error(err.message || "ডকুমেন্ট আপলোড করা যায়নি");
     }
-
-    if (tabId === "student") {
-      if (!formData.students || formData.students.length === 0) {
-        return { valid: false, message: "অনুগ্রহ করে অন্তত একজন শিক্ষার্থী যোগ করুন" };
-      }
-      for (let i = 0; i < formData.students.length; i++) {
-        const s = formData.students[i];
-        const prefix = formData.students.length > 1 ? `শিক্ষার্থী ${i + 1}: ` : "";
-        if (!s.firstName?.trim()) {
-          return { valid: false, message: `${prefix}শিক্ষার্থীর পূর্ণ নাম লিখুন` };
-        }
-        if (!s.gender) {
-          return { valid: false, message: `${prefix}লিঙ্গ নির্বাচন করুন` };
-        }
-        if (!s.dateOfBirth) {
-          return { valid: false, message: `${prefix}জন্ম তারিখ দিন` };
-        }
-        if (!s.class_id) {
-          return { valid: false, message: `${prefix}ভর্তিকৃত শ্রেণি নির্বাচন করুন` };
-        }
-      }
-      return { valid: true };
-    }
-
-    if (tabId === "parent") {
-      if (formData.guardian_id && !useExistingGuardian) {
-        return { valid: true };
-      }
-      if (!formData.guardian?.fatherName?.trim()) {
-        return { valid: false, message: "অনুগ্রহ করে পিতার নাম লিখুন" };
-      }
-      if (!formData.guardian?.motherName?.trim()) {
-        return { valid: false, message: "অনুগ্রহ করে মাতার নাম লিখুন" };
-      }
-      if (!String(formData.guardian?.contact || "").trim()) {
-        return { valid: false, message: "অনুগ্রহ করে পিতার মোবাইল নম্বর লিখুন" };
-      }
-      if (!formData.guardian?.presentAddress?.trim()) {
-        return { valid: false, message: "অনুগ্রহ করে অভিভাবকের বর্তমান ঠিকানা লিখুন" };
-      }
-      if (!formData.guardian?.permanentAddress?.trim()) {
-        return { valid: false, message: "অনুগ্রহ করে অভিভাবকের স্থায়ী ঠিকানা লিখুন" };
-      }
-      return { valid: true };
-    }
-
-    return { valid: true };
   };
 
-  const tabCompletion = {
-    academic: validateTab("academic").valid,
-    student: validateTab("student").valid,
-    parent: validateTab("parent").valid,
+  const handleSelectExistingGuardian = (g) => {
+    const gId = g._id || g.id;
+    setGuardianId(gId);
+    setSelectedGuardianMeta(g);
+    setGuardian({
+      ...DEFAULT_GUARDIAN,
+      fatherName: g.fatherName || "",
+      fatherOccupation: g.fatherOccupation || "",
+      contact: g.contact || "",
+      motherName: g.motherName || "",
+      motherOccupation: g.motherOccupation || "",
+      motherContact: g.motherContact || "",
+      email: g.email || "",
+      presentAddress: g.presentAddress || g.address || "",
+      permanentAddress: g.permanentAddress || g.address || "",
+      address: g.address || "",
+      localGuardianName: g.localGuardianName || "",
+      localGuardianOccupation: g.localGuardianOccupation || "",
+      localGuardianRelation: g.localGuardianRelation || "",
+    });
+    setGuardianQuery("");
+    setGuardianResults([]);
+    toast.success(`অভিভাবক '${g.fatherName}' নির্বাচিত হয়েছেন`);
   };
 
-  const handleTabChange = (tabId) => {
-    setActiveTab(tabId);
+  const addAnotherStudent = () => {
+    if (isEdit) return;
+    const next = createBlankStudent(students.length + 1);
+    next.presentAddress = activeStudent?.presentAddress || "";
+    next.permanentAddress = activeStudent?.permanentAddress || "";
+    setStudents((prev) => [...prev, next]);
+    setActiveStudentIdx(students.length);
+    toast.success("নতুন শিক্ষার্থীর ফর্ম যুক্ত হয়েছে");
+  };
+
+  const removeStudent = (idx) => {
+    if (students.length <= 1) return;
+    setStudents((prev) => prev.filter((_, i) => i !== idx));
+    setActiveStudentIdx((prev) => (prev >= idx ? Math.max(0, prev - 1) : prev));
+  };
+
+  // Step validation
+  const validateStep = (step) => {
+    if (step === 1) {
+      for (let i = 0; i < students.length; i++) {
+        const s = students[i];
+        const prefix = students.length > 1 ? `শিক্ষার্থী ${toBnNumber(i + 1)}: ` : "";
+        if (!s.firstName?.trim()) return `${prefix}পূর্ণ নাম লিখুন`;
+        if (!s.gender) return `${prefix}লিঙ্গ নির্বাচন করুন`;
+        if (!s.dateOfBirth) return `${prefix}জন্ম তারিখ দিন`;
+        if (!s.presentAddress?.trim()) return `${prefix}বর্তমান ঠিকানা লিখুন`;
+        if (!s.permanentAddress?.trim()) return `${prefix}স্থায়ী ঠিকানা লিখুন`;
+      }
+      return null;
+    }
+
+    if (step === 2) {
+      if (guardianId && parentMode === "search") return null;
+      if (!guardian.fatherName?.trim()) return "পিতার নাম লিখুন";
+      if (!guardian.contact?.trim()) return "পিতার মোবাইল নম্বর লিখুন";
+      if (!guardian.motherName?.trim() && !isEdit) return "মাতার নাম লিখুন";
+      return null;
+    }
+
+    if (step === 3) {
+      if (!academicYear) return "সেশন নির্বাচন করুন";
+      if (!admissionDate) return "ভর্তির তারিখ দিন";
+      for (let i = 0; i < students.length; i++) {
+        const s = students[i];
+        if (!s.class_id) return "ক্লাস নির্বাচন করুন";
+        if (s.rollMode === "manual" && !String(s.roll_number || "").trim()) {
+          return "রোল নম্বর লিখুন অথবা অটো মোড নির্বাচন করুন";
+        }
+      }
+      return null;
+    }
+
+    return null;
+  };
+
+  const handleNext = () => {
+    const err = validateStep(currentStep);
+    if (err) {
+      toast.error(err);
+      return;
+    }
+    setCurrentStep((s) => Math.min(3, s + 1));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleNextTab = (e) => {
+  const handleBack = () => {
+    setCurrentStep((s) => Math.max(1, s - 1));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleSubmit = async (e) => {
     e?.preventDefault();
-    e?.stopPropagation();
-    const check = validateTab(activeTab);
-    if (!check.valid) {
-      toast.error(check.message);
-      return;
-    }
-    const currentIndex = ADMISSION_TABS.findIndex((t) => t.id === activeTab);
-    if (currentIndex < ADMISSION_TABS.length - 1) {
-      handleTabChange(ADMISSION_TABS[currentIndex + 1].id);
-    }
-  };
+    if (submitting) return;
 
-  const handlePrevTab = () => {
-    const currentIndex = ADMISSION_TABS.findIndex((t) => t.id === activeTab);
-    if (currentIndex > 0) {
-      handleTabChange(ADMISSION_TABS[currentIndex - 1].id);
+    for (const step of [1, 2, 3]) {
+      const err = validateStep(step);
+      if (err) {
+        setCurrentStep(step);
+        toast.error(err);
+        return;
+      }
     }
-  };
 
-  const handleImageUpload = (file, section, field, index = null) => {
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (index !== null) {
-          handleStudentChange(index, field, reader.result);
-        } else {
-          handleInputChange(section, field, reader.result);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-  };
+    const primaryPresent = students[0]?.presentAddress?.trim() || guardian.presentAddress?.trim() || "";
+    const primaryPermanent = students[0]?.permanentAddress?.trim() || guardian.permanentAddress?.trim() || "";
 
-  const selectGuardian = (guardian) => {
-    setFormData((prev) => ({
-      ...prev,
+    const payload = {
+      academicYear,
+      admissionDate,
+      position,
+      guardian_id: guardianId || null,
       guardian: {
-        fatherName: guardian.fatherName || "",
-        motherName: guardian.motherName || "",
+        fatherName: guardian.fatherName.trim(),
         fatherOccupation: guardian.fatherOccupation || "",
+        contact: guardian.contact.trim(),
+        motherName: guardian.motherName || "",
         motherOccupation: guardian.motherOccupation || "",
-        contact: guardian.contact || "",
         motherContact: guardian.motherContact || "",
         email: guardian.email || "",
-        address: guardian.address || guardian.presentAddress || guardian.permanentAddress || "",
-        presentAddress: guardian.presentAddress || guardian.address || "",
-        permanentAddress: guardian.permanentAddress || guardian.address || "",
+        address: primaryPresent || primaryPermanent,
+        presentAddress: primaryPresent,
+        permanentAddress: primaryPermanent,
         localGuardianName: guardian.localGuardianName || "",
         localGuardianOccupation: guardian.localGuardianOccupation || "",
         localGuardianRelation: guardian.localGuardianRelation || "",
@@ -574,1633 +703,1244 @@ const CreateAdmission = () => {
         motherPhoto: guardian.motherPhoto || "",
         guardianNID: guardian.guardianNID || "",
       },
-      guardian_id: guardian._id,
-    }));
-    setUseExistingGuardian(false);
-    setGuardianSearchTerm("");
-    toast.success("অভিভাবকের তথ্য লোড করা হয়েছে!");
-  };
-
-  const filteredGuardians = guardians.filter(
-    (g) => {
-      const search = guardianSearchTerm.toLowerCase();
-      const fatherName = g.fatherName?.toLowerCase() || "";
-      const motherName = g.motherName?.toLowerCase() || "";
-      const contact = g.contact || "";
-      const email = g.email?.toLowerCase() || "";
-
-      return fatherName.includes(search) ||
-        motherName.includes(search) ||
-        contact.includes(search) ||
-        email.includes(search);
-    }
-  );
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (loading) return;
-
-    for (const tab of ADMISSION_TABS) {
-      const check = validateTab(tab.id);
-      if (!check.valid) {
-        setActiveTab(tab.id);
-        toast.error(check.message);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        return;
-      }
-    }
-
-    setLoading(true);
-    try {
-      const normalizedPayload = {
-        ...formData,
-        guardian: {
-          ...formData.guardian,
-          address:
-            formData.guardian.presentAddress?.trim() ||
-            formData.guardian.permanentAddress?.trim() ||
-            formData.guardian.address?.trim() ||
-            "",
+      students: students.map((s) => ({
+        ...(s.id ? { id: s.id, _id: s.id } : {}),
+        firstName: s.firstName.trim(),
+        gender: s.gender,
+        dateOfBirth: s.dateOfBirth,
+        bloodGroup: s.bloodGroup || "",
+        class_id: s.class_id,
+        section_id: s.section_id || null,
+        roll_number: s.roll_number || "",
+        photo: s.photo || "",
+        residentialType: s.residentialType,
+        presentAddress: s.presentAddress || primaryPresent,
+        permanentAddress: s.permanentAddress || primaryPermanent,
+        previousInstitution: s.previousInstitution || "",
+        previousClass: s.previousClass || "",
+        note: s.note || "",
+        hostel: { required: s.residentialType !== "Non-Residential", roomType: s.hostel?.roomType || "" },
+        boarding: {
+          ...DEFAULT_BOARDING,
+          ...(s.boarding || {}),
+          enrolled: s.residentialType !== "Non-Residential",
+          residential_type: s.residentialType,
         },
-      };
-      let response;
-      if (isEdit) {
-        const payload = {
-          ...normalizedPayload,
-          guardianId: guardianIdParam
-        };
-        response = await axiosInstance.put("/v1/admission", payload);
-      } else {
-        response = await axiosInstance.post("/v1/admission", normalizedPayload);
-      }
+        transport: { ...DEFAULT_TRANSPORT, ...(s.transport || {}) },
+        fees: Object.fromEntries(
+          Object.entries(s.fees || {}).map(([k, v]) => [k, Number(v) || 0])
+        ),
+      })),
+    };
 
-      if (response.data.success) {
-        toast.success(isEdit ? "ভর্তির তথ্য সফলভাবে আপডেট হয়েছে!" : "ভর্তি সফলভাবে সম্পন্ন হয়েছে!");
+    setSubmitting(true);
+    try {
+      const res = isEdit
+        ? await axiosInstance.put("/v1/admission", { ...payload, student_id: Number(editId), guardianId })
+        : await axiosInstance.post("/v1/admission", payload);
 
-        // If this was a pre-filled admission from an online application
+      if (res.data?.success) {
+        toast.success(isEdit ? "শিক্ষার্থীর তথ্য সফলভাবে আপডেট হয়েছে!" : "ভর্তি সফলভাবে সম্পন্ন হয়েছে!");
+
         if (!isEdit && location.state?.preFill && location.state?.applicationData?._id) {
-          try {
-            await axiosInstance.put(`/v1/online-admission/${location.state.applicationData._id}/status`, {
-              status: "approved"
-            });
-          } catch (statusErr) {
-            console.error("Failed to update original application status:", statusErr);
-          }
+          axiosInstance
+            .put(`/v1/online-admission/${location.state.applicationData._id}/status`, {
+              status: "approved",
+            })
+            .catch(() => { });
         }
 
         if (isEdit) {
-          navigate("/admin/admission/report");
+          navigate("/admin/student/list");
         } else {
+          setCreatedSummary({
+            ...payload,
+            students: payload.students.map((st, idx) => ({
+              ...st,
+              student_id: res.data.data?.studentCodes?.[idx] || res.data.data?.studentCode || "",
+              roll_number: st.roll_number || res.data.data?.rollNumber || "",
+            })),
+          });
           setShowVoucher(true);
         }
       }
     } catch (err) {
-      console.error("Admission error:", err);
-      if (err.response?.status === 403 && err.response?.data?.message?.includes("capacity")) {
-        // Parse numbers from the message for a beautiful modal
+      if (err.response?.status === 403 && String(err.response?.data?.message || "").includes("capacity")) {
         const msg = err.response.data.message;
         const limitMatch = msg.match(/allows up to (\d+)/);
         const currentMatch = msg.match(/currently have (\d+)/);
-        const addMatch = msg.match(/tried to add (\d+)/);
-        setSubscriptionLimitError({
-          limit: limitMatch ? limitMatch[1] : "?",
-          current: currentMatch ? currentMatch[1] : "?",
-          adding: addMatch ? addMatch[1] : "?",
+        setLimitError({
+          limit: limitMatch ? limitMatch[1] : "—",
+          current: currentMatch ? currentMatch[1] : "—",
         });
       } else {
-        toast.error(err.response?.data?.message || err.response?.data?.error || "ভর্তি প্রক্রিয়া সম্পন্ন করা যায়নি");
+        toast.error(err.response?.data?.message || "ভর্তি প্রক্রিয়া সম্পন্ন করা যায়নি");
       }
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  const handleReset = () => {
-    if (confirm("আপনি কি নিশ্চিতভাবে ফর্মটি রিসেট করতে চান?")) {
-      setFormData({
-        academicYear: "2025-2026",
-        admissionDate: new Date().toISOString().split("T")[0],
-        position: "New",
-        admissionExamName: "",
-        admissionExamResult: "",
-        students: [{ ...initialStudent, id: Date.now() }],
-        guardian: {
-          fatherName: "Md Sadiq",
-          motherName: "Mis Adiba",
-          fatherOccupation: "Fermer",
-          motherOccupation: "Home Meker",
-          contact: "01996359111",
-          email: "sadiq@gmail.com",
-          address: "Pakunda",
-          presentAddress: "Pakunda",
-          permanentAddress: "Pakunda",
-          localGuardianName: "",
-          localGuardianOccupation: "",
-          localGuardianRelation: "",
-          fatherPhoto: "",
-          motherPhoto: "",
-          guardianNID: "",
-        },
-        guardian_id: null,
-      });
-      setSameAsPresentAddress(false);
-      setUseExistingGuardian(false);
-      setGuardianSearchTerm("");
-      setActiveTab("student");
-    }
-  };
+  if (loadingInit) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-[#1C7D5A]" />
+        <p className="text-sm font-bold text-slate-500">তথ্য লোড হচ্ছে...</p>
+      </div>
+    );
+  }
 
-  const handleDownloadForm = async () => {
-    if (downloadingForm || !admissionFormRef.current) return;
-    setDownloadingForm(true);
-    try {
-      const a4WidthPx = 794;
-      const a4HeightPx = 1123;
-      const dataUrl = await toPng(admissionFormRef.current, {
-        pixelRatio: 2,
-        backgroundColor: "#ffffff",
-        width: a4WidthPx,
-        height: a4HeightPx,
-        style: {
-          transform: "none",
-        },
-      });
-
-      const pdf = new jsPDF({
-        orientation: "portrait",
-        unit: "px",
-        format: [a4WidthPx, a4HeightPx],
-      });
-      pdf.addImage(dataUrl, "PNG", 0, 0, a4WidthPx, a4HeightPx);
-
-      const studentName = formData?.students?.[0]?.firstName?.trim();
-      const fileName = studentName
-        ? `${studentName.replace(/\s+/g, "_")}_Admission_Form.pdf`
-        : `Admission_Form_${formData.academicYear || "2025-2026"}.pdf`;
-      pdf.save(fileName);
-      toast.success("ভর্তি ফর্ম ডাউনলোড সম্পন্ন হয়েছে");
-    } catch (err) {
-      console.error("Admission form download error:", err);
-      toast.error("ভর্তি ফর্ম ডাউনলোড করা যায়নি");
-    } finally {
-      setDownloadingForm(false);
-    }
-  };
+  const progressWidth = currentStep === 1 ? "20%" : currentStep === 2 ? "52%" : "100%";
 
   return (
-    <div className="space-y-6  animate-in fade-in duration-500  ">
-
-      {/* ── Subscription Limit Exceeded Modal ── */}
-      {subscriptionLimitError && (
-        <div
-          className="fixed inset-0 z-999 flex items-center justify-center p-4"
-          style={{ backgroundColor: "rgba(0,0,0,0.55)", backdropFilter: "blur(4px)" }}
-          onClick={() => setSubscriptionLimitError(null)}
+    <div className="min-h-[calc(100vh-110px)] bg-[#f7f6f2] animate-in fade-in duration-300">
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <button
+          type="button"
+          onClick={() => navigate("/admin/student/list")}
+          className="inline-flex items-center gap-2 text-[#123628] hover:text-[#1C7D5A] text-base sm:text-lg font-extrabold transition-colors cursor-pointer"
         >
+          <ArrowLeft className="w-5 h-5 text-[#1C7D5A]" />
+          <span>{isEdit ? "শিক্ষার্থীর তথ্য সম্পাদনা" : "নতুন শিক্ষার্থী ভর্তি"}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate("/admin/admissions/online")}
+          className="px-5 py-2 rounded-lg bg-[#EAB33C] hover:bg-[#dca229] text-white text-sm font-extrabold shadow-xs transition-all cursor-pointer"
+        >
+          অনলাইন ভর্তি
+        </button>
+      </div>
+
+      {/* Horizontal 3-Step Stepper */}
+      <div className="max-w-3xl mx-auto mb-7 px-2">
+        <div className="grid grid-cols-3 text-center mb-2.5">
+          {STEPS.map((st) => {
+            const active = currentStep === st.id;
+            const passed = currentStep > st.id;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => {
+                  if (st.id <= currentStep) setCurrentStep(st.id);
+                }}
+                className={`text-sm sm:text-base font-extrabold transition-colors ${active
+                  ? "text-[#123628]"
+                  : passed
+                    ? "text-[#1C7D5A] cursor-pointer"
+                    : "text-[#123628]/65"
+                  }`}
+              >
+                {st.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative h-2.5 w-full rounded-full bg-[#f1efef] shadow-inner overflow-visible">
           <div
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden p-4"
-            onClick={(e) => e.stopPropagation()}
-            style={{ animation: "modalPop 0.3s cubic-bezier(0.34,1.56,0.64,1)" }}
-          >
-            {/* Red top bar */}
-            <div className="flex items-center justify-center ">
-              <svg width="100" height="100" viewBox="0 0 24 24" fill="red">
-                <path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-
-            {/* Body */}
-            <div >
-              <p style={{ color: "#374151", fontSize: "15px", lineHeight: 1.7, marginBottom: "20px", textAlign: "center" }}>
-                আপনার বর্তমান প্ল্যানে সর্বোচ্চ{" "}
-                <strong style={{ color: "#ff4d4d" }}>{subscriptionLimitError.limit} জন</strong> শিক্ষার্থী যোগ করা যাবে।
-                এই মুহূর্তে{" "}
-                <strong style={{ color: "#374151" }}>{subscriptionLimitError.current} জন</strong> শিক্ষার্থী নিবন্ধিত আছে।
-                আর নতুন শিক্ষার্থী যোগ করার সুযোগ নেই।
-              </p>
-
-              {/* Stats row */}
-              {/* <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr 1fr",
-                  gap: "12px",
-                  marginBottom: "20px",
+            className="h-full rounded-full bg-[#1a4a37] transition-all duration-300"
+            style={{ width: progressWidth }}
+          />
+          {[16.66, 50, 83.33].map((pos, idx) => {
+            const stepNum = idx + 1;
+            const isActive = currentStep === stepNum;
+            const isDone = currentStep > stepNum;
+            return (
+              <button
+                key={stepNum}
+                type="button"
+                onClick={() => {
+                  if (stepNum <= currentStep) setCurrentStep(stepNum);
                 }}
-              >
-                {[
-                  { label: "প্ল্যান সীমা", value: subscriptionLimitError.limit + " জন", color: "#6366f1" },
-                  { label: "নিবন্ধিত", value: subscriptionLimitError.current + " জন", color: "#f59e0b" },
-                  { label: "যোগ করতে চান", value: subscriptionLimitError.adding + " জন", color: "#ef4444" },
-                ].map((s) => (
-                  <div
-                    key={s.label}
-                    style={{
-                      textAlign: "center",
-                      background: "#f8fafc",
-                      borderRadius: "10px",
-                      padding: "12px 8px",
-                      border: "1px solid #e2e8f0",
-                    }}
-                  >
-                    <div style={{ fontSize: "20px", fontWeight: 900, color: s.color }}>{s.value}</div>
-                    <div style={{ fontSize: "11px", color: "#94a3b8", marginTop: "3px" }}>{s.label}</div>
-                  </div>
-                ))}
-              </div> */}
-
-              {/* Upgrade tip */}
-              <div
-                style={{
-                  background: "linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%)",
-                  borderRadius: "12px",
-                  padding: "14px 16px",
-                  border: "1px solid #bfdbfe",
-                  marginBottom: "20px",
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: "10px",
-                }}
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0, marginTop: "2px" }}>
-                  <path d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20A10 10 0 0012 2z" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-                <p style={{ color: "#1e40af", fontSize: "13px", lineHeight: 1.6, margin: 0 }}>
-                  আরও শিক্ষার্থী যোগ করতে <strong>সুপার অ্যাডমিনের</strong> সাথে যোগাযোগ করুন এবং
-                  আপনার প্ল্যান আপগ্রেড করুন।
-                </p>
-              </div>
-
-              {/* Buttons */}
-              <div style={{ display: "flex", gap: "10px" }}>
-                <button
-                  onClick={() => setSubscriptionLimitError(null)}
-                  style={{
-                    flex: 1,
-                    padding: "11px 0",
-                    borderRadius: "10px",
-                    border: "2px solid #e2e8f0",
-                    background: "white",
-                    color: "#374151",
-                    fontWeight: 700,
-                    fontSize: "14px",
-                    cursor: "pointer",
-                  }}
-                >
-                  ঠিক আছে
-                </button>
-                <button
-                  onClick={() => { setSubscriptionLimitError(null); window.location.href = "/admin/support"; }}
-                  style={{
-                    flex: 1,
-                    padding: "11px 0",
-                    borderRadius: "10px",
-                    border: "none",
-                    background: "linear-gradient(135deg, #1C7D5A 0%, #1C7D5A18 100%)",
-                    color: "white",
-                    fontWeight: 700,
-                    fontSize: "14px",
-                    cursor: "pointer",
-                  }}
-                >
-                  আপগ্রেড করুন →
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <style>{`
-            @keyframes modalPop {
-              from { transform: scale(0.85); opacity: 0; }
-              to   { transform: scale(1);    opacity: 1; }
-            }
-          `}</style>
-        </div>
-      )}
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5 w-full">
-        <div>
-          <h1 className="text-[20px] font-black text-slate-800 flex items-center gap-3">
-            <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
-            {isEdit ? "শিক্ষার্থীর তথ্য সম্পাদনা" : "নতুন শিক্ষার্থী ভর্তি"}
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap lg:flex-nowrap items-center gap-3 w-full lg:w-auto">
-
-
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-white p-1.5 rounded-full border border-slate-200/80 shadow-sm w-full lg:w-auto">
-            {ADMISSION_TABS.map((tab) => {
-              const isActive = activeTab === tab.id;
-              const isDone = tabCompletion[tab.id];
-              const TabIcon =
-                tab.id === "academic"
-                  ? Calendar
-                  : tab.id === "student"
-                    ? User
-                    : Users;
-
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  title={tab.subLabel}
-                  onClick={() => handleTabChange(tab.id)}
-                  className={`flex-1 lg:flex-initial flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap ${isActive
-                    ? "bg-[#1C7D5A] text-white shadow-sm"
-                    : isDone
-                      ? "bg-[#1C7D5A12] text-[#1C7D5A] hover:bg-[#1C7D5A20]"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                    }`}
-                >
-                  {/* <span
-                  className={`w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-black shrink-0 ${isActive
-                    ? "bg-white/20 text-white"
-                    : isDone
-                      ? "bg-[#1C7D5A] text-white"
-                      : "bg-slate-100 text-slate-500 border border-slate-200"
-                    }`}
-                >
-                  {isDone && !isActive ? (
-                    <Check className="w-3 h-3" />
-                  ) : (
-                    tab.step
-                  )}
-                </span> */}
-                  <TabIcon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{tab.label}</span>
-                  {/* {tab.id === "student" && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[11px] font-black leading-none shrink-0 ${isActive
-                      ? "bg-white/20 text-white"
-                      : "bg-[#1C7D5A18] text-[#1C7D5A]"
-                      }`}
-                  >
-                    {formData.students.length}
-                  </span>
-                )} */}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleDownloadForm}
-            disabled={downloadingForm}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#eab33c] hover:bg-[#eab33c] text-white text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap"
-          >
-            <Download className="w-4 h-4 shrink-0" />
-            <span>{downloadingForm ? "ডাউনলোড হচ্ছে..." : "Download Form"}</span>
-          </button>
+                style={{ left: `${pos}%` }}
+                aria-label={`Step ${stepNum}`}
+                className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#123628] transition-all ${isActive
+                  ? "w-6 h-6 bg-[#EAB33C] shadow-md scale-110"
+                  : isDone
+                    ? "w-5.5 h-5.5 bg-[#EAB33C] cursor-pointer"
+                    : "w-5.5 h-5.5 bg-[#EAB33C]/90"
+                  }`}
+              />
+            );
+          })}
         </div>
       </div>
 
-      <form
-        noValidate
-        onSubmit={handleSubmit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && e.target.tagName !== "TEXTAREA" && activeTab !== "academic") {
-            e.preventDefault();
-          }
-        }}
-        className="space-y-6"
-      >
-
-        {/* Academic Year & Admission Date */}
-        {activeTab === "academic" && (
-          <div className="bg-white dark:bg-white rounded-lg  p-4 sm:p-6 md:p-8 shadow-sm hover:shadow-md transition-shadow animate-in fade-in duration-300">
-            <div className="flex items-center gap-3 mb-6 pb-4 border-b-2 border-slate-200 dark:border-slate-200">
-              <div className="w-10 h-10 rounded-xl bg-[#1C7D5A18] flex items-center justify-center">
-                <Calendar className="w-5 h-5 text-[#1C7D5A]" />
-              </div>
-              <h2 className="text-xl font-black text-[#1C7D5A]">
-                একাডেমিক তথ্য
-              </h2>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              <SelectInputField
-                title={"শিক্ষাবর্ষ"}
-                value={formData.academicYear}
-                setValue={(val) => handleInputChange(null, "academicYear", val)}
-                options={[{ value: "2025-2026" }, { value: "2026-2027" }]}
-                required={true}
-                bgColor={"bg-[#1C7D5A18]"}
-                placeholder={"--নির্বাচন করুন--"}
-              />
-
-              <InputField
-                title={"ভর্তির তারিখ"}
-                value={formData.admissionDate}
-                setValue={(val) => handleInputChange(null, "admissionDate", val)}
-                type={"date"}
-                required={true}
-                placeholder={"ভর্তির তারিখ"}
-              />
-
-              <SelectInputField
-                title={"শিক্ষার্থীর ধরন"}
-                value={formData.position}
-                setValue={(val) => handleInputChange(null, "position", val)}
-                options={[
-                  { value: "Old", label: "পুরাতন" },
-                  { value: "New", label: "নতুন" },
-                ]}
-                required={true}
-                bgColor={"bg-[#1C7D5A18]"}
-                placeholder={"--নির্বাচন করুন--"}
-              />
-
-              <div className="col-span-full grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <InputField
-                  title={"ভর্তি পরীক্ষকের নাম "}
-                  value={formData.admissionExamName}
-                  setValue={(val) => handleInputChange(null, "admissionExamName", val)}
-                  type={"text"}
-
-                  placeholder={"ভর্তি পরীক্ষকের নাম  লিখুন"}
-                />
-                <InputField
-                  title={"ভর্তি পরীক্ষার ফলাফল"}
-                  value={formData.admissionExamResult}
-                  setValue={(val) => handleInputChange(null, "admissionExamResult", val)}
-                  type={"text"}
-
-                  placeholder={"ভর্তি পরীক্ষার ফলাফল লিখুন"}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Guardian Information */}
-        {activeTab === "parent" && (
-          <div className="bg-white dark:bg-white rounded-lg  p-4 sm:p-6 md:p-8 shadow-sm hover:shadow-md transition-shadow animate-in fade-in duration-300">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b-2 border-slate-200 dark:border-slate-200">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#1C7D5A18] flex items-center justify-center">
-                  <Users className="w-5 h-5 text-[#1C7D5A]" />
-                </div>
-                <h2 className="text-xl font-black text-[#1C7D5A]">
-                  অভিভাবকের তথ্য
-                </h2>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setUseExistingGuardian(!useExistingGuardian)}
-                  className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-lg transition-all bg-[#1C7D5A] text-white shadow-lg cursor-pointer"
-                >
-                  {useExistingGuardian ? (
-                    <>
-                      <UserPlus className="w-4 h-4" />
-                      নতুন অভিভাবক যোগ করুন
-                    </>
-                  ) : (
-                    <>
-                      <Search className="w-4 h-4" />
-                      পূর্বের অভিভাবক নির্বাচন করুন
-                    </>
-                  )}
-                </button>
-                {!useExistingGuardian && formData.guardian_id && (
-                  <button
-                    type="button"
-                    onClick={() => handleInputChange(null, "guardian_id", null)}
-                    className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-lg transition-all bg-red-100 text-red-600 hover:bg-red-200 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                    নির্বাচিত অভিভাবক বাতিল করুন
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Existing Guardian Selection */}
-            {useExistingGuardian && (
-              <div className="mb-6 p-6 bg-white dark:bg-white rounded-2xl border-2 border-slate-200 dark:border-slate-200 shadow-sm">
-                <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-3 block">
-                  পূর্বের অভিভাবক খুঁজুন
-                </label>
-                <div className="relative mb-4">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <input
-                    type="text"
-                    value={guardianSearchTerm}
-                    onChange={(e) => setGuardianSearchTerm(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-50   dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-lg outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                    placeholder="পিতার নাম, মাতার নাম বা মোবাইল নম্বর দিয়ে খুঁজুন..."
-                  />
-                </div>
-
-                <div className="space-y-3 max-h-96 overflow-y-auto pr-2 custom-scrollbar">
-                  {filteredGuardians.length > 0 ? (
-                    filteredGuardians.map((guardian) => (
-                      <div
-                        key={guardian._id}
-                        onClick={() => selectGuardian(guardian)}
-                        className="p-4 bg-slate-50 dark:bg-slate-50 rounded-lg border border-slate-200 dark:border-slate-200 hover:border-[#1C7D5A] hover:bg-[#1C7D5A18] cursor-pointer transition-all hover:shadow-md group relative overflow-hidden"
-                      >
-                        <div className="absolute top-0 right-0 p-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <UserCheck className="w-5 h-5 text-[#1C7D5A]" />
-                        </div>
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
-                              <div>
-                                <p className="text-[11px] font-black text-slate-400 mb-1">
-                                  পিতার নাম
-                                </p>
-                                <p className="font-bold text-slate-800">
-                                  {guardian.fatherName}
-                                </p>
-                              </div>
-                              <div>
-                                <p className="text-[11px] font-black text-slate-400 mb-1">
-                                  মাতার নাম
-                                </p>
-                                <p className="font-bold text-slate-800">
-                                  {guardian.motherName}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="flex flex-wrap gap-4 pt-3 border-t border-slate-200">
-                              <div className="flex items-center gap-2">
-                                <div className="w-6 h-6 rounded-full bg-[#1C7D5A18] flex items-center justify-center">
-                                  <Phone className="w-3 h-3 text-[#1C7D5A]" />
-                                </div>
-                                <p className="text-xs font-bold text-slate-600">
-                                  {guardian.contact}
-                                </p>
-                              </div>
-                              {guardian.email && (
-                                <div className="flex items-center gap-2">
-                                  <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
-                                    <Mail className="w-3 h-3 text-blue-500" />
-                                  </div>
-                                  <p className="text-xs font-bold text-slate-600">
-                                    {guardian.email}
-                                  </p>
-                                </div>
-                              )}
-                              <div className="flex items-center gap-2">
-                                <div className="w-6 h-6 rounded-full bg-orange-100 flex items-center justify-center">
-                                  <MapPin className="w-3 h-3 text-orange-500" />
-                                </div>
-                                <p className="text-xs font-bold text-slate-600 truncate max-w-50">
-                                  {guardian.presentAddress || guardian.address || guardian.permanentAddress}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-center py-10 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-                      <Users className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                      <p className="text-slate-500 font-bold">
-                        {guardianSearchTerm ? "মিলে যায় এমন কোনো অভিভাবক পাওয়া যায়নি" : "অভিভাবক খুঁজতে নাম বা নম্বর টাইপ করুন"}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {!useExistingGuardian && formData.guardian_id ? (
-              <div className="p-6 bg-[#1C7D5A18] rounded-3xl border-2 border-[#1C7D5A18] shadow-sm relative overflow-hidden">
-                {/* Read-only guardian template */}
-                <div className="absolute top-0 right-0 p-4 opacity-50">
-                  <UserCheck className="w-16 h-16 text-[#1C7D5A]" />
-                </div>
-                <h3 className="text-lg font-black text-[#1C7D5A] mb-6 flex items-center gap-2">
-                  <UserCheck className="w-5 h-5" />
-                  নির্বাচিত অভিভাবক
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
-                  <div>
-                    <p className="text-[11px] font-black text-slate-400 mb-1">পিতার নাম</p>
-                    <p className="font-bold text-slate-800">{formData.guardian.fatherName || "পাওয়া যায়নি"}</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-black text-slate-400 mb-1">মাতার নাম</p>
-                    <p className="font-bold text-slate-800">{formData.guardian.motherName || "পাওয়া যায়নি"}</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-black text-slate-400 mb-1">মোবাইল নম্বর</p>
-                    <div className="flex items-center gap-2">
-                      <Phone className="w-4 h-4 text-[#1C7D5A]" />
-                      <p className="font-bold text-slate-800">{formData.guardian.contact || "পাওয়া যায়নি"}</p>
-                    </div>
-                  </div>
-                  {formData.guardian.email && (
-                    <div>
-                      <p className="text-[11px] font-black text-slate-400 mb-1">ইমেইল</p>
-                      <div className="flex items-center gap-2">
-                        <Mail className="w-4 h-4 text-[#1C7D5A]" />
-                        <p className="font-bold text-slate-800">{formData.guardian.email}</p>
-                      </div>
-                    </div>
-                  )}
-                  <div>
-                    <p className="text-[11px] font-black text-slate-400 mb-1">বর্তমান ঠিকানা</p>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-[#1C7D5A] shrink-0" />
-                      <p className="font-bold text-slate-800">{formData.guardian.presentAddress || formData.guardian.address || "পাওয়া যায়নি"}</p>
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-black text-slate-400 mb-1">স্থায়ী ঠিকানা</p>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-[#1C7D5A] shrink-0" />
-                      <p className="font-bold text-slate-800">{formData.guardian.permanentAddress || formData.guardian.address || "পাওয়া যায়নি"}</p>
-                    </div>
-                  </div>
-                  {formData.guardian.localGuardianName && (
-                    <div>
-                      <p className="text-[11px] font-black text-slate-400 mb-1">স্থানীয় অভিভাবক</p>
-                      <p className="font-bold text-slate-800">
-                        {formData.guardian.localGuardianName}
-                        {formData.guardian.localGuardianRelation ? ` (${formData.guardian.localGuardianRelation})` : ""}
-                      </p>
-                      {formData.guardian.localGuardianOccupation && (
-                        <p className="text-xs font-semibold text-slate-500 mt-0.5">
-                          পেশা: {formData.guardian.localGuardianOccupation}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Photos */}
-                <div className="flex gap-4 pt-6 border-t border-[#1C7D5A18]">
-                  {formData.guardian.fatherPhoto && (
-                    <div className="flex items-center gap-3">
-                      <img src={formData.guardian.fatherPhoto} alt="পিতার ছবি" className="w-12 h-12 rounded-xl object-cover border-2 border-[#1C7D5A18]" />
-                      <div className="text-xs font-bold text-[#1C7D5A]">পিতার ছবি</div>
-                    </div>
-                  )}
-                  {formData.guardian.motherPhoto && (
-                    <div className="flex items-center gap-3">
-                      <img src={formData.guardian.motherPhoto} alt="মাতার ছবি" className="w-12 h-12 rounded-xl object-cover border-2 border-[#1C7D5A18]" />
-                      <div className="text-xs font-bold text-[#1C7D5A]">মাতার ছবি</div>
-                    </div>
-                  )}
-                  {formData.guardian.guardianNID && (
-                    <div className="flex items-center gap-3">
-                      <img src={formData.guardian.guardianNID} alt="এনআইডি" className="w-12 h-12 rounded-xl object-cover border-2 border-[#1C7D5A18]" />
-                      <div className="text-xs font-bold text-[#1C7D5A]">এনআইডি ডকুমেন্ট</div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  <InputField
-                    title={"পিতার নাম"}
-                    value={formData.guardian.fatherName}
-                    setValue={(val) => handleInputChange("guardian", "fatherName", val)}
-                    required={true}
-                    placeholder={"পিতার নাম লিখুন"}
-                  />
-                  <InputField
-                    title={"পিতার পেশা"}
-                    value={formData.guardian.fatherOccupation}
-                    setValue={(val) => handleInputChange("guardian", "fatherOccupation", val)}
-                    placeholder={"পিতার পেশা লিখুন"}
-                  />
-                  <InputField
-                    title={"মোবাইল নম্বর (পিতা)"}
-                    value={formData.guardian.contact}
-                    setValue={(val) => handleInputChange("guardian", "contact", val)}
-                    required={true}
-                    type={"number"}
-                    placeholder={"019XXXXXXXX"}
-                  />
-                  <InputField
-                    title={"মাতার নাম"}
-                    value={formData.guardian.motherName}
-                    setValue={(val) => handleInputChange("guardian", "motherName", val)}
-                    required={true}
-                    placeholder={"মাতার নাম লিখুন"}
-                  />
-
-                  <InputField
-                    title={"মাতার পেশা"}
-                    value={formData.guardian.motherOccupation}
-                    setValue={(val) => handleInputChange("guardian", "motherOccupation", val)}
-                    placeholder={"মাতার পেশা লিখুন"}
-                  />
-
-                  <InputField
-                    title={"মোবাইল নম্বর (মাতা)"}
-                    value={formData.guardian.motherContact || ""}
-                    setValue={(val) => handleInputChange("guardian", "motherContact", val)}
-                    type={"number"}
-                    placeholder={"019XXXXXXXX"}
-                  />
-                  <InputField
-                    title={"স্থানীয় অভিভাবক"}
-                    value={formData.guardian.localGuardianName}
-                    setValue={(val) => handleInputChange("guardian", "localGuardianName", val)}
-                    placeholder={"স্থানীয় অভিভাবকের নাম লিখুন"}
-                  />
-
-                  <InputField
-                    title={"স্থানীয় অভিভাবকের পেশা"}
-                    value={formData.guardian.localGuardianOccupation}
-                    setValue={(val) => handleInputChange("guardian", "localGuardianOccupation", val)}
-                    placeholder={"স্থানীয় অভিভাবকের পেশা লিখুন"}
-                  />
-
-                  <InputField
-                    title={"সম্পর্ক"}
-                    value={formData.guardian.localGuardianRelation}
-                    setValue={(val) => handleInputChange("guardian", "localGuardianRelation", val)}
-                    type={"text"}
-                    placeholder={"শিক্ষার্থীর সাথে সম্পর্ক"}
-                  />
-
-
-
-
-                  <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <TextareaField
-                        title={"বর্তমান ঠিকানা"}
-                        value={formData.guardian.presentAddress}
-                        setValue={(val) => {
-                          setFormData((prev) => ({
-                            ...prev,
-                            guardian: {
-                              ...prev.guardian,
-                              presentAddress: val,
-                              ...(sameAsPresentAddress ? { permanentAddress: val } : {}),
-                              address: val || prev.guardian.permanentAddress,
-                            },
-                          }));
-                        }}
-                        required={true}
-                        placeholder={"বর্তমান ঠিকানা লিখুন"}
-                      />
-                    </div>
-                    <div>
-                      <TextareaField
-                        title={"স্থায়ী ঠিকানা"}
-                        value={formData.guardian.permanentAddress}
-                        setValue={(val) => {
-                          if (sameAsPresentAddress) setSameAsPresentAddress(false);
-                          setFormData((prev) => ({
-                            ...prev,
-                            guardian: {
-                              ...prev.guardian,
-                              permanentAddress: val,
-                              address: prev.guardian.presentAddress || val,
-                            },
-                          }));
-                        }}
-                        required={true}
-                        placeholder={"স্থায়ী ঠিকানা লিখুন"}
-                      />
-                      <label className="mt-2 inline-flex items-center gap-2 text-xs font-bold text-slate-600 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={sameAsPresentAddress}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setSameAsPresentAddress(checked);
-                            if (checked) {
-                              setFormData((prev) => ({
-                                ...prev,
-                                guardian: {
-                                  ...prev.guardian,
-                                  permanentAddress: prev.guardian.presentAddress,
-                                  address: prev.guardian.presentAddress || prev.guardian.permanentAddress,
-                                },
-                              }));
-                            }
-                          }}
-                          className="w-4 h-4 accent-[#1C7D5A] rounded cursor-pointer"
-                        />
-                        বর্তমান ঠিকানার অনুরূপ
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Guardian Photos and NID */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6  ">
-                  {/* Father's Photo */}
-                  <div className="flex flex-col items-center gap-4 p-4 bg-white rounded-md border border-[#1C7D5A18] shadow-sm">
-                    <div className="relative">
-                      {formData.guardian.fatherPhoto ? (
-                        <img
-                          src={formData.guardian.fatherPhoto}
-                          alt="পিতার এনআইডি"
-                          className="w-24 h-24 rounded-2xl object-cover border-2 border-[#1C7D5A18] shadow-sm"
-                        />
-                      ) : (
-                        <div className="w-24 h-24 rounded-2xl bg-[#1C7D5A18] flex items-center justify-center border-2 border-[#1C7D5A18] border-dashed">
-                          <ImageIcon className="w-10 h-10 text-[#1C7D5A]" />
-                        </div>
-                      )}
-                      <label className="absolute -bottom-2 -right-2 p-2 bg-[#1C7D5A] text-white rounded-xl shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
-                        <Upload className="w-4 h-4" />
-                        <input
-                          type="file"
-                          className="hidden"
-                          onChange={(e) =>
-                            handleImageUpload(
-                              e.target.files?.[0],
-                              "guardian",
-                              "fatherPhoto"
-                            )
-                          }
-                        />
-                      </label>
-                    </div>
-                    <div className="text-center">
-                      <p className="font-bold text-slate-800 text-sm">পিতার এনআইডি কার্ড</p>
-                      <p className="text-[11px] text-slate-500 font-bold mt-1">পরিচয়পত্রের জন্য প্রয়োজন</p>
-                    </div>
-                  </div>
-
-                  {/* Mother's Photo */}
-                  <div className="flex flex-col items-center gap-4 p-4 bg-white rounded-md border border-[#1C7D5A18] shadow-sm">
-                    <div className="relative">
-                      {formData.guardian.motherPhoto ? (
-                        <img
-                          src={formData.guardian.motherPhoto}
-                          alt="মাতার এনআইডি"
-                          className="w-24 h-24 rounded-2xl object-cover border-2 border-[#1C7D5A18] shadow-sm"
-                        />
-                      ) : (
-                        <div className="w-24 h-24 rounded-2xl bg-[#1C7D5A18] flex items-center justify-center border-2 border-[#1C7D5A18] border-dashed">
-                          <ImageIcon className="w-10 h-10 text-[#1C7D5A]" />
-                        </div>
-                      )}
-                      <label className="absolute -bottom-2 -right-2 p-2 bg-[#1C7D5A] text-white rounded-xl shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
-                        <Upload className="w-4 h-4" />
-                        <input
-                          type="file"
-                          className="hidden"
-                          onChange={(e) =>
-                            handleImageUpload(
-                              e.target.files?.[0],
-                              "guardian",
-                              "motherPhoto"
-                            )
-                          }
-                        />
-                      </label>
-                    </div>
-                    <div className="text-center">
-                      <p className="font-bold text-slate-800 text-sm">মাতার এনআইডি কার্ড</p>
-                      <p className="text-[11px] text-slate-500 font-bold mt-1">পরিচয়পত্রের জন্য প্রয়োজন</p>
-                    </div>
-                  </div>
-
-                  {/* Guardian NID */}
-                  <div className="flex flex-col items-center gap-4 p-4 bg-white rounded-md border border-[#1C7D5A18] shadow-sm">
-                    <div className="relative">
-                      {formData.guardian.guardianNID ? (
-                        <img
-                          src={formData.guardian.guardianNID}
-                          alt="এনআইডি"
-                          className="w-24 h-24 rounded-2xl object-cover border-2 border-[#1C7D5A18] shadow-sm"
-                        />
-                      ) : (
-                        <div className="w-24 h-24 rounded-2xl bg-[#1C7D5A18] flex items-center justify-center border-2 border-[#1C7D5A18] border-dashed">
-                          <UserCheck className="w-10 h-10 text-[#1C7D5A]" />
-                        </div>
-                      )}
-                      <label className="absolute -bottom-2 -right-2 p-2 bg-[#1C7D5A] text-white rounded-xl shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
-                        <Upload className="w-4 h-4" />
-                        <input
-                          type="file"
-                          className="hidden"
-                          onChange={(e) =>
-                            handleImageUpload(
-                              e.target.files?.[0],
-                              "guardian",
-                              "guardianNID"
-                            )
-                          }
-                        />
-                      </label>
-                    </div>
-                    <div className="text-center">
-                      <p className="font-bold text-slate-800 text-sm">অভিভাবকের এনআইডি কার্ড</p>
-                      <p className="text-[11px] text-slate-500 font-bold mt-1">অথবা জন্ম নিবন্ধন সনদ</p>
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Students Section */}
-        {activeTab === "student" && (
-          <div className="space-y-8 animate-in fade-in duration-300">
-
-
-            {formData.students.map((student, index) => (
-              <div
-                key={student.id || student._id || student.student_id || index}
-                className="relative bg-white dark:bg-white rounded-[8px] p-4 sm:p-6 md:p-8 shadow-sm hover:shadow-md transition-shadow animate-in slide-in-from-bottom duration-500"
+      {/* Sibling Tabs (only when user added multiple students via "আরও যুক্ত করুন") */}
+      {students.length > 1 && (currentStep === 1 || currentStep === 3) && (
+        <div className="max-w-5xl mx-auto mb-4 flex flex-wrap items-center gap-2">
+          {students.map((st, idx) => (
+            <div
+              key={st._key}
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all ${activeStudentIdx === idx
+                ? "bg-[#123628] text-white border-[#123628]"
+                : "bg-white text-slate-700 border-slate-200 hover:border-[#1C7D5A]"
+                }`}
+            >
+              <button
+                type="button"
+                onClick={() => setActiveStudentIdx(idx)}
+                className="cursor-pointer"
               >
-                {formData.students.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeStudent(index)}
-                    title="শিক্ষার্থী মুছে ফেলুন"
-                    className="absolute -top-4 -right-4 p-3 bg-red-100 text-red-600 rounded-2xl hover:bg-red-200 transition-all shadow-sm border-2 border-red-200 group cursor-pointer"
-                  >
-                    <Trash2 className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                  </button>
-                )}
-                <div className="flex items-center justify-between gap-3 mb-8 pb-4 border-b-2 border-slate-100 dark:border-slate-100">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-[8px] bg-[#eab33c] flex items-center justify-center text-white font-black shadow-lg ">
-                      {index + 1}
-                    </div>
-                    <div>
-                      <h3 className="text-xl font-black text-[#1C7D5A]">
-                        শিক্ষার্থী {index + 1}-এর তথ্য
-                      </h3>
+                শিক্ষার্থী {toBnNumber(idx + 1)}
+                {st.firstName ? `: ${st.firstName}` : ""}
+              </button>
+              <button
+                type="button"
+                onClick={() => removeStudent(idx)}
+                className="opacity-70 hover:opacity-100 cursor-pointer"
+                aria-label="Remove student"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addStudent}
-                    className="cursor-pointer flex items-center justify-center gap-2 px-6 py-2.5 bg-[#1C7D5A] text-white font-black rounded-lg hover:bg-[#166548] transition-all shadow-lg"
-                  >
-                    <Plus className="w-5 h-5" />
-                    আরও শিক্ষার্থী যোগ করুন
-                  </button>
-                </div>
-                {/* Student Bio */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-                  <div>
-                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                      পূর্ণ নাম <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={student.firstName}
-                      onChange={(e) =>
-                        handleStudentChange(index, "firstName", e.target.value)
-                      }
-                      className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                      placeholder="শিক্ষার্থীর পূর্ণ নাম লিখুন"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                      লিঙ্গ <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      required
-                      value={student.gender}
-                      onChange={(e) =>
-                        handleStudentChange(index, "gender", e.target.value)
-                      }
-                      className="w-full px-4 py-1.5 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                    >
-                      <option value="Male">ছাত্র (পুরুষ)</option>
-                      <option value="Female">ছাত্রী (মহিলা)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                      জন্ম তারিখ <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={student.dateOfBirth}
-                      onChange={(e) =>
-                        handleStudentChange(index, "dateOfBirth", e.target.value)
-                      }
-                      className="w-full px-4 py-1.5 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                      রক্তের গ্রুপ
-                    </label>
-                    <select
-                      value={student.bloodGroup}
-                      onChange={(e) =>
-                        handleStudentChange(index, "bloodGroup", e.target.value)
-                      }
-                      className="w-full px-4 py-1.5 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                    >
-                      <option value="">রক্তের গ্রুপ নির্বাচন করুন</option>
-                      <option value="A+">A+</option>
-                      <option value="A-">A-</option>
-                      <option value="B+">B+</option>
-                      <option value="B-">B-</option>
-                      <option value="AB+">AB+</option>
-                      <option value="AB-">AB-</option>
-                      <option value="O+">O+</option>
-                      <option value="O-">O-</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                      ভর্তিকৃত শ্রেণি <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      required
-                      value={student.class_id}
-                      onChange={(e) =>
-                        handleStudentChange(index, "class_id", e.target.value)
-                      }
-                      className="w-full px-4 py-1.5 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                    >
-                      <option value="">শ্রেণি নির্বাচন করুন</option>
-                      {classes.map((cls) => (
-                        <option key={cls._id} value={cls._id}>{cls.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                      শাখা / সেকশন
-                    </label>
-                    <select
-                      value={student.section_id}
-                      onChange={(e) =>
-                        handleStudentChange(index, "section_id", e.target.value)
-                      }
-                      className="w-full px-4 py-1.5 bg-slate-50 dark:bg-slate-50 border border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                    >
-                      <option value="">শাখা নির্বাচন করুন</option>
-                      {allSections
-                        .filter(sec =>
-                          (sec.class_id?._id === student.class_id || sec.class_id === student.class_id) ||
-                          (sec.classId?._id === student.class_id || sec.classId === student.class_id)
-                        )
-                        .map((sec) => (
-                          <option key={sec._id} value={sec._id}>{sec.name}</option>
-                        ))}
-                    </select>
-                  </div>
-
-                  {/* Photo Upload for this student */}
-                  <div className="col-span-full">
-                    <div className="flex items-center gap-6 p-4 bg-[#1C7D5A18] rounded-[6px] ">
-                      <div className="relative">
-                        {student.photo ? (
-                          <img
-                            src={student.photo}
-                            alt="শিক্ষার্থীর ছবি"
-                            className="w-20 h-20 rounded-[6px] object-cover border-2 border-[#1C7D5A18] shadow-sm"
-                          />
-                        ) : (
-                          <div className="w-20 h-20 rounded-xl bg-[#1C7D5A18] flex items-center justify-center border-1 border-[#1C7D5A18] border-dashed">
-                            <ImageIcon className="w-8 h-8 text-[#1C7D5A]" />
-                          </div>
-                        )}
-                        <label className="absolute -bottom-2 -right-2 p-1.5 bg-[#1C7D5A] text-white rounded-lg shadow-lg cursor-pointer hover:bg-[#1C7D5A] transition-colors">
-                          <Upload className="w-3.5 h-3.5" />
-                          <input
-                            type="file"
-                            className="hidden"
-                            onChange={(e) =>
-                              handleImageUpload(
-                                e.target.files?.[0],
-                                "student",
-                                "photo",
-                                index,
-                              )
-                            }
-                          />
-                        </label>
-                      </div>
-                      <div>
-                        <p className="font-bold text-[#1C7D5A] text-sm">
-                          শিক্ষার্থীর ছবি
-                        </p>
-                        <p className="text-xs text-[#1C7D5A] font-medium mt-0.5">
-                          পাসপোর্ট সাইজের পরিষ্কার ছবি ব্যবহার করুন
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                {/* Boarding & Residential Setup (আবাসিক ও বোর্ডিং সেটআপ) */}
-                <div className="mb-8 p-5 rounded-[8px] border border-emerald-200/80 bg-emerald-50/40">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                    <div className="flex items-center gap-2 text-[#1C7D5A]">
-                      <Utensils className="w-5 h-5" />
-                      <h4 className="font-black">আবাসিক ও বোর্ডিং সেটআপ</h4>
-                    </div>
-                    {student.boarding?.enrolled && (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#1C7D5A] text-white self-start sm:self-auto">
-                        অটো বোর্ডিং যুক্ত হবে • নিট: {formatCurrency(computeBoardingNetFee(student.boarding))}/মাস
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4">
-                    {[
-                      {
-                        key: "none",
-                        label: "বোর্ডিং নয়",
-                        sub: "শুধু একাডেমিক",
-                        active: !student.boarding?.enrolled,
-                      },
-                      {
-                        key: "Residential",
-                        label: "আবাসিক",
-                        sub: "পূর্ণ বোর্ডিং (৩ বেলা)",
-                        active: student.boarding?.enrolled && student.boarding?.residential_type === "Residential",
-                      },
-                      {
-                        key: "Lillah",
-                        label: "লিল্লাহ / ফ্রি",
-                        sub: "০৳ ফি (১০০% ছাড়)",
-                        active: student.boarding?.enrolled && student.boarding?.residential_type === "Lillah",
-                      },
-                      {
-                        key: "Non-Residential",
-                        label: "অনাবাসিক মিল",
-                        sub: "ডে-কেয়ার / শুধু দুপুর",
-                        active: student.boarding?.enrolled && student.boarding?.residential_type === "Non-Residential",
-                      },
-                    ].map((opt) => (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => handleBoardingPreset(index, opt.key)}
-                        className={`p-3 rounded-[6px] border text-left transition-all cursor-pointer ${opt.active
-                          ? "bg-[#1C7D5A] text-white border-[#1C7D5A] shadow-sm"
-                          : "bg-white text-slate-700 border-slate-200 hover:border-[#1C7D5A]/50"
-                          }`}
-                      >
-                        <div className="text-xs font-black">{opt.label}</div>
-                        <div className={`text-[11px] mt-0.5 ${opt.active ? "text-white/80" : "text-slate-500"}`}>
-                          {opt.sub}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-
-                  {student.boarding?.enrolled && (
-                    <div className="space-y-3 pt-3 border-t border-emerald-200/70">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div>
-                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">
-                            মিল প্যাকেজ
-                          </label>
-                          <select
-                            value={student.boarding?.meal_plan_id || "full_3_meals"}
-                            onChange={(e) => handleBoardingPlanChange(index, e.target.value)}
-                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
-                          >
-                            {MEAL_PLANS.map((plan) => (
-                              <option key={plan.id} value={plan.id}>
-                                {plan.name}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">
-                            মাসিক বোর্ডিং ফি (৳)
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            disabled={student.boarding?.residential_type === "Lillah"}
-                            value={student.boarding?.monthly_fee ?? 0}
-                            onChange={(e) =>
-                              handleStudentChange(index, "monthly_fee", Number(e.target.value) || 0, "boarding")
-                            }
-                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A] disabled:bg-slate-100"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">
-                            ছাড় (%)
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            disabled={student.boarding?.residential_type === "Lillah"}
-                            value={student.boarding?.waiver_percent ?? 0}
-                            onChange={(e) =>
-                              handleStudentChange(
-                                index,
-                                "waiver_percent",
-                                Math.min(100, Math.max(0, Number(e.target.value) || 0)),
-                                "boarding"
-                              )
-                            }
-                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A] disabled:bg-slate-100"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">
-                            বিলিং মোড
-                          </label>
-                          <select
-                            value={student.boarding?.billing_mode || "Fixed"}
-                            onChange={(e) =>
-                              handleStudentChange(index, "billing_mode", e.target.value, "boarding")
-                            }
-                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
-                          >
-                            <option value="Fixed">ফিক্সড মাসিক ফি</option>
-                            <option value="MealRate">মিল-রেট অনুযায়ী</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <p className="text-[11px] font-medium text-emerald-800 bg-white/80 px-3 py-2 rounded-[6px] border border-emerald-200/60">
-                        অ্যাডমিশন সেভ করার সাথে সাথেই ছাত্রটি বোর্ডিং প্যানেলে (ছাত্র তালিকা, ডেইলি মিল রোস্টার ও মাসিক বিলিং) অটোমেটিক যুক্ত হয়ে যাবে। মাসিক বোর্ডিং ফি বোর্ডিং বিলিং থেকেই আদায় করা যাবে (নিচের ফি সেটআপে ডুপ্লিকেট করার প্রয়োজন নেই)।
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Transport Setup (ট্রান্সপোর্ট / গাড়ি সেটআপ) */}
-                <div className="mb-8 p-5 rounded-[8px] border border-sky-200/80 bg-sky-50/40">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                    <div className="flex items-center gap-2 text-[#1C7D5A]">
-                      <Bus className="w-5 h-5" />
-                      <h4 className="font-black">ট্রান্সপোর্ট / গাড়ি সেটআপ</h4>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {student.transport?.required && (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#1C7D5A] text-white">
-                          অটো ট্রান্সপোর্ট যুক্ত হবে • নিট: {formatCurrency(computeTransportNetFee(student.transport))}/মাস
-                        </span>
-                      )}
-                      <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(student.transport?.required)}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            const firstRoute = transportRoutes.find((r) => r.status === "Active") || transportRoutes[0];
-                            const firstStop = firstRoute?.stops?.[0];
-                            const updatedStudents = [...formData.students];
-                            updatedStudents[index].transport = checked
-                              ? {
-                                ...DEFAULT_TRANSPORT,
-                                required: true,
-                                route_id: student.transport?.route_id || firstRoute?._id || "",
-                                route: student.transport?.route || firstRoute?.route_name || "",
-                                stoppage: student.transport?.stoppage || firstStop?.stop_name || "",
-                                monthly_fee:
-                                  student.transport?.monthly_fee ||
-                                  firstStop?.monthly_fee ||
-                                  firstRoute?.default_fee ||
-                                  0,
-                              }
-                              : { ...DEFAULT_TRANSPORT, required: false };
-                            setFormData((prev) => ({ ...prev, students: updatedStudents }));
-                          }}
-                          className="w-4 h-4 accent-[#1C7D5A]"
+      {/* Main Step Card */}
+      <form onSubmit={handleSubmit} className="max-w-5xl mx-auto">
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_10px_28px_-16px_rgba(15,23,42,0.14)] p-5 sm:p-8">
+          {/* ============ STEP 1: শিক্ষার্থীর তথ্য ============ */}
+          {currentStep === 1 && activeStudent && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-[190px_1fr] gap-6">
+                {/* Left Photo Upload Tile */}
+                <div className="flex flex-col items-center">
+                  <div className="w-full max-w-[190px] aspect-[3/3.4] rounded-xl border-2 border-dashed border-slate-200 bg-[#f9fbfa] hover:border-[#1C7D5A] transition-colors flex flex-col items-center justify-center relative overflow-hidden group">
+                    {activeStudent.photo ? (
+                      <>
+                        <img
+                          src={activeStudent.photo}
+                          alt="Student preview"
+                          className="w-full h-full object-cover"
                         />
-                        পরিবহন সুবিধা প্রয়োজন
+                        <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => photoInputRef.current?.click()}
+                            className="p-2 rounded-full bg-white text-[#123628] cursor-pointer"
+                            title="ছবি পরিবর্তন করুন"
+                          >
+                            <Camera className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateStudentField(activeStudentIdx, "photo", "")}
+                            className="p-2 rounded-full bg-rose-500 text-white cursor-pointer"
+                            title="মুছে ফেলুন"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => photoInputRef.current?.click()}
+                        className="w-full h-full flex flex-col items-center justify-center p-4 text-center cursor-pointer"
+                      >
+                        <div className="w-11 h-11 rounded-full bg-[#e8f5f0] text-[#1C7D5A] flex items-center justify-center mb-2.5">
+                          <Camera className="w-5 h-5" />
+                        </div>
+                        <p className="text-xs font-extrabold text-slate-700">ছবি আপলোড করুন</p>
+                        <p className="text-[10px] font-semibold text-slate-400 mt-1">
+                          JPG/PNG · সর্বোচ্চ 2MB
+                        </p>
+                      </button>
+                    )}
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        handleStudentPhotoUpload(e.target.files?.[0]);
+                        e.target.value = "";
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Right Form Fields */}
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        পূর্ণ নাম <span className="text-rose-500">*</span>
                       </label>
+                      <input
+                        type="text"
+                        value={activeStudent.firstName}
+                        onChange={(e) => updateStudentField(activeStudentIdx, "firstName", e.target.value)}
+                        placeholder="শিক্ষার্থীর পূর্ণ নাম লিখুন"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        লিঙ্গ <span className="text-rose-500">*</span>
+                      </label>
+                      <select
+                        value={activeStudent.gender}
+                        onChange={(e) => updateStudentField(activeStudentIdx, "gender", e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                      >
+                        <option value="Male">ছাত্র</option>
+                        <option value="Female">ছাত্রী</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        জন্ম তারিখ <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        value={activeStudent.dateOfBirth}
+                        onChange={(e) => updateStudentField(activeStudentIdx, "dateOfBirth", e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        রক্তের গ্রুপ
+                      </label>
+                      <select
+                        value={activeStudent.bloodGroup}
+                        onChange={(e) => updateStudentField(activeStudentIdx, "bloodGroup", e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                      >
+                        <option value="">রক্তের গ্রুপ নির্বাচন করুন</option>
+                        {BLOOD_GROUPS.map((bg) => (
+                          <option key={bg} value={bg}>
+                            {bg}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
-                  {student.transport?.required && (
-                    <div className="space-y-3 pt-3 border-t border-sky-200/70">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                        <div>
-                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">রুট নির্বাচন</label>
-                          {transportRoutes.length > 0 ? (
-                            <select
-                              value={student.transport?.route_id || ""}
-                              onChange={(e) => {
-                                const r = transportRoutes.find((rt) => rt._id === e.target.value);
-                                const firstStop = r?.stops?.[0];
-                                const updatedStudents = [...formData.students];
-                                updatedStudents[index].transport = {
-                                  ...updatedStudents[index].transport,
-                                  route_id: e.target.value,
-                                  route: r?.route_name || "",
-                                  stoppage: firstStop?.stop_name || "",
-                                  monthly_fee: firstStop?.monthly_fee ?? r?.default_fee ?? 0,
-                                };
-                                setFormData((prev) => ({ ...prev, students: updatedStudents }));
-                              }}
-                              className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
+                  {/* Residential & Boarding Radio Setup */}
+                  <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <span className="text-xs font-extrabold text-slate-700">
+                      আবাসিক ও বোর্ডিং সেটআপ
+                    </span>
+                    <div className="flex flex-wrap items-center gap-5">
+                      {[
+                        { value: "Residential", label: "আবাসিক" },
+                        { value: "Non-Residential", label: "অনাবাসিক" },
+                        { value: "Lillah", label: "লিল্লাহ / ফ্রি" },
+                      ].map((opt) => (
+                        <label
+                          key={opt.value}
+                          className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer"
+                        >
+                          <input
+                            type="radio"
+                            name={`res-type-${activeStudentIdx}`}
+                            checked={activeStudent.residentialType === opt.value}
+                            onChange={() => handleResidentialChange(activeStudentIdx, opt.value)}
+                            className="w-4 h-4 accent-[#1C7D5A] cursor-pointer"
+                          />
+                          <span>{opt.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Dynamic Fee Setup Section */}
+                  {(() => {
+                    const selectedFeeEntries = Object.entries(activeStudent.fees || {});
+                    const selectedFeeTotal = selectedFeeEntries.reduce(
+                      (sum, [, val]) => sum + (Number(val) || 0),
+                      0
+                    );
+                    const catalogNames = new Set(feeCatalog.map((f) => f.name));
+                    const extraSavedFees = selectedFeeEntries.filter(
+                      ([name]) => !catalogNames.has(name)
+                    );
+
+                    return (
+                      <div className="flex flex-col gap-2.5 w-full">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center justify-between gap-3 px-3.5 py-2 rounded-lg bg-[#f6f9f7] border border-slate-200/80 min-w-[230px]">
+                            <span className="text-xs font-bold text-slate-700 flex items-center gap-2">
+                              <Wallet className="w-3.5 h-3.5 text-[#1C7D5A]" />
+                              ফি সেটআপ
+                              {selectedFeeEntries.length > 0 && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-[#e8f5f0] text-[#1C7D5A] text-[10px] font-extrabold">
+                                  {toBnNumber(selectedFeeEntries.length)}টি · ৳ {selectedFeeTotal}
+                                </span>
+                              )}
+                            </span>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={showFeeSetup}
+                              onClick={() => setShowFeeSetup((v) => !v)}
+                              className={`w-9 h-5 rounded-full transition-colors p-0.5 cursor-pointer ${showFeeSetup ? "bg-[#1C7D5A]" : "bg-slate-300"
+                                }`}
                             >
-                              <option value="">রুট বেছে নিন</option>
-                              {transportRoutes.map((r) => (
-                                <option key={r._id} value={r._id}>
-                                  {r.route_name}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              value={student.transport?.route || ""}
-                              onChange={(e) => handleStudentChange(index, "route", e.target.value, "transport")}
-                              placeholder="রুটের নাম লিখুন"
-                              className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm outline-none focus:border-[#1C7D5A]"
-                            />
+                              <span
+                                className={`block w-4 h-4 rounded-full bg-white shadow transition-transform ${showFeeSetup ? "translate-x-4" : "translate-x-0"
+                                  }`}
+                              />
+                            </button>
+                          </div>
+
+                          {showFeeSetup && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={fetchFeeCatalog}
+                                disabled={loadingFees}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-600 hover:border-[#1C7D5A] hover:text-[#1C7D5A] transition-colors cursor-pointer disabled:opacity-50"
+                                title="ফি তালিকা রিফ্রেশ করুন"
+                              >
+                                <RefreshCw className={`w-3 h-3 ${loadingFees ? "animate-spin" : ""}`} />
+                                রিফ্রেশ
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => navigate("/admin/accounting/fees/type")}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#e8f5f0] text-[11px] font-extrabold text-[#123628] hover:bg-[#d7eee4] transition-colors cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" />
+                                ফি ম্যানেজ
+                              </button>
+                            </div>
                           )}
                         </div>
 
-                        <div>
-                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">স্টপেজ</label>
-                          {(() => {
-                            const matchedRoute = transportRoutes.find((r) => r._id === student.transport?.route_id);
-                            if (matchedRoute?.stops?.length > 0) {
-                              return (
-                                <select
-                                  value={student.transport?.stoppage || ""}
-                                  onChange={(e) => {
-                                    const st = matchedRoute.stops.find((s) => s.stop_name === e.target.value);
-                                    const updatedStudents = [...formData.students];
-                                    updatedStudents[index].transport = {
-                                      ...updatedStudents[index].transport,
-                                      stoppage: e.target.value,
-                                      monthly_fee: st?.monthly_fee ?? matchedRoute.default_fee ?? 0,
-                                    };
-                                    setFormData((prev) => ({ ...prev, students: updatedStudents }));
-                                  }}
-                                  className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
+                        {showFeeSetup && (
+                          <div className="space-y-3">
+                            {loadingFees ? (
+                              <div className="flex items-center justify-center gap-2 py-4 text-xs font-bold text-slate-500">
+                                <Loader2 className="w-4 h-4 animate-spin text-[#1C7D5A]" />
+                                ফি তালিকা লোড হচ্ছে...
+                              </div>
+                            ) : feeCatalog.length === 0 && extraSavedFees.length === 0 ? (
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 text-xs text-slate-500">
+                                <span className="font-semibold">
+                                  ফি সেটআপে এখনো কোনো সক্রিয় ফি যোগ করা হয়নি।
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => navigate("/admin/accounting/fees/type")}
+                                  className="text-[#1C7D5A] font-extrabold underline cursor-pointer text-left sm:text-right"
                                 >
-                                  <option value="">স্টপেজ বেছে নিন</option>
-                                  {matchedRoute.stops.map((s, sIdx) => (
-                                    <option key={sIdx} value={s.stop_name}>
-                                      {s.stop_name} ({formatCurrency(s.monthly_fee)})
-                                    </option>
+                                  ফি সেটআপ পেজে যান
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                  {feeCatalog.map((fee) => {
+                                    const isSelected = Object.prototype.hasOwnProperty.call(
+                                      activeStudent.fees || {},
+                                      fee.name
+                                    );
+                                    const defaultAmt = getDefaultFeeAmount(fee, activeStudent.class_id);
+                                    const feeVal = activeStudent.fees?.[fee.name] ?? "";
+
+                                    return (
+                                      <div
+                                        key={fee.key}
+                                        className={`flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border transition-all ${isSelected
+                                          ? "bg-white border-[#1C7D5A]/45 shadow-2xs"
+                                          : "bg-white/60 border-slate-200/80 hover:border-[#1C7D5A]/30"
+                                          }`}
+                                      >
+                                        <label className="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+                                          <input
+                                            type="checkbox"
+                                            checked={isSelected}
+                                            onChange={(e) =>
+                                              toggleStudentFee(
+                                                activeStudentIdx,
+                                                fee.name,
+                                                e.target.checked,
+                                                defaultAmt
+                                              )
+                                            }
+                                            className="w-4 h-4 rounded accent-[#1C7D5A] shrink-0 cursor-pointer"
+                                          />
+                                          <div className="min-w-0">
+                                            <p className="text-xs font-extrabold text-slate-700 truncate">
+                                              {fee.name}
+                                            </p>
+                                            {(fee.payType || defaultAmt > 0) && (
+                                              <p className="text-[10px] font-semibold text-slate-400 truncate">
+                                                {fee.payType}
+                                                {fee.payType && defaultAmt > 0 ? " · " : ""}
+                                                {defaultAmt > 0 ? `নির্ধারিত: ৳ ${defaultAmt}` : ""}
+                                              </p>
+                                            )}
+                                          </div>
+                                        </label>
+
+                                        {isSelected && (
+                                          <div className="relative w-24 shrink-0">
+                                            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">
+                                              ৳
+                                            </span>
+                                            <input
+                                              type="number"
+                                              min={0}
+                                              value={feeVal}
+                                              onChange={(e) =>
+                                                updateStudentFeeAmount(
+                                                  activeStudentIdx,
+                                                  fee.name,
+                                                  e.target.value
+                                                )
+                                              }
+                                              placeholder="0"
+                                              className="w-full pl-5 pr-2 py-1 text-xs font-bold text-right rounded-md border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                                            />
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+
+                                  {extraSavedFees.map(([feeName, feeVal]) => (
+                                    <div
+                                      key={`extra-${feeName}`}
+                                      className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border bg-white border-[#1C7D5A]/45 shadow-2xs"
+                                    >
+                                      <label className="flex items-center gap-2 min-w-0 cursor-pointer flex-1">
+                                        <input
+                                          type="checkbox"
+                                          checked
+                                          onChange={() =>
+                                            toggleStudentFee(activeStudentIdx, feeName, false)
+                                          }
+                                          className="w-4 h-4 rounded accent-[#1C7D5A] shrink-0 cursor-pointer"
+                                        />
+                                        <span className="text-xs font-extrabold text-slate-700 truncate">
+                                          {feeName}
+                                        </span>
+                                      </label>
+                                      <div className="relative w-24 shrink-0">
+                                        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">
+                                          ৳
+                                        </span>
+                                        <input
+                                          type="number"
+                                          min={0}
+                                          value={feeVal ?? ""}
+                                          onChange={(e) =>
+                                            updateStudentFeeAmount(
+                                              activeStudentIdx,
+                                              feeName,
+                                              e.target.value
+                                            )
+                                          }
+                                          placeholder="0"
+                                          className="w-full pl-5 pr-2 py-1 text-xs font-bold text-right rounded-md border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                                        />
+                                      </div>
+                                    </div>
                                   ))}
-                                </select>
-                              );
-                            }
-                            return (
-                              <input
-                                value={student.transport?.stoppage || ""}
-                                onChange={(e) => handleStudentChange(index, "stoppage", e.target.value, "transport")}
-                                placeholder="স্টপেজের নাম"
-                                className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm outline-none focus:border-[#1C7D5A]"
-                              />
-                            );
-                          })()}
-                        </div>
+                                </div>
 
-                        <div>
-                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">ট্রিপের ধরন</label>
-                          <select
-                            value={student.transport?.trip_type || "Both"}
-                            onChange={(e) => handleStudentChange(index, "trip_type", e.target.value, "transport")}
-                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-semibold outline-none focus:border-[#1C7D5A]"
-                          >
-                            <option value="Both">আসা + যাওয়া</option>
-                            <option value="Pickup">শুধু আসা</option>
-                            <option value="Drop">শুধু যাওয়া</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">মাসিক পরিবহন ফি (৳)</label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={student.transport?.monthly_fee ?? 0}
-                            onChange={(e) =>
-                              handleStudentChange(index, "monthly_fee", Number(e.target.value) || 0, "transport")
-                            }
-                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A]"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="text-xs font-bold text-slate-700 mb-1.5 block">ছাড় (%)</label>
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={student.transport?.waiver_percent ?? 0}
-                            onChange={(e) =>
-                              handleStudentChange(
-                                index,
-                                "waiver_percent",
-                                Math.min(100, Math.max(0, Number(e.target.value) || 0)),
-                                "transport"
-                              )
-                            }
-                            className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 rounded-[6px] text-sm font-bold outline-none focus:border-[#1C7D5A]"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Fee Setup (ফি সেটআপ) */}
-
-                {feeTypes?.length > 0 && (<div><div className="flex items-center gap-2 mb-6 text-[#1C7D5A]">
-                  <Calculator className="w-5 h-5" />
-                  <h4 className="font-black">ফি সেটআপ</h4>
-                </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {feeTypes?.map((type, i) => (
-                      <div key={i} className="p-5 rounded-[6px]  bg-[#f2f2f3] shadow-sm hover:shadow-md transition-all duration-300">
-                        <div className="flex items-center justify-between mb-4">
-                          <div className="flex items-center gap-3 text-[#1C7D5A]">
-                            <div className="w-8 h-8 rounded-[8px] bg-[#1C7D5A18] flex items-center justify-center">
-                              <Home className="w-4 h-4 text-[#1C7D5A]" />
-                            </div>
-                            <span className="font-bold text-slate-700">{type?.name}</span>
-                          </div>
-                          <label className="relative inline-flex items-center cursor-pointer">
-                            <input
-                              type="checkbox"
-                              className="sr-only peer"
-                              checked={student.fees?.[type.name] !== undefined}
-                              onChange={(e) => {
-                                const currentFees = { ...(student.fees || {}) };
-                                if (e.target.checked) {
-                                  currentFees[type.name] = "0";
-                                  if (isBoardingFeeName(type.name) && !student.boarding?.enrolled) {
-                                    handleBoardingPreset(index, "Residential");
-                                  }
-                                } else {
-                                  delete currentFees[type.name];
-                                }
-                                handleStudentChange(index, "fees", currentFees);
-                              }}
-                            />
-                            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C7D5A]"></div>
-                          </label>
-                        </div>
-
-                        {/* Dynamic Amount Input */}
-                        {student.fees?.[type.name] !== undefined && (
-                          <div className="animate-in slide-in-from-top-2 duration-300">
-                            <div className="relative group">
-                              <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold group-focus-within:text-[#1C7D5A] transition-colors">৳</div>
-                              <input
-                                type="number"
-                                value={student.fees[type.name]}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  const currentFees = { ...(student.fees || {}) };
-                                  currentFees[type.name] = val;
-                                  handleStudentChange(index, "fees", currentFees);
-                                  if (
-                                    isBoardingFeeName(type.name) &&
-                                    student.boarding?.enrolled &&
-                                    student.boarding?.residential_type !== "Lillah"
-                                  ) {
-                                    handleStudentChange(index, "monthly_fee", Number(val) || 0, "boarding");
-                                  }
-                                }}
-                                placeholder="টাকার পরিমাণ লিখুন"
-                                className="w-full pl-8 pr-4 py-2.5 bg-[#1C7D5A18] border-2 border-slate-100 rounded-[6px] outline-none focus:border-[#1C7D5A] focus:bg-white text-sm font-bold text-slate-700 transition-all placeholder:text-slate-300"
-                              />
-                            </div>
+                                {selectedFeeEntries.length > 0 && (
+                                  <div className="pt-2 border-t border-[#1C7D5A]/15 flex items-center justify-between text-xs">
+                                    <span className="font-semibold text-slate-500">
+                                      নির্বাচিত {toBnNumber(selectedFeeEntries.length)}টি ফি ভর্তি ভাউচারে যুক্ত হবে
+                                    </span>
+                                    <span className="font-extrabold text-[#123628]">
+                                      মোট: ৳ {selectedFeeTotal}
+                                    </span>
+                                  </div>
+                                )}
+                              </>
+                            )}
                           </div>
                         )}
                       </div>
-                    ))}
-                  </div></div>)}
+                    );
+                  })()}
+                </div>
+              </div>
 
-
-
-                <div className="grid-cols-1 sm:col-span-2 lg:col-span-3 mt-[20px]">
-                  <label className="text-sm font-bold text-slate-700 dark:text-slate-700 mb-2 block">
-                    মন্তব্য / নোট
+              {/* Addresses */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                    বর্তমান ঠিকানা <span className="text-rose-500">*</span>
                   </label>
                   <textarea
+                    rows={3}
+                    value={activeStudent.presentAddress}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setStudents((prev) =>
+                        prev.map((s, i) =>
+                          i === activeStudentIdx
+                            ? {
+                              ...s,
+                              presentAddress: val,
+                              permanentAddress: sameAsPresent ? val : s.permanentAddress,
+                            }
+                            : s
+                        )
+                      );
+                    }}
+                    placeholder="বর্তমান ঠিকানা লিখুন"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15"
+                  />
+                </div>
 
-                    rows="3"
-                    value={student.note}
-                    onChange={(e) => handleStudentChange(index, "note", e.target.value)}
-                    className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-50 border-1 border-slate-200 dark:border-slate-200 text-slate-900 dark:text-slate-900 rounded-[6px] outline-none focus:ring-0.5 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-                    placeholder="শিক্ষার্থী সম্পর্কে বিস্তারিত তথ্য লিখুন..."
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                    স্থায়ী ঠিকানা <span className="text-rose-500">*</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={activeStudent.permanentAddress}
+                    disabled={sameAsPresent}
+                    onChange={(e) => updateStudentField(activeStudentIdx, "permanentAddress", e.target.value)}
+                    placeholder="স্থায়ী ঠিকানা লিখুন"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15 disabled:bg-slate-50"
+                  />
+                  <label className="inline-flex items-center gap-2 mt-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={sameAsPresent}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setSameAsPresent(checked);
+                        if (checked) {
+                          updateStudentField(activeStudentIdx, "permanentAddress", activeStudent.presentAddress);
+                        }
+                      }}
+                      className="rounded accent-[#1C7D5A]"
+                    />
+                    বর্তমান ঠিকানার অনুরূপ
+                  </label>
+                </div>
+              </div>
+
+              {/* Remarks / Note */}
+              <div>
+                <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                  মন্তব্য / নোট
+                </label>
+                <textarea
+                  rows={2}
+                  value={activeStudent.note}
+                  onChange={(e) => updateStudentField(activeStudentIdx, "note", e.target.value)}
+                  placeholder="শিক্ষার্থী সম্পর্কে বিস্তারিত তথ্য লিখুন..."
+                  className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* ============ STEP 2: অভিভাবকের তথ্য ============ */}
+          {currentStep === 2 && (
+            <div className="space-y-6">
+              {parentMode === "search" ? (
+                /* Screen 3: Search Existing Parent */
+                <div className="relative py-6 px-2 sm:px-6 rounded-xl border border-[#1C7D5A]/15 bg-[#fcfdfb]">
+                  <div className="flex justify-end mb-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setParentMode("new");
+                        setGuardianId(null);
+                        setSelectedGuardianMeta(null);
+                      }}
+                      className="px-4 py-2 rounded-lg bg-[#EAB33C] hover:bg-[#dca229] text-white text-xs sm:text-sm font-extrabold shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      নতুন প্যারেন্ট
+                    </button>
+                  </div>
+
+                  <div className="max-w-xl mx-auto text-center space-y-2.5 mb-6">
+                    <div className="w-12 h-12 mx-auto rounded-2xl bg-[#e8f5f0] text-[#1C7D5A] flex items-center justify-center">
+                      <Users className="w-6 h-6" />
+                    </div>
+                    <h2 className="text-lg sm:text-xl font-extrabold text-[#123628]">
+                      বিদ্যমান অভিভাবক খুঁজুন অথবা নতুন অভিভাবক যুক্ত করুন
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                      একই পরিবারের একাধিক সন্তান থাকলে অভিভাবকের নাম বা মোবাইল নম্বর দিয়ে খুঁজে সরাসরি সংযুক্ত করুন। এতে একই অভিভাবক অ্যাকাউন্ট থেকে সব সন্তানের তথ্য সহজে পরিচালনা করা যাবে।
+                    </p>
+                  </div>
+
+                  {/* Pill Search Input (Backend Indexed Search) */}
+                  <div className="max-w-lg mx-auto relative">
+                    <Search className="absolute left-5 top-1/2 -translate-y-1/2 w-5 h-5 text-[#123628]/70" />
+                    <input
+                      type="text"
+                      value={guardianQuery}
+                      onChange={(e) => setGuardianQuery(e.target.value)}
+                      placeholder="অভিভাবকের নাম বা মোবাইল নম্বর লিখুন..."
+                      className="w-full pl-13 pr-10 py-3.5 rounded-full bg-[#f4f3ef] border border-transparent focus:bg-white focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15 text-sm font-semibold text-slate-800 placeholder:text-slate-400 outline-none transition-all"
+                    />
+                    {guardianSearching && (
+                      <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-[#1C7D5A]" />
+                    )}
+                  </div>
+
+                  {/* Selected Guardian Preview */}
+                  {guardianId && selectedGuardianMeta && (
+                    <div className="max-w-lg mx-auto mt-5 p-4 rounded-xl bg-[#e8f5f0] border border-[#1C7D5A]/30 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-full bg-[#1C7D5A] text-white flex items-center justify-center shrink-0">
+                          <UserCheck className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-extrabold text-[#123628] truncate">
+                            {selectedGuardianMeta.fatherName}
+                          </p>
+                          <p className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+                            <Phone className="w-3 h-3 text-[#1C7D5A]" />
+                            {selectedGuardianMeta.contact}
+                            {selectedGuardianMeta.childrenCount > 0 && (
+                              <span className="ml-1 px-1.5 py-0.5 rounded bg-white text-[10px] font-bold text-[#1C7D5A]">
+                                {toBnNumber(selectedGuardianMeta.childrenCount)} জন সন্তান
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGuardianId(null);
+                          setSelectedGuardianMeta(null);
+                        }}
+                        className="text-xs font-bold text-rose-600 hover:text-rose-700 cursor-pointer shrink-0"
+                      >
+                        পরিবর্তন
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Search Results */}
+                  {!guardianSearching && debouncedGuardianQuery.trim().length >= 2 && (
+                    <div className="max-w-lg mx-auto mt-4 space-y-2">
+                      {guardianResults.length === 0 ? (
+                        <div className="p-4 rounded-xl bg-white border border-slate-100 text-center text-xs font-semibold text-slate-500">
+                          কোনো অভিভাবক পাওয়া যায়নি। উপরের{" "}
+                          <button
+                            type="button"
+                            onClick={() => setParentMode("new")}
+                            className="text-[#1C7D5A] font-extrabold underline cursor-pointer"
+                          >
+                            নতুন প্যারেন্ট
+                          </button>{" "}
+                          বাটনে ক্লিক করে যোগ করুন।
+                        </div>
+                      ) : (
+                        guardianResults.map((g) => (
+                          <button
+                            key={g._id || g.id}
+                            type="button"
+                            onClick={() => handleSelectExistingGuardian(g)}
+                            className="w-full p-3.5 rounded-xl bg-white border border-slate-200 hover:border-[#1C7D5A] hover:bg-[#f4f9f6] flex items-center justify-between gap-3 text-left transition-all cursor-pointer"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-extrabold text-slate-800 truncate">
+                                {g.fatherName}
+                                {g.motherName ? ` ও ${g.motherName}` : ""}
+                              </p>
+                              <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                                মোবাইল: {g.contact}
+                                {g.childrenCount > 0 ? ` · ${toBnNumber(g.childrenCount)} জন শিক্ষার্থী যুক্ত` : ""}
+                              </p>
+                            </div>
+                            <span className="px-3 py-1 rounded-lg bg-[#e8f5f0] text-[#1C7D5A] text-xs font-extrabold shrink-0">
+                              নির্বাচন করুন
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* Screen 4: New Parent Form + NID Upload Tiles */
+                <div className="space-y-6">
+                  {!isEdit && (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setParentMode("search")}
+                        className="px-3.5 py-1.5 rounded-lg border border-[#1C7D5A]/30 bg-[#e8f5f0] text-[#123628] text-xs font-bold hover:bg-[#d7eee4] inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                        বিদ্যমান অভিভাবক খুঁজুন
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        পিতার নাম <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={guardian.fatherName}
+                        onChange={(e) => setGuardian((p) => ({ ...p, fatherName: e.target.value }))}
+                        placeholder="পিতার নাম লিখুন"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        পিতার পেশা
+                      </label>
+                      <input
+                        type="text"
+                        value={guardian.fatherOccupation}
+                        onChange={(e) => setGuardian((p) => ({ ...p, fatherOccupation: e.target.value }))}
+                        placeholder="পিতার পেশা লিখুন"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        মোবাইল নম্বর (পিতা) <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="tel"
+                        value={guardian.contact}
+                        onChange={(e) => setGuardian((p) => ({ ...p, contact: e.target.value }))}
+                        placeholder="01XXXXXXXXX"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A] font-outfit"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        মাতার নাম <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={guardian.motherName}
+                        onChange={(e) => setGuardian((p) => ({ ...p, motherName: e.target.value }))}
+                        placeholder="মাতার নাম লিখুন"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        মাতার পেশা
+                      </label>
+                      <input
+                        type="text"
+                        value={guardian.motherOccupation}
+                        onChange={(e) => setGuardian((p) => ({ ...p, motherOccupation: e.target.value }))}
+                        placeholder="মাতার পেশা লিখুন"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        মোবাইল নম্বর (মাতা)
+                      </label>
+                      <input
+                        type="tel"
+                        value={guardian.motherContact}
+                        onChange={(e) => setGuardian((p) => ({ ...p, motherContact: e.target.value }))}
+                        placeholder="01XXXXXXXXX"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A] font-outfit"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        স্থানীয় অভিভাবক
+                      </label>
+                      <input
+                        type="text"
+                        value={guardian.localGuardianName}
+                        onChange={(e) => setGuardian((p) => ({ ...p, localGuardianName: e.target.value }))}
+                        placeholder="স্থানীয় অভিভাবকের নাম লিখুন"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        স্থানীয় অভিভাবকের পেশা
+                      </label>
+                      <input
+                        type="text"
+                        value={guardian.localGuardianOccupation}
+                        onChange={(e) => setGuardian((p) => ({ ...p, localGuardianOccupation: e.target.value }))}
+                        placeholder="স্থানীয় অভিভাবকের পেশা লিখুন"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        সম্পর্ক
+                      </label>
+                      <input
+                        type="text"
+                        value={guardian.localGuardianRelation}
+                        onChange={(e) => setGuardian((p) => ({ ...p, localGuardianRelation: e.target.value }))}
+                        placeholder="শিক্ষার্থীর সাথে সম্পর্ক"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* 3 NID Upload Tiles */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-4">
+                    {[
+                      { key: "fatherPhoto", label: "পিতার এনআইডি কার্ড", Icon: ImagePlus },
+                      { key: "motherPhoto", label: "মাতার এনআইডি কার্ড", Icon: ImagePlus },
+                      { key: "guardianNID", label: "অভিভাবকের এনআইডি কার্ড", Icon: UserCheck },
+                    ].map((tile) => {
+                      const TileIcon = tile.Icon;
+                      const imgVal = guardian[tile.key];
+                      return (
+                        <div key={tile.key} className="flex flex-col items-center gap-2.5">
+                          <label className="relative w-28 h-28 rounded-2xl bg-[#eaf5f0] border-2 border-dashed border-[#1C7D5A]/30 hover:border-[#1C7D5A] flex items-center justify-center cursor-pointer transition-all overflow-visible group">
+                            {imgVal ? (
+                              <img
+                                src={imgVal}
+                                alt={tile.label}
+                                className="w-full h-full object-cover rounded-2xl"
+                              />
+                            ) : (
+                              <TileIcon className="w-10 h-10 text-[#1C7D5A]" />
+                            )}
+                            <span className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-[#1C7D5A] text-white shadow-md flex items-center justify-center group-hover:scale-105 transition-transform">
+                              {imgVal ? <Check className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="hidden"
+                              onChange={(e) => {
+                                handleNidUpload(tile.key, e.target.files?.[0]);
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                          <span className="text-xs font-extrabold text-[#123628]">{tile.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ============ STEP 3: একাডেমিক তথ্য ============ */}
+          {currentStep === 3 && activeStudent && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                    সেশন <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={academicYear}
+                    onChange={(e) => {
+                      const yr = e.target.value;
+                      setAcademicYear(yr);
+                      if (activeStudent.rollMode === "auto" && activeStudent.class_id && !isEdit) {
+                        fetchNextRollForStudent(activeStudentIdx, activeStudent.class_id, activeStudent.section_id, yr);
+                      }
+                    }}
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                  >
+                    {ACADEMIC_YEAR_OPTIONS.map((yr) => (
+                      <option key={yr.value} value={yr.value}>
+                        {yr.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                    ভর্তির তারিখ <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={admissionDate}
+                    onChange={(e) => setAdmissionDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                    ক্লাস <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={activeStudent.class_id}
+                    onChange={(e) => {
+                      const cid = e.target.value;
+                      setStudents((prev) =>
+                        prev.map((s, i) =>
+                          i === activeStudentIdx ? { ...s, class_id: cid, section_id: "" } : s
+                        )
+                      );
+                      if (activeStudent.rollMode === "auto" && cid && !isEdit) {
+                        fetchNextRollForStudent(activeStudentIdx, cid, "", academicYear);
+                      }
+                    }}
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                  >
+                    <option value="">ক্লাস নির্বাচন করুন</option>
+                    {classes.map((c) => (
+                      <option key={c._id || c.id} value={c._id || c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                    সেকশন
+                  </label>
+                  <select
+                    value={activeStudent.section_id}
+                    disabled={!activeStudent.class_id}
+                    onChange={(e) => {
+                      const sid = e.target.value;
+                      updateStudentField(activeStudentIdx, "section_id", sid);
+                      if (activeStudent.rollMode === "auto" && activeStudent.class_id && !isEdit) {
+                        fetchNextRollForStudent(activeStudentIdx, activeStudent.class_id, sid, academicYear);
+                      }
+                    }}
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A] disabled:bg-slate-50"
+                  >
+                    <option value="">সেকশন নির্বাচন করুন</option>
+                    {getSectionsForClass(activeStudent.class_id).map((sec) => (
+                      <option key={sec._id || sec.id} value={sec._id || sec.id}>
+                        {sec.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Full-width Roll Number with Auto/Manual toggle */}
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-extrabold text-slate-700">
+                      রোল নম্বর <span className="text-rose-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextMode = activeStudent.rollMode === "auto" ? "manual" : "auto";
+                        updateStudentField(activeStudentIdx, "rollMode", nextMode);
+                        if (nextMode === "auto" && activeStudent.class_id && !isEdit) {
+                          fetchNextRollForStudent(
+                            activeStudentIdx,
+                            activeStudent.class_id,
+                            activeStudent.section_id,
+                            academicYear
+                          );
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-extrabold text-[#1C7D5A] hover:underline cursor-pointer"
+                    >
+                      {activeStudent.rollMode === "auto" ? (
+                        <>
+                          <Sparkles className="w-3.5 h-3.5" /> ম্যানুয়াল
+                        </>
+                      ) : (
+                        <>
+                          <RefreshCw className="w-3.5 h-3.5" /> অটো রোল
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={activeStudent.roll_number}
+                      disabled={activeStudent.rollMode === "auto" && rollingAuto}
+                      onChange={(e) => {
+                        updateStudentField(activeStudentIdx, "roll_number", e.target.value);
+                        if (activeStudent.rollMode === "auto") {
+                          updateStudentField(activeStudentIdx, "rollMode", "manual");
+                        }
+                      }}
+                      placeholder={
+                        activeStudent.rollMode === "auto"
+                          ? "স্বয়ংক্রিয়ভাবে নির্ধারিত হবে"
+                          : "রোল নম্বর লিখুন (যেমন: 001)"
+                      }
+                      className="w-full px-3.5 py-2.5 text-sm font-bold rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                    />
+                    {rollingAuto && (
+                      <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-[#1C7D5A]" />
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                    পূর্ববর্তী প্রতিষ্ঠান
+                  </label>
+                  <input
+                    type="text"
+                    value={activeStudent.previousInstitution}
+                    onChange={(e) => updateStudentField(activeStudentIdx, "previousInstitution", e.target.value)}
+                    placeholder="পূর্ববর্তী মাদ্রাসা / স্কুলের নাম"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                    পূর্ববর্তী ক্লাস
+                  </label>
+                  <input
+                    type="text"
+                    value={activeStudent.previousClass}
+                    onChange={(e) => updateStudentField(activeStudentIdx, "previousClass", e.target.value)}
+                    placeholder="পূর্ববর্তী শ্রেণির নাম"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
                   />
                 </div>
               </div>
-            ))}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
 
-        {/* Navigation & Submit Bar */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t-2 border-slate-100">
-          <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold bg-red-500 text-white rounded-[8px] hover:bg-red-700 transition-all shadow-sm cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-              ফর্ম রিসেট
-            </button>
-            {activeTab !== "student" && (
+        {/* Bottom Stepper Action Buttons */}
+        <div className="flex flex-wrap items-center justify-end gap-3 mt-5">
+          {currentStep === 1 && (
+            <>
+              {!isEdit && (
+                <button
+                  type="button"
+                  onClick={addAnotherStudent}
+                  className="px-6 py-2.5 rounded-lg bg-[#EAB33C] hover:bg-[#dca229] text-white text-sm font-extrabold shadow-xs transition-all inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  আরও যুক্ত করুন
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handlePrevTab}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold bg-slate-100 text-slate-700 rounded-[8px] hover:bg-slate-200 transition-all shadow-sm cursor-pointer"
+                onClick={handleNext}
+                className="px-8 py-2.5 rounded-lg bg-[#1d543e] hover:bg-[#164231] text-white text-sm font-extrabold shadow-xs transition-all inline-flex items-center gap-2 cursor-pointer"
               >
-                <ArrowLeft className="w-4 h-4" />
-                পূর্ববর্তী
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-            {isEdit && activeTab !== "academic" && (
-              <button
-                key="edit-save-btn"
-                type="submit"
-                disabled={loading}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-bold bg-emerald-50 text-[#1C7D5A] border border-[#1C7D5A]/30 rounded-[8px] hover:bg-emerald-100 transition-all shadow-sm cursor-pointer disabled:opacity-60"
-              >
-                <CheckCircle2 className="w-5 h-5" />
-                {loading ? "সংরক্ষণ হচ্ছে..." : "সংরক্ষণ করুন"}
-              </button>
-            )}
-
-            {activeTab !== "academic" ? (
-              <button
-                key="next-tab-btn"
-                type="button"
-                onClick={handleNextTab}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-bold bg-[#1C7D5A] text-white rounded-[8px] hover:bg-[#166548] transition-all shadow-sm cursor-pointer"
-              >
-                {activeTab === "student" ? "পরবর্তী: অভিভাবকের তথ্য" : "পরবর্তী: একাডেমিক তথ্য"}
+                অভিভাবক
                 <ArrowRight className="w-4 h-4" />
               </button>
-            ) : (
+            </>
+          )}
+
+          {currentStep === 2 && (
+            <>
               <button
-                key="submit-btn"
-                type="submit"
-                disabled={loading}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-bold bg-[#1C7D5A] text-white rounded-[8px] hover:bg-[#166548] transition-all shadow-sm cursor-pointer disabled:opacity-60"
+                type="button"
+                onClick={handleBack}
+                className="px-6 py-2.5 rounded-lg bg-[#EAB33C] hover:bg-[#dca229] text-white text-sm font-extrabold shadow-xs transition-all cursor-pointer"
               >
-                <CheckCircle2 className="w-5 h-5" />
-                {loading ? "সংরক্ষণ হচ্ছে..." : "সংরক্ষণ করুন"}
+                শিক্ষার্থীর তথ্য
               </button>
-            )}
-          </div>
+              <button
+                type="button"
+                onClick={handleNext}
+                className="px-8 py-2.5 rounded-lg bg-[#1d543e] hover:bg-[#164231] text-white text-sm font-extrabold shadow-xs transition-all cursor-pointer"
+              >
+                একাডেমিক
+              </button>
+            </>
+          )}
+
+          {currentStep === 3 && (
+            <>
+              <button
+                type="button"
+                onClick={handleBack}
+                className="px-6 py-2.5 rounded-lg bg-[#EAB33C] hover:bg-[#dca229] text-white text-sm font-extrabold shadow-xs transition-all cursor-pointer"
+              >
+                অভিভাবক
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-8 py-2.5 rounded-lg bg-[#1d543e] hover:bg-[#164231] text-white text-sm font-extrabold shadow-xs transition-all inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isEdit ? "আপডেট করুন" : "তৈরি করুন"}
+              </button>
+            </>
+          )}
         </div>
       </form>
 
-      {/* Voucher Modal */}
-      {showVoucher && (
+      {/* Subscription Limit Modal */}
+      {limitError && (
+        <div
+          className="fixed inset-0 z-[130] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setLimitError(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 text-center space-y-4"
+          >
+            <div className="w-14 h-14 mx-auto rounded-full bg-amber-100 text-amber-600 flex items-center justify-center">
+              <AlertTriangle className="w-7 h-7" />
+            </div>
+            <h3 className="text-lg font-extrabold text-slate-900">শিক্ষার্থী সীমা পূর্ণ হয়েছে</h3>
+            <p className="text-sm text-slate-600">
+              আপনার বর্তমান সাবস্ক্রিপশন প্ল্যানে সর্বোচ্চ <strong>{limitError.limit}</strong> জন শিক্ষার্থী যুক্ত করা যায়। বর্তমানে নিবন্ধিত আছেন <strong>{limitError.current}</strong> জন।
+            </p>
+            <div className="flex justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setLimitError(null)}
+                className="px-5 py-2 rounded-lg border border-slate-200 text-sm font-bold text-slate-700 cursor-pointer"
+              >
+                বন্ধ করুন
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/admin/settings/subscription")}
+                className="px-5 py-2 rounded-lg bg-[#1C7D5A] text-white text-sm font-extrabold cursor-pointer"
+              >
+                প্ল্যান আপগ্রেড
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admission Voucher / Form Modal */}
+      {showVoucher && createdSummary && (
         <VoucherModal
-          formData={formData}
+          formData={createdSummary}
           madrasa={currentMadrasa}
           classes={classes}
           sections={allSections}
           onClose={() => {
             setShowVoucher(false);
-            handleReset();
+            navigate("/admin/student/list");
           }}
         />
       )}
-
-      {/* Off-screen Printable Admission Form Template for PDF Download */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: "fixed",
-          left: "-99999px",
-          top: 0,
-          pointerEvents: "none",
-          zIndex: -1,
-        }}
-      >
-        <AdmissionFormPdfTemplate
-          ref={admissionFormRef}
-          formData={formData}
-          madrasa={currentMadrasa}
-          classes={classes}
-          sections={allSections}
-        />
-      </div>
     </div>
   );
 };
 
 export default CreateAdmission;
-
-
-
-
-
