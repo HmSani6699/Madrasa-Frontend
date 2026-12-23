@@ -640,8 +640,8 @@ const ADMIN_MENU_SECTIONS = [
       },
       {
         id: "frontend-manager",
-        name: "ফ্রন্টএন্ড ম্যানেজার",
-        nameEn: "Frontend",
+        name: "মাদ্রাসা ওয়েবসাইট",
+        nameEn: "Madrasa Website",
         path: "/admin/frontend",
         icon: LayoutTemplate,
         defaultVideo: {

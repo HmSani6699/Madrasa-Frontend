@@ -141,7 +141,10 @@ const endpoints = {
     financeOverview: '/v1/finance/overview',
     studentStats: '/v1/students/stats',
     dashboard: '/v1/finance/mohtamim-dashboard',
+    dashboardSection: (section) => `/v1/finance/mohtamim-dashboard/section/${section}`,
     subscription: '/v1/finance/subscription',
+    subscriptionRequests: '/v1/finance/subscription/requests',
+    cancelSubscriptionRequest: (id) => `/v1/finance/subscription/requests/${id}`,
   },
   portal: {
     studentData: (id) => `/v1/portal/student/${id}`,

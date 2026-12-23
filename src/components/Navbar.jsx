@@ -80,7 +80,7 @@ const Navbar = ({ onMenuClick }) => {
         return "/staff/profile";
       case "admin":
       case "mohtamim":
-        return "/admin/settings/profile";
+        return "/admin/frontend";
       case "super_admin":
         return "/super-admin/settings";
       default:

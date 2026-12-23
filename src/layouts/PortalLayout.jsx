@@ -81,12 +81,16 @@ const PortalLayout = () => {
     "--portal-secondary-dark": settings?.theme?.secondaryDark || "#c99327",
   };
 
+  const navbarConfig = settings?.navbar || {};
+  const showOnlineBtn = navbarConfig.showOnlineAdmissionButton !== false;
+  const onlineBtnLabel = navbarConfig.onlineAdmissionLabel || "অনলাইন ভর্তি";
+
   const navLinks = [
-    { path: basePath || "/", label: "হোম", icon: HomeIcon, exact: true },
-    { path: `${basePath}/about`, label: "আমাদের সম্পর্কে", icon: Users },
-    { path: `${basePath}/admission`, label: "ভর্তি", icon: GraduationCap },
-    { path: `${basePath}/contact`, label: "যোগাযোগ", icon: ContactIcon },
-  ];
+    navbarConfig.showHome !== false && { path: basePath || "/", label: "হোম", icon: HomeIcon, exact: true },
+    navbarConfig.showAbout !== false && { path: `${basePath}/about`, label: "আমাদের সম্পর্কে", icon: Users },
+    navbarConfig.showAdmission !== false && { path: `${basePath}/admission`, label: "ভর্তি", icon: GraduationCap },
+    navbarConfig.showContact !== false && { path: `${basePath}/contact`, label: "যোগাযোগ", icon: ContactIcon },
+  ].filter(Boolean);
 
   const isActive = (linkPath, exact = false) => {
     if (exact) {
@@ -307,12 +311,14 @@ const PortalLayout = () => {
 
           {/* Right Profile Dropdown + Login */}
           <div className="relative flex items-center gap-3" ref={profileRef}>
-            <Link
-              to={`${basePath}/online-admission`}
-              className="px-4 py-1.5 rounded-full bg-[#e8f5f0] hover:bg-[#1C7D5A] text-[#1C7D5A] hover:text-white text-[14px] font-semibold transition-colors"
-            >
-              অনলাইন ভর্তি
-            </Link>
+            {showOnlineBtn && (
+              <Link
+                to={`${basePath}/online-admission`}
+                className="px-4 py-1.5 rounded-full bg-[#e8f5f0] hover:bg-[#1C7D5A] text-[#1C7D5A] hover:text-white text-[14px] font-semibold transition-colors"
+              >
+                {onlineBtnLabel}
+              </Link>
+            )}
 
             <button
               type="button"
@@ -425,16 +431,18 @@ const PortalLayout = () => {
                   </Link>
                 );
               })}
-              <Link
-                to={`${basePath}/online-admission`}
-                onClick={() => setIsOpenMenu(false)}
-                className="flex items-center gap-[10px] py-1.5 text-[#1C7D5A] font-bold"
-              >
-                <div className="w-[30px] h-[30px] flex items-center justify-center rounded-full bg-[#e8f5f0] text-[#1C7D5A]">
-                  <GraduationCap className="w-4 h-4" />
-                </div>
-                অনলাইন ভর্তি ফরম
-              </Link>
+              {showOnlineBtn && (
+                <Link
+                  to={`${basePath}/online-admission`}
+                  onClick={() => setIsOpenMenu(false)}
+                  className="flex items-center gap-[10px] py-1.5 text-[#1C7D5A] font-bold"
+                >
+                  <div className="w-[30px] h-[30px] flex items-center justify-center rounded-full bg-[#e8f5f0] text-[#1C7D5A]">
+                    <GraduationCap className="w-4 h-4" />
+                  </div>
+                  {onlineBtnLabel}
+                </Link>
+              )}
             </div>
 
             <Link to="/login" onClick={() => setIsOpenMenu(false)}>
@@ -505,26 +513,13 @@ const PortalLayout = () => {
                 <h2 className="text-[22px] font-semibold mb-[18px] text-[#EAB33C]">
                   দ্রুত তথ্য
                 </h2>
-                <p className="text-[17px] mb-[10px]">
-                  <Link to={basePath || "/"} className="hover:text-[#EAB33C] transition-colors">
-                    হোম
-                  </Link>
-                </p>
-                <p className="text-[17px] mb-[10px]">
-                  <Link to={`${basePath}/about`} className="hover:text-[#EAB33C] transition-colors">
-                    আমাদের সম্পর্কে
-                  </Link>
-                </p>
-                <p className="text-[17px] mb-[10px]">
-                  <Link to={`${basePath}/admission`} className="hover:text-[#EAB33C] transition-colors">
-                    ভর্তি
-                  </Link>
-                </p>
-                <p className="text-[17px] mb-[10px]">
-                  <Link to={`${basePath}/contact`} className="hover:text-[#EAB33C] transition-colors">
-                    যোগাযোগ
-                  </Link>
-                </p>
+                {navLinks.map((item) => (
+                  <p key={item.path} className="text-[17px] mb-[10px]">
+                    <Link to={item.path} className="hover:text-[#EAB33C] transition-colors">
+                      {item.label}
+                    </Link>
+                  </p>
+                ))}
               </div>
 
               {/* Contact Column */}

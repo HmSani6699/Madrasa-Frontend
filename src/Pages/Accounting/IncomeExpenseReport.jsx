@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   TrendingUp,
   TrendingDown,
@@ -8,8 +8,6 @@ import {
   Download,
   FilterX,
   Loader2,
-  ChevronLeft,
-  ChevronRight,
   ArrowUpRight,
   ArrowDownRight,
   List,
@@ -19,6 +17,8 @@ import { toast } from "react-hot-toast";
 import accountantService from "../../services/accountantService";
 import { useAuth } from "../../context/AuthContext";
 import Voucher from "../../components/Voucher";
+import ServerPagination from "../../components/ServerPagination";
+import { useDebouncedValue } from "../../utils/admissionHelpers";
 import {
   exportToCSV,
   printHtmlReport,
@@ -26,7 +26,9 @@ import {
   MONTH_OPTIONS,
 } from "../../utils/reportExport";
 
-const ITEMS_PER_PAGE = 15;
+const DEFAULT_LIMIT = 15;
+const isCanceled = (err) =>
+  err?.name === "CanceledError" || err?.code === "ERR_CANCELED" || err?.name === "AbortError";
 
 const IncomeExpenseReport = () => {
   const { t } = useTranslation();
@@ -34,9 +36,23 @@ const IncomeExpenseReport = () => {
   const [rows, setRows] = useState([]);
   const [categories, setCategories] = useState([]);
   const [accounts, setAccounts] = useState([]);
+  const [summary, setSummary] = useState({
+    income: 0,
+    expense: 0,
+    balance: 0,
+    count: 0,
+  });
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: DEFAULT_LIMIT,
+    total: 0,
+    totalPages: 1,
+  });
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
   const [selectedType, setSelectedType] = useState("all");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedAccount, setSelectedAccount] = useState("all");
@@ -44,8 +60,9 @@ const IncomeExpenseReport = () => {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-
+  const [limit, setLimit] = useState(DEFAULT_LIMIT);
   const [selectedVoucher, setSelectedVoucher] = useState(null);
+  const abortRef = useRef(null);
 
   const getCategoryLabel = useCallback(
     (cat) => {
@@ -56,6 +73,7 @@ const IncomeExpenseReport = () => {
         "Transport Fee": "ট্রান্সপোর্ট ফি",
         Donation: "অনুদান",
         Salary: "কর্মচারী বেতন",
+        "Salary Advance": "অগ্রিম বেতন",
         "Boarding Bazar": "বোর্ডিং বাজার খরচ",
         Fuel: "জ্বালানি খরচ",
         Maintenance: "মেরামত ও রক্ষণাবেক্ষণ",
@@ -75,79 +93,64 @@ const IncomeExpenseReport = () => {
     [t]
   );
 
+  const buildFilterParams = useCallback(
+    (overrides = {}) => ({
+      type: selectedType,
+      category: selectedCategory,
+      account_id: selectedAccount,
+      month: selectedMonth,
+      start_date: startDate,
+      end_date: endDate,
+      ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+      ...overrides,
+    }),
+    [selectedType, selectedCategory, selectedAccount, selectedMonth, startDate, endDate, debouncedSearch]
+  );
+
   const fetchReport = useCallback(async () => {
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     try {
-      const res = await accountantService.getIncomeExpenseReport({
-        type: selectedType,
-        category: selectedCategory,
-        account_id: selectedAccount,
-        month: selectedMonth,
-        start_date: startDate,
-        end_date: endDate,
-      });
+      const res = await accountantService.getIncomeExpenseReport(
+        buildFilterParams({ page: currentPage, limit }),
+        { signal: controller.signal }
+      );
+      if (controller.signal.aborted) return;
+
       if (res?.success) {
-        setRows(res.data || []);
-        setCategories(res.categories || []);
-        setAccounts(res.accounts || []);
+        setRows(Array.isArray(res.data) ? res.data : []);
+        setSummary(res.summary || { income: 0, expense: 0, balance: 0, count: 0 });
+        setCategories(Array.isArray(res.categories) ? res.categories : []);
+        setAccounts(Array.isArray(res.accounts) ? res.accounts : []);
+        setPagination(
+          res.pagination || { page: currentPage, limit, total: 0, totalPages: 1 }
+        );
+      } else {
+        toast.error(res?.message || "আয়-ব্যয় রিপোর্ট লোড করা যায়নি");
       }
     } catch (err) {
+      if (isCanceled(err) || controller.signal.aborted) return;
       console.error("Income Expense Report Error:", err);
       toast.error(err?.response?.data?.message || "আয়-ব্যয় রিপোর্ট লোড করতে সমস্যা হয়েছে");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [selectedType, selectedCategory, selectedAccount, selectedMonth, startDate, endDate]);
+  }, [buildFilterParams, currentPage, limit]);
 
   useEffect(() => {
     fetchReport();
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, [fetchReport]);
 
-  const filteredRows = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        (r.title || "").toLowerCase().includes(q) ||
-        (r.description || "").toLowerCase().includes(q) ||
-        (r.receipt_no || "").toLowerCase().includes(q) ||
-        (r.category || "").toLowerCase().includes(q) ||
-        getCategoryLabel(r.category).toLowerCase().includes(q)
-    );
-  }, [rows, searchTerm, getCategoryLabel]);
-
-  useEffect(() => {
+  const handleFilterChange = (setter) => (value) => {
+    setter(value);
     setCurrentPage(1);
-  }, [
-    searchTerm,
-    selectedType,
-    selectedCategory,
-    selectedAccount,
-    selectedMonth,
-    startDate,
-    endDate,
-  ]);
-
-  const stats = useMemo(() => {
-    const income = filteredRows
-      .filter((r) => r.type === "Income")
-      .reduce((s, r) => s + Number(r.amount || 0), 0);
-    const expense = filteredRows
-      .filter((r) => r.type === "Expense")
-      .reduce((s, r) => s + Number(r.amount || 0), 0);
-    return {
-      income,
-      expense,
-      balance: income - expense,
-      count: filteredRows.length,
-    };
-  }, [filteredRows]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / ITEMS_PER_PAGE));
-  const paginatedRows = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredRows.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredRows, currentPage]);
+  };
 
   const hasActiveFilters =
     searchTerm ||
@@ -166,6 +169,7 @@ const IncomeExpenseReport = () => {
     setSelectedMonth("all");
     setStartDate("");
     setEndDate("");
+    setCurrentPage(1);
   };
 
   const openVoucher = (row) => {
@@ -195,9 +199,29 @@ const IncomeExpenseReport = () => {
     });
   };
 
-  const handleExportCSV = () => {
-    if (filteredRows.length === 0) {
-      toast.error("ডাউনলোড করার মতো কোনো তথ্য নেই");
+  const fetchAllForExport = async () => {
+    setExporting(true);
+    try {
+      const res = await accountantService.getIncomeExpenseReport(
+        buildFilterParams({ export: "all" })
+      );
+      if (res?.success && Array.isArray(res.data)) {
+        return { rows: res.data, summary: res.summary || summary };
+      }
+      toast.error("এক্সপোর্ট ডাটা লোড করা যায়নি");
+      return null;
+    } catch {
+      toast.error("এক্সপোর্ট করতে সমস্যা হয়েছে");
+      return null;
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportCSV = async () => {
+    const result = await fetchAllForExport();
+    if (!result || result.rows.length === 0) {
+      if (result) toast.error("ডাউনলোড করার মতো কোনো তথ্য নেই");
       return;
     }
     const headers = [
@@ -210,7 +234,7 @@ const IncomeExpenseReport = () => {
       "অ্যাকাউন্ট / মাধ্যম",
       "পরিমাণ (৳)",
     ];
-    const dataRows = filteredRows.map((r, i) => [
+    const dataRows = result.rows.map((r, i) => [
       i + 1,
       r.date,
       r.receipt_no,
@@ -224,58 +248,60 @@ const IncomeExpenseReport = () => {
       "",
       "",
       "",
-      `আয়: ${stats.income} | ব্যয়: ${stats.expense}`,
+      `আয়: ${result.summary.income} | ব্যয়: ${result.summary.expense}`,
       "",
       "",
       "নিট ব্যালেন্স:",
-      stats.balance,
+      result.summary.balance,
     ];
     exportToCSV({ filename: "income-expense-report", headers, rows: dataRows, totalRow });
   };
 
-  const handlePrint = () => {
-    if (filteredRows.length === 0) {
-      toast.error("প্রিন্ট করার মতো কোনো তথ্য নেই");
+  const handlePrint = async () => {
+    const result = await fetchAllForExport();
+    if (!result || result.rows.length === 0) {
+      if (result) toast.error("প্রিন্ট করার মতো কোনো তথ্য নেই");
       return;
     }
     printHtmlReport({
       title: "আয় ও ব্যয় রিপোর্ট (Income & Expense Report)",
-      subtitle: `মোট লেনদেন: ${stats.count} টি`,
+      subtitle: `মোট লেনদেন: ${result.summary.count} টি`,
       madrasaName: currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা",
       madrasaAddress: currentMadrasa?.address || "",
       summaryItems: [
-        { label: "মোট আয়", value: formatBDT(stats.income) },
-        { label: "মোট ব্যয়", value: formatBDT(stats.expense) },
+        { label: "মোট আয়", value: formatBDT(result.summary.income) },
+        { label: "মোট ব্যয়", value: formatBDT(result.summary.expense) },
         {
-          label: stats.balance >= 0 ? "নিট উদ্বৃত্ত" : "নিট ঘাটতি",
-          value: formatBDT(Math.abs(stats.balance)),
+          label: result.summary.balance >= 0 ? "নিট উদ্বৃত্ত" : "নিট ঘাটতি",
+          value: formatBDT(Math.abs(result.summary.balance)),
         },
+        { label: "মোট লেনদেন", value: `${result.summary.count} টি` },
       ],
       columns: [
         { label: "ক্রম", align: "center" },
         { label: "তারিখ" },
-        { label: "রসিদ / ভাউচার" },
+        { label: "ভাউচার নং" },
+        { label: "ধরন", align: "center" },
         { label: "বিভাগ" },
         { label: "বিবরণ" },
-        { label: "অ্যাকাউন্ট / মাধ্যম" },
-        { label: "ধরন", align: "center" },
+        { label: "অ্যাকাউন্ট" },
         { label: "পরিমাণ", align: "right" },
       ],
-      rows: filteredRows.map((r, i) => [
+      rows: result.rows.map((r, i) => [
         i + 1,
         r.date,
         r.receipt_no,
+        r.type === "Income" ? "আয়" : "ব্যয়",
         getCategoryLabel(r.category),
         r.description || r.title,
         `${r.account_name} (${r.payment_method})`,
-        r.type === "Income" ? "আয়" : "ব্যয়",
         `${r.type === "Income" ? "+" : "-"} ${formatBDT(r.amount)}`,
       ]),
     });
   };
 
   return (
-    <div className="space-y-6 pb-16 animate-in fade-in duration-500">
+    <div className="space-y-6 pb-10 animate-in fade-in duration-300">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -284,103 +310,109 @@ const IncomeExpenseReport = () => {
             আয় ও ব্যয় রিপোর্ট (Income & Expense Report)
           </h1>
           <p className="text-sm text-slate-500 font-semibold mt-1">
-            ফি, অনুদান, বোর্ডিং, ট্রান্সপোর্ট, বেতন ও সকল খাতের একত্রিত আয়-ব্যয় বিবরণী
+            খাত ও তারিখভিত্তিক সকল আয়-ব্যয় লেনদেন ও নিট ব্যালেন্স বিবরণী
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            disabled={exporting || summary.count === 0}
             onClick={handlePrint}
-            className="px-4 py-2 bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 rounded-lg font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
+            className="px-4 py-2 bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 rounded-[8px] font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors disabled:opacity-50"
           >
             <Printer className="w-4 h-4 text-[#1C7D5A]" />
-            বিবৃতি প্রিন্ট
+            রিপোর্ট প্রিন্ট
           </button>
           <button
             type="button"
+            disabled={exporting || summary.count === 0}
             onClick={handleExportCSV}
-            className="px-4 py-2 bg-[#1C7D5A] hover:bg-[#123628] text-white rounded-lg font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
+            className="px-4 py-2 bg-[#1C7D5A] hover:bg-[#123628] text-white rounded-[8px] font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors disabled:opacity-50"
           >
-            <Download className="w-4 h-4" />
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             CSV ডাউনলোড
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+      {/* KPI Cards (Server-Aggregated) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400">মোট আয় (Total Income)</p>
-            <p className="text-2xl font-black text-[#1C7D5A] mt-1">{formatBDT(stats.income)}</p>
+            <p className="text-xs font-bold text-slate-400">মোট আয়</p>
+            <p className="text-2xl font-black text-[#1C7D5A] mt-1">{formatBDT(summary.income)}</p>
           </div>
-          <div className="w-11 h-11 bg-emerald-50 text-[#1C7D5A] rounded-xl flex items-center justify-center">
+          <div className="w-11 h-11 bg-[#e8f5f0] text-[#1C7D5A] rounded-xl flex items-center justify-center">
             <TrendingUp className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400">মোট ব্যয় (Total Expense)</p>
-            <p className="text-2xl font-black text-rose-600 mt-1">{formatBDT(stats.expense)}</p>
+            <p className="text-xs font-bold text-slate-400">মোট ব্যয়</p>
+            <p className="text-2xl font-black text-rose-600 mt-1">{formatBDT(summary.expense)}</p>
           </div>
           <div className="w-11 h-11 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center">
             <TrendingDown className="w-5 h-5" />
           </div>
         </div>
 
-        <div
-          className={`rounded-lg p-5 shadow-sm border flex items-center justify-between ${
-            stats.balance >= 0
-              ? "bg-[#123628] text-white border-[#1C7D5A]"
-              : "bg-rose-950 text-white border-rose-800"
-          }`}
-        >
+        <div className="bg-[#123628] text-white rounded-2xl p-5 shadow-sm border border-[#1C7D5A] flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-white/75">
-              নিট ব্যালেন্স ({stats.balance >= 0 ? "উদ্বৃত্ত" : "ঘাটতি"})
+              {summary.balance >= 0 ? "নিট উদ্বৃত্ত" : "নিট ঘাটতি"}
             </p>
-            <p className="text-2xl font-black mt-1">
-              {stats.balance < 0 ? "-" : ""}
-              {formatBDT(Math.abs(stats.balance))}
+            <p className="text-2xl font-black text-[#F2B83B] mt-1">
+              {summary.balance < 0 ? "-" : ""}
+              {formatBDT(Math.abs(summary.balance))}
             </p>
           </div>
-          <div className="w-11 h-11 bg-white/15 rounded-xl flex items-center justify-center">
+          <div className="w-11 h-11 bg-white/10 text-[#F2B83B] rounded-xl flex items-center justify-center">
             <Activity className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
+          <div>
+            <p className="text-xs font-bold text-slate-400">মোট লেনদেন</p>
+            <p className="text-2xl font-black text-slate-800 mt-1">{summary.count} টি</p>
+          </div>
+          <div className="w-11 h-11 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center">
+            <List className="w-5 h-5" />
           </div>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-center">
+      {/* Filters (100% Server-Side) */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-center">
         <div className="relative lg:col-span-2">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="বিবরণ, ভাউচার নং বা খাত..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-800 outline-none focus:border-[#1C7D5A]"
+            onChange={(e) => handleFilterChange(setSearchTerm)(e.target.value)}
+            placeholder="শিরোনাম, বিবরণ, রসিদ বা খাত..."
+            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-[8px] text-sm font-medium text-slate-800 outline-none focus:border-[#1C7D5A] focus:bg-white"
           />
         </div>
 
         <select
           value={selectedType}
-          onChange={(e) => setSelectedType(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedType)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
-          <option value="all">সকল ধরন (আয় ও ব্যয়)</option>
-          <option value="Income">শুধু আয় (Income)</option>
-          <option value="Expense">শুধু ব্যয় (Expense)</option>
+          <option value="all">সকল ধরন</option>
+          <option value="Income">আয় (Income)</option>
+          <option value="Expense">ব্যয় (Expense)</option>
         </select>
 
         <select
           value={selectedCategory}
-          onChange={(e) => setSelectedCategory(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedCategory)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
-          <option value="all">সকল বিভাগ</option>
+          <option value="all">সকল খাত</option>
           {categories.map((cat) => (
             <option key={cat} value={cat}>
               {getCategoryLabel(cat)}
@@ -390,12 +422,12 @@ const IncomeExpenseReport = () => {
 
         <select
           value={selectedAccount}
-          onChange={(e) => setSelectedAccount(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedAccount)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           <option value="all">সকল অ্যাকাউন্ট</option>
           {accounts.map((acc) => (
-            <option key={acc._id} value={acc._id}>
+            <option key={acc._id || acc.id} value={acc._id || acc.id}>
               {acc.name}
             </option>
           ))}
@@ -403,8 +435,8 @@ const IncomeExpenseReport = () => {
 
         <select
           value={selectedMonth}
-          onChange={(e) => setSelectedMonth(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedMonth)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           {MONTH_OPTIONS.map((m) => (
             <option key={m.value} value={m.value === "all" ? "all" : m.num}>
@@ -417,15 +449,21 @@ const IncomeExpenseReport = () => {
           <input
             type="date"
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+            onChange={(e) => handleFilterChange(setStartDate)(e.target.value)}
+            className="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-[8px] text-xs font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          />
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => handleFilterChange(setEndDate)(e.target.value)}
+            className="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-[8px] text-xs font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
           />
           {hasActiveFilters && (
             <button
               type="button"
               onClick={resetFilters}
               title="রিসেট"
-              className="p-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-lg border border-slate-200 cursor-pointer shrink-0"
+              className="p-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-[8px] border border-slate-200 cursor-pointer shrink-0"
             >
               <FilterX className="w-4 h-4" />
             </button>
@@ -434,13 +472,13 @@ const IncomeExpenseReport = () => {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center">
             <Loader2 className="w-8 h-8 animate-spin text-[#1C7D5A] mb-3" />
             <p className="text-sm font-bold text-slate-500">তথ্য লোড হচ্ছে...</p>
           </div>
-        ) : filteredRows.length === 0 ? (
+        ) : rows.length === 0 ? (
           <div className="py-20 text-center space-y-2">
             <List className="w-10 h-10 text-slate-300 mx-auto" />
             <p className="text-sm font-bold text-slate-500">
@@ -451,7 +489,7 @@ const IncomeExpenseReport = () => {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[980px]">
-                <thead className="bg-[#1C7D5A18] text-slate-800 text-[11px] uppercase font-black tracking-wider whitespace-nowrap">
+                <thead className="bg-[#f4f8f6] text-slate-700 text-[11px] uppercase font-black tracking-wider whitespace-nowrap">
                   <tr>
                     <th className="px-4 py-3.5"># / ভাউচার নং</th>
                     <th className="px-4 py-3.5">তারিখ</th>
@@ -464,11 +502,11 @@ const IncomeExpenseReport = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {paginatedRows.map((row, idx) => {
-                    const serial = (currentPage - 1) * ITEMS_PER_PAGE + idx + 1;
+                  {rows.map((row, idx) => {
+                    const serial = (pagination.page - 1) * pagination.limit + idx + 1;
                     const isInc = row.type === "Income";
                     return (
-                      <tr key={row._id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={row._id || row.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="text-[11px] font-bold text-slate-400">#{serial}</div>
                           <div className="text-xs font-mono font-bold text-slate-800">
@@ -524,7 +562,7 @@ const IncomeExpenseReport = () => {
                           <button
                             type="button"
                             onClick={() => openVoucher(row)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-[#1C7D5A] text-slate-700 hover:text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-[#1C7D5A] text-slate-700 hover:text-white rounded-[8px] text-xs font-bold transition-colors cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5" />
                             প্রিন্ট
@@ -534,18 +572,18 @@ const IncomeExpenseReport = () => {
                     );
                   })}
                 </tbody>
-                <tfoot className="bg-slate-50 border-t-2 border-slate-200 text-sm font-black">
+                <tfoot className="bg-[#f8faf9] border-t-2 border-slate-200 text-sm font-black">
                   <tr>
                     <td colSpan="6" className="px-4 py-3 text-right text-slate-700">
-                      মোট আয়: {formatBDT(stats.income)} | মোট ব্যয়: {formatBDT(stats.expense)} | নিট ব্যালেন্স:
+                      মোট আয়: {formatBDT(summary.income)} | মোট ব্যয়: {formatBDT(summary.expense)} | নিট ব্যালেন্স:
                     </td>
                     <td
                       className={`px-4 py-3 text-right whitespace-nowrap ${
-                        stats.balance >= 0 ? "text-[#1C7D5A]" : "text-rose-600"
+                        summary.balance >= 0 ? "text-[#1C7D5A]" : "text-rose-600"
                       }`}
                     >
-                      {stats.balance < 0 ? "-" : ""}
-                      {formatBDT(Math.abs(stats.balance))}
+                      {summary.balance < 0 ? "-" : ""}
+                      {formatBDT(Math.abs(summary.balance))}
                     </td>
                     <td></td>
                   </tr>
@@ -553,36 +591,19 @@ const IncomeExpenseReport = () => {
               </table>
             </div>
 
-            {totalPages > 1 && (
-              <div className="bg-slate-50/70 px-5 py-3.5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <p className="text-xs font-bold text-slate-500">
-                  মোট {filteredRows.length} টি রেকর্ডের মধ্যে{" "}
-                  {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{" "}
-                  {Math.min(currentPage * ITEMS_PER_PAGE, filteredRows.length)} দেখানো হচ্ছে
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="p-1.5 border border-slate-200 rounded-lg bg-white text-slate-600 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="px-3 text-xs font-bold text-slate-700">
-                    পৃষ্ঠা {currentPage} / {totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    className="p-1.5 border border-slate-200 rounded-lg bg-white text-slate-600 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
+            <ServerPagination
+              page={pagination.page}
+              limit={pagination.limit}
+              total={pagination.total}
+              totalPages={pagination.totalPages}
+              onPageChange={(nextPage) => setCurrentPage(nextPage)}
+              onLimitChange={(nextLimit) => {
+                setLimit(nextLimit);
+                setCurrentPage(1);
+              }}
+              limitOptions={[15, 30, 50]}
+              itemLabel="টি লেনদেন"
+            />
           </>
         )}
       </div>

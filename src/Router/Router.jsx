@@ -14,6 +14,7 @@ import SmsSettings from "../Pages/SuperAdmin/SmsSettings";
 import ReviewSettings from "../Pages/SuperAdmin/ReviewSettings";
 import AdditionalServicesSettings from "../Pages/SuperAdmin/AdditionalServicesSettings";
 import AdminDashboard from "../Pages/Admin/Dashboard";
+import ReportsCenterPage from "../Pages/Admin/ReportsCenterPage";
 import SmsPortal from "../Pages/Admin/SmsPortal";
 import Placeholder from "../Pages/Admin/Placeholder";
 import { adminNavigation } from "../navigation/adminNavigation";
@@ -120,7 +121,6 @@ import StudentAttendanceReport from "../Pages/Admin/StudentAttendanceReport";
 import StaffAttendanceReport from "../Pages/Admin/StaffAttendanceReport";
 import ExamAttendanceReport from "../Pages/Admin/ExamAttendanceReport";
 import SmsSettingsPage from "../Pages/Admin/Settings/SmsSettingsPage";
-import InstitutionProfilePage from "../Pages/Admin/Settings/InstitutionProfilePage";
 import SubscriptionPage from "../Pages/Admin/Settings/SubscriptionPage";
 import DonationEntry from "../Pages/Accounting/DonationEntry";
 import FeesManagementPage from "../Pages/Accounting/FeesManagementPage";
@@ -386,6 +386,9 @@ const flattenRoutes = (navItems) => {
       }
 
       // Reports
+      if (item.path === "/admin/reports") {
+        element = <ReportsCenterPage />;
+      }
       if (item.path?.startsWith("/admin/reports/student")) {
         element = <StudentReports />;
       }
@@ -441,9 +444,6 @@ const flattenRoutes = (navItems) => {
       }
       if (item.path === "/admin/settings/sms") {
         element = <SmsSettingsPage />;
-      }
-      if (item.path === "/admin/settings/profile") {
-        element = <InstitutionProfilePage />;
       }
       if (item.path === "/admin/settings/subscription") {
         element = <SubscriptionPage />;

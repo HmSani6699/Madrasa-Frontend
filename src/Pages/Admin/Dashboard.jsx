@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
   Bell,
@@ -54,8 +54,8 @@ const QUICK_ACTIONS = [
     iconWrap: "bg-[#EAB33C] text-[#123628]",
   },
   {
-    label: "প্রতিষ্ঠান সেটিংস",
-    to: "/admin/settings/profile",
+    label: "মাদ্রাসা ওয়েবসাইট",
+    to: "/admin/frontend",
     icon: Settings,
     iconWrap: "bg-[#123628] text-[#EAB33C]",
   },
@@ -68,31 +68,132 @@ const AdminDashboard = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [data, setData] = useState(null);
+  const [sectionLoading, setSectionLoading] = useState({});
+
+  const mainAbortRef = useRef(null);
+  const sectionAbortsRef = useRef(new Map());
 
   // Authoritative billing banner computed strictly on Backend API (zero frontend date math)
   const billingBanner = currentMadrasa?.billingBanner || null;
 
+  const isCanceledError = (err) =>
+    err?.name === "CanceledError" || err?.code === "ERR_CANCELED" || err?.name === "AbortError";
+
   const fetchDashboard = useCallback(
     async (isManualRefresh = false) => {
+      if (mainAbortRef.current) {
+        mainAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      mainAbortRef.current = controller;
+
       try {
         if (isManualRefresh) setRefreshing(true);
         else setLoading(true);
         setErrorMsg("");
 
-        const res = await portalService.getMohtamimDashboard({ year: selectedYear });
-        if (res?.success) {
+        const res = await portalService.getMohtamimDashboard(
+          { year: selectedYear },
+          { signal: controller.signal }
+        );
+        if (controller.signal.aborted) return;
+
+        if (res?.success && res?.data) {
           setData(res.data);
         } else {
           setErrorMsg(res?.message || "ড্যাশবোর্ড তথ্য লোড করা যায়নি");
         }
       } catch (err) {
+        if (isCanceledError(err) || controller.signal.aborted) return;
         console.error("Failed to fetch Mohtamim dashboard:", err);
         setErrorMsg(
           err?.response?.data?.message || "ড্যাশবোর্ড তথ্য লোড করতে সমস্যা হয়েছে"
         );
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [selectedYear]
+  );
+
+  // Server-side per-section pagination handler (zero full-dashboard reload or flicker)
+  const handleSectionPageChange = useCallback(
+    async (section, nextPage) => {
+      const safePage = Math.max(1, Number(nextPage || 1));
+      const existingAbort = sectionAbortsRef.current.get(section);
+      if (existingAbort) existingAbort.abort();
+
+      const controller = new AbortController();
+      sectionAbortsRef.current.set(section, controller);
+
+      setSectionLoading((prev) => ({ ...prev, [section]: true }));
+      try {
+        const res = await portalService.getMohtamimDashboardSection(
+          section,
+          { page: safePage, year: selectedYear },
+          { signal: controller.signal }
+        );
+        if (controller.signal.aborted) return;
+
+        if (res?.success && res?.data) {
+          const { items, pagination: nextPagination, meta: secMeta } = res.data;
+          setData((prev) => {
+            if (!prev) return prev;
+            const next = {
+              ...prev,
+              pagination: {
+                ...(prev.pagination || {}),
+                [section]: nextPagination,
+              },
+            };
+
+            if (section === "accounts") {
+              next.financial = { ...(prev.financial || {}), accounts: items };
+            } else if (section === "classFeeCollection") {
+              next.financial = {
+                ...(prev.financial || {}),
+                classFeeCollection: items,
+                ...(secMeta?.totalClassFeeCollected !== undefined
+                  ? { totalClassFeeCollected: secMeta.totalClassFeeCollected }
+                  : {}),
+              };
+            } else if (section === "classAttendance") {
+              next.academic = { ...(prev.academic || {}), classAttendance: items };
+            } else if (section === "topDues") {
+              next.duesAnalytics = {
+                ...(prev.duesAnalytics || {}),
+                topDues: items,
+                ...(secMeta?.maxTopDue !== undefined
+                  ? { maxTopDue: secMeta.maxTopDue }
+                  : {}),
+              };
+            } else if (
+              [
+                "recentAdmissions",
+                "recentPayments",
+                "upcomingExams",
+                "notices",
+                "recentLogs",
+              ].includes(section)
+            ) {
+              next.activity = { ...(prev.activity || {}), [section]: items };
+            }
+            return next;
+          });
+        }
+      } catch (err) {
+        if (isCanceledError(err) || controller.signal.aborted) return;
+        console.error(`Failed to paginate dashboard section "${section}":`, err);
+        setErrorMsg(
+          err?.response?.data?.message || "তালিকার পরবর্তী পৃষ্ঠা লোড করতে সমস্যা হয়েছে"
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setSectionLoading((prev) => ({ ...prev, [section]: false }));
+        }
       }
     },
     [selectedYear]
@@ -100,17 +201,19 @@ const AdminDashboard = () => {
 
   useEffect(() => {
     fetchDashboard(false);
+    const sectionAborts = sectionAbortsRef.current;
+    return () => {
+      if (mainAbortRef.current) mainAbortRef.current.abort();
+      sectionAborts.forEach((ctrl) => ctrl.abort());
+      sectionAborts.clear();
+    };
   }, [fetchDashboard]);
 
   const hero = data?.hero || {};
   const meta = data?.meta || {};
+  const pagination = data?.pagination || {};
   const displayName = user?.name || "মুহতামিম / প্রিন্সিপাল সাহেব";
-  const todayLabel = new Date().toLocaleDateString("bn-BD", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const todayLabel = meta.todayLabelBn || "আজকের তথ্য";
 
   return (
     <div className="space-y-6 pb-10 animate-in fade-in duration-500">
@@ -351,6 +454,9 @@ const AdminDashboard = () => {
       {/* Section 1: Financial Overview */}
       <FinancialSection
         financial={data?.financial}
+        pagination={pagination}
+        sectionLoading={sectionLoading}
+        onSectionPageChange={handleSectionPageChange}
         selectedYear={selectedYear}
         availableYears={meta.availableYears}
         onYearChange={(yr) => setSelectedYear(yr)}
@@ -358,12 +464,21 @@ const AdminDashboard = () => {
       />
 
       {/* Section 2: Students & Attendance */}
-      <AcademicSection academic={data?.academic} loading={loading} />
+      <AcademicSection
+        academic={data?.academic}
+        pagination={pagination}
+        sectionLoading={sectionLoading}
+        onSectionPageChange={handleSectionPageChange}
+        loading={loading}
+      />
 
       {/* Section 3 & 4: Dues Analytics & Recent Activity */}
       <DuesAndActivitySection
         duesAnalytics={data?.duesAnalytics}
         activity={data?.activity}
+        pagination={pagination}
+        sectionLoading={sectionLoading}
+        onSectionPageChange={handleSectionPageChange}
         selectedYear={selectedYear}
         loading={loading}
       />

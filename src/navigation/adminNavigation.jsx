@@ -65,6 +65,40 @@ export const adminNavigation = [
     icon: GraduationCap,
   },
   {
+    name: "Attendance",
+    path: "/admin/attendance",
+    icon: CalendarCheck,
+  },
+  {
+    name: "Homework",
+    path: "/admin/homework",
+    icon: BookOpen,
+  },
+  {
+    name: "Fees & Tuition",
+    path: "/admin/accounting/fees",
+    icon: Wallet,
+  },
+  {
+    name: "Academic",
+    icon: School,
+    children: [
+      { name: "Class & Subject", path: "/admin/academic/classes", icon: LayoutGrid },
+      { name: "Class & Teacher Routine", path: "/admin/academic/routine", icon: Clock },
+      { name: "Class Syllabus", path: "/admin/academic/syllabus", icon: ClipboardList },
+    ],
+  },
+  {
+    name: "Examination & Results",
+    path: "/admin/exam",
+    icon: GraduationCap,
+  },
+  {
+    name: "Hifz Tothyo Khata",
+    path: "/admin/hifz",
+    icon: BookMarked,
+  },
+  {
     name: "Parents",
     path: "/admin/parents/list",
     icon: Contact,
@@ -80,40 +114,6 @@ export const adminNavigation = [
     icon: Banknote,
   },
   {
-    name: "Attendance",
-    path: "/admin/attendance",
-    icon: CalendarCheck,
-  },
-  {
-    name: "Academic",
-    icon: School,
-    children: [
-      { name: "Class & Subject", path: "/admin/academic/classes", icon: LayoutGrid },
-      { name: "Class & Teacher Routine", path: "/admin/academic/routine", icon: Clock },
-      { name: "Class Syllabus", path: "/admin/academic/syllabus", icon: ClipboardList },
-    ],
-  },
-  {
-    name: "Homework",
-    path: "/admin/homework",
-    icon: BookOpen,
-  },
-  {
-    name: "Examination & Results",
-    path: "/admin/exam",
-    icon: GraduationCap,
-  },
-  {
-    name: "Hifz Tothyo Khata",
-    path: "/admin/hifz",
-    icon: BookMarked,
-  },
-  {
-    name: "Fees & Tuition",
-    path: "/admin/accounting/fees",
-    icon: Wallet,
-  },
-  {
     name: "Income & Expense",
     path: "/admin/accounting/income-expense",
     icon: ArrowLeftRight,
@@ -122,21 +122,6 @@ export const adminNavigation = [
     name: "Donations",
     path: "/admin/accounting/donations",
     icon: HeartHandshake,
-  },
-  {
-    name: "Card Management",
-    path: "/admin/card",
-    icon: CreditCard,
-  },
-  {
-    name: "Certificate Management",
-    path: "/admin/certificate",
-    icon: Award,
-  },
-  {
-    name: "Events & Notices",
-    icon: CalendarDays,
-    path: "/admin/events",
   },
   {
     name: "Boarding Management",
@@ -149,6 +134,26 @@ export const adminNavigation = [
     path: "/admin/transport",
   },
   {
+    name: "Card Management",
+    path: "/admin/card",
+    icon: CreditCard,
+  },
+  {
+    name: "Certificate Management",
+    path: "/admin/certificate",
+    icon: Award,
+  },
+  {
+    name: "Reports",
+    path: "/admin/reports",
+    icon: FileBarChart,
+  },
+  {
+    name: "Events & Notices",
+    icon: CalendarDays,
+    path: "/admin/events",
+  },
+  {
     name: "SMS",
     icon: MessageSquare,
     path: "/admin/sms-portal",
@@ -159,8 +164,8 @@ export const adminNavigation = [
     path: "/admin/library",
   },
   {
-    name: "Frontend",
-    icon: LayoutTemplate,
+    name: "Madrasa Website",
+    icon: Globe,
     path: "/admin/frontend",
   },
   {
@@ -168,7 +173,6 @@ export const adminNavigation = [
     icon: Settings,
     children: [
       { name: "SMS Setup", path: "/admin/settings/sms", icon: MessageSquare },
-      { name: "Institution Profile", path: "/admin/settings/profile", icon: Building2 },
       { name: "SaaS Subscription", path: "/admin/settings/subscription", icon: ShieldCheck },
     ],
   },

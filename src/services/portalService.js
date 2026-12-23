@@ -12,13 +12,37 @@ const portalService = {
     return response.data;
   },
 
-  getMohtamimDashboard: async (params = {}) => {
-    const response = await axiosInstance.get(endpoints.mohtamim.dashboard, { params });
+  getMohtamimDashboard: async (params = {}, config = {}) => {
+    const response = await axiosInstance.get(endpoints.mohtamim.dashboard, {
+      ...config,
+      params,
+    });
+    return response.data;
+  },
+
+  getMohtamimDashboardSection: async (section, params = {}, config = {}) => {
+    const response = await axiosInstance.get(
+      endpoints.mohtamim.dashboardSection(section),
+      {
+        ...config,
+        params,
+      }
+    );
     return response.data;
   },
 
   getMySubscription: async (params = {}) => {
     const response = await axiosInstance.get(endpoints.mohtamim.subscription, { params });
+    return response.data;
+  },
+
+  createSubscriptionRequest: async (requestData) => {
+    const response = await axiosInstance.post(endpoints.mohtamim.subscriptionRequests, requestData);
+    return response.data;
+  },
+
+  cancelSubscriptionRequest: async (id) => {
+    const response = await axiosInstance.delete(endpoints.mohtamim.cancelSubscriptionRequest(id));
     return response.data;
   },
 

@@ -412,8 +412,8 @@ const ADMIN_PANEL_MENUS = [
         defaultDesc: "লাইব্রেরির কিতাবের তালিকা সংরক্ষণ ও ইস্যু-ফেরতের রেকর্ড।"
       },
       {
-        subMenu: "ফ্রন্টএন্ড ম্যানেজার",
-        subMenuEn: "Frontend",
+        subMenu: "মাদ্রাসা ওয়েবসাইট",
+        subMenuEn: "Madrasa Website",
         path: "/admin/frontend",
         key: "frontend-manager",
         defaultTitle: "মাদ্রাসার পাবলিক ওয়েবসাইট ও নোটিশ বোর্ড নিয়ন্ত্রণ",

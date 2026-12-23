@@ -20,10 +20,21 @@ import {
   CalendarCheck,
   PieChart as PieChartIcon,
 } from "lucide-react";
-import { SectionHeading, KpiCard, ChartTooltip } from "./DashboardHelpers";
+import {
+  SectionHeading,
+  KpiCard,
+  ChartTooltip,
+  DashboardPagination,
+} from "./DashboardHelpers";
 import { formatBnNumber } from "./formatters";
 
-const AcademicSection = ({ academic = {}, loading = false }) => {
+const AcademicSection = ({
+  academic = {},
+  pagination = {},
+  sectionLoading = {},
+  onSectionPageChange,
+  loading = false,
+}) => {
   const [ratioMode, setRatioMode] = useState("gender"); // "gender" | "residential"
 
   const kpis = academic.kpis || {};
@@ -159,7 +170,11 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
               কোনো শ্রেণি বা শিক্ষার্থী পাওয়া যায়নি
             </div>
           ) : (
-            <div className="h-60 w-full">
+            <div
+              className={`h-60 w-full transition-opacity ${
+                sectionLoading.classAttendance ? "opacity-60" : "opacity-100"
+              }`}
+            >
               <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <BarChart data={classAttendance} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" strokeOpacity={0.6} />
@@ -202,6 +217,13 @@ const AcademicSection = ({ academic = {}, loading = false }) => {
               </ResponsiveContainer>
             </div>
           )}
+          <DashboardPagination
+            pagination={pagination.classAttendance}
+            loading={Boolean(sectionLoading.classAttendance)}
+            onPageChange={(nextPage) =>
+              onSectionPageChange?.("classAttendance", nextPage)
+            }
+          />
         </div>
 
         {/* Right: Student Ratio Donut */}

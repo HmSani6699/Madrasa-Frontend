@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   HeartHandshake,
   Search,
@@ -6,8 +6,6 @@ import {
   Download,
   FilterX,
   Loader2,
-  ChevronLeft,
-  ChevronRight,
   Users,
   Receipt,
   TrendingUp,
@@ -19,6 +17,8 @@ import { toast } from "react-hot-toast";
 import accountantService from "../../services/accountantService";
 import { useAuth } from "../../context/AuthContext";
 import Voucher from "../../components/Voucher";
+import ServerPagination from "../../components/ServerPagination";
+import { useDebouncedValue } from "../../utils/admissionHelpers";
 import {
   exportToCSV,
   printHtmlReport,
@@ -26,24 +26,40 @@ import {
   MONTH_OPTIONS,
 } from "../../utils/reportExport";
 
-const ITEMS_PER_PAGE = 15;
+const DEFAULT_LIMIT = 15;
+const isCanceled = (err) =>
+  err?.name === "CanceledError" || err?.code === "ERR_CANCELED" || err?.name === "AbortError";
 
 const DonationReport = () => {
   const { t } = useTranslation();
   const { currentMadrasa } = useAuth();
   const [rows, setRows] = useState([]);
   const [fundTypes, setFundTypes] = useState([]);
+  const [summary, setSummary] = useState({
+    totalAmount: 0,
+    count: 0,
+    uniqueDonors: 0,
+  });
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: DEFAULT_LIMIT,
+    total: 0,
+    totalPages: 1,
+  });
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
   const [selectedFundType, setSelectedFundType] = useState("all");
   const [selectedPaymentMode, setSelectedPaymentMode] = useState("all");
   const [selectedMonth, setSelectedMonth] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-
+  const [limit, setLimit] = useState(DEFAULT_LIMIT);
   const [selectedVoucher, setSelectedVoucher] = useState(null);
+  const abortRef = useRef(null);
 
   const getFundLabel = useCallback(
     (type) => {
@@ -59,61 +75,62 @@ const DonationReport = () => {
     [t]
   );
 
+  const buildFilterParams = useCallback(
+    (overrides = {}) => ({
+      type: selectedFundType,
+      payment_mode: selectedPaymentMode,
+      month: selectedMonth,
+      start_date: startDate,
+      end_date: endDate,
+      ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+      ...overrides,
+    }),
+    [selectedFundType, selectedPaymentMode, selectedMonth, startDate, endDate, debouncedSearch]
+  );
+
   const fetchReport = useCallback(async () => {
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     try {
-      const res = await accountantService.getDonationReport({
-        type: selectedFundType,
-        payment_mode: selectedPaymentMode,
-        month: selectedMonth,
-        start_date: startDate,
-        end_date: endDate,
-      });
+      const res = await accountantService.getDonationReport(
+        buildFilterParams({ page: currentPage, limit }),
+        { signal: controller.signal }
+      );
+      if (controller.signal.aborted) return;
+
       if (res?.success) {
-        setRows(res.data || []);
-        setFundTypes(res.fundTypes || []);
+        setRows(Array.isArray(res.data) ? res.data : []);
+        setFundTypes(Array.isArray(res.fundTypes) ? res.fundTypes : []);
+        setSummary(res.summary || { totalAmount: 0, count: 0, uniqueDonors: 0 });
+        setPagination(
+          res.pagination || { page: currentPage, limit, total: 0, totalPages: 1 }
+        );
+      } else {
+        toast.error(res?.message || "অনুদান রিপোর্ট লোড করা যায়নি");
       }
     } catch (err) {
+      if (isCanceled(err) || controller.signal.aborted) return;
       console.error("Donation Report Error:", err);
       toast.error(err?.response?.data?.message || "অনুদান রিপোর্ট লোড করতে সমস্যা হয়েছে");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [selectedFundType, selectedPaymentMode, selectedMonth, startDate, endDate]);
+  }, [buildFilterParams, currentPage, limit]);
 
   useEffect(() => {
     fetchReport();
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, [fetchReport]);
 
-  const filteredRows = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        (r.donorName || "").toLowerCase().includes(q) ||
-        (r.receiptNo || "").toLowerCase().includes(q) ||
-        (r.phone || "").toLowerCase().includes(q) ||
-        (r.remarks || "").toLowerCase().includes(q)
-    );
-  }, [rows, searchTerm]);
-
-  useEffect(() => {
+  const handleFilterChange = (setter) => (value) => {
+    setter(value);
     setCurrentPage(1);
-  }, [searchTerm, selectedFundType, selectedPaymentMode, selectedMonth, startDate, endDate]);
-
-  const totals = useMemo(() => {
-    const totalAmount = filteredRows.reduce((s, r) => s + Number(r.amount || 0), 0);
-    const uniqueDonors = new Set(
-      filteredRows.map((r) => (r.donorName || "").trim().toLowerCase()).filter(Boolean)
-    ).size;
-    return { totalAmount, count: filteredRows.length, uniqueDonors };
-  }, [filteredRows]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / ITEMS_PER_PAGE));
-  const paginatedRows = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredRows.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredRows, currentPage]);
+  };
 
   const hasActiveFilters =
     searchTerm ||
@@ -130,6 +147,7 @@ const DonationReport = () => {
     setSelectedMonth("all");
     setStartDate("");
     setEndDate("");
+    setCurrentPage(1);
   };
 
   const openReceipt = (row) => {
@@ -151,9 +169,29 @@ const DonationReport = () => {
     });
   };
 
-  const handleExportCSV = () => {
-    if (filteredRows.length === 0) {
-      toast.error("ডাউনলোড করার মতো কোনো তথ্য নেই");
+  const fetchAllForExport = async () => {
+    setExporting(true);
+    try {
+      const res = await accountantService.getDonationReport(
+        buildFilterParams({ export: "all" })
+      );
+      if (res?.success && Array.isArray(res.data)) {
+        return { rows: res.data, summary: res.summary || summary };
+      }
+      toast.error("এক্সপোর্ট ডাটা লোড করা যায়নি");
+      return null;
+    } catch {
+      toast.error("এক্সপোর্ট করতে সমস্যা হয়েছে");
+      return null;
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportCSV = async () => {
+    const result = await fetchAllForExport();
+    if (!result || result.rows.length === 0) {
+      if (result) toast.error("ডাউনলোড করার মতো কোনো তথ্য নেই");
       return;
     }
     const headers = [
@@ -168,7 +206,7 @@ const DonationReport = () => {
       "পরিমাণ (৳)",
       "মন্তব্য",
     ];
-    const dataRows = filteredRows.map((r, i) => [
+    const dataRows = result.rows.map((r, i) => [
       i + 1,
       r.receiptNo,
       r.date,
@@ -184,57 +222,56 @@ const DonationReport = () => {
       "",
       "",
       "",
-      `মোট (${totals.count} টি)`,
+      `মোট (${result.summary.count} টি)`,
       "",
       "",
       "",
       "",
-      totals.totalAmount,
+      result.summary.totalAmount,
       "",
     ];
     exportToCSV({ filename: "donation-report", headers, rows: dataRows, totalRow });
   };
 
-  const handlePrint = () => {
-    if (filteredRows.length === 0) {
-      toast.error("প্রিন্ট করার মতো কোনো তথ্য নেই");
+  const handlePrint = async () => {
+    const result = await fetchAllForExport();
+    if (!result || result.rows.length === 0) {
+      if (result) toast.error("প্রিন্ট করার মতো কোনো তথ্য নেই");
       return;
     }
     printHtmlReport({
       title: "অনুদান রিপোর্ট (Donation Report)",
-      subtitle: `মোট রসিদ: ${totals.count} টি`,
+      subtitle: `মোট অনুদান: ${result.summary.count} টি | মোট দাতা: ${result.summary.uniqueDonors} জন`,
       madrasaName: currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা",
       madrasaAddress: currentMadrasa?.address || "",
       summaryItems: [
-        { label: "মোট অনুদান", value: formatBDT(totals.totalAmount) },
-        { label: "মোট রসিদ", value: `${totals.count} টি` },
-        { label: "দাতার সংখ্যা", value: `${totals.uniqueDonors} জন` },
+        { label: "মোট অনুদান", value: formatBDT(result.summary.totalAmount) },
+        { label: "মোট রসিদ", value: `${result.summary.count} টি` },
+        { label: "স্বতন্ত্র দাতা", value: `${result.summary.uniqueDonors} জন` },
       ],
       columns: [
         { label: "ক্রম", align: "center" },
         { label: "রসিদ নং" },
         { label: "তারিখ" },
-        { label: "দাতার নাম ও ফোন" },
+        { label: "দাতার নাম" },
         { label: "ফান্ড" },
         { label: "মাধ্যম", align: "center" },
         { label: "পরিমাণ", align: "right" },
-        { label: "মন্তব্য" },
       ],
-      rows: filteredRows.map((r, i) => [
+      rows: result.rows.map((r, i) => [
         i + 1,
         r.receiptNo,
         r.date,
-        r.phone ? `${r.donorName} (${r.phone})` : r.donorName,
+        r.donorName,
         getFundLabel(r.type),
         r.paymentMode,
         formatBDT(r.amount),
-        r.remarks || "-",
       ]),
     });
   };
 
   return (
-    <div className="space-y-6 pb-16 animate-in fade-in duration-500">
+    <div className="space-y-6 pb-10 animate-in fade-in duration-300">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -243,58 +280,60 @@ const DonationReport = () => {
             অনুদান রিপোর্ট (Donation Report)
           </h1>
           <p className="text-sm text-slate-500 font-semibold mt-1">
-            সাধারণ তহবিল, যাকাত, সদকা, লিল্লাহ ও অন্যান্য অনুদানের বিস্তারিত বিবরণী
+            দাতাভিত্তিক যাকাত, সদকা, লিল্লাহ ও সাধারণ অনুদানের বিস্তারিত হিসাব
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            disabled={exporting || summary.count === 0}
             onClick={handlePrint}
-            className="px-4 py-2 bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 rounded-lg font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
+            className="px-4 py-2 bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 rounded-[8px] font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors disabled:opacity-50"
           >
             <Printer className="w-4 h-4 text-[#1C7D5A]" />
             রিপোর্ট প্রিন্ট
           </button>
           <button
             type="button"
+            disabled={exporting || summary.count === 0}
             onClick={handleExportCSV}
-            className="px-4 py-2 bg-[#1C7D5A] hover:bg-[#123628] text-white rounded-lg font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
+            className="px-4 py-2 bg-[#1C7D5A] hover:bg-[#123628] text-white rounded-[8px] font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors disabled:opacity-50"
           >
-            <Download className="w-4 h-4" />
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             CSV ডাউনলোড
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI Cards (Server-Aggregated) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">মোট অনুদান সংগ্রহ</p>
             <p className="text-2xl font-black text-[#1C7D5A] mt-1">
-              {formatBDT(totals.totalAmount)}
+              {formatBDT(summary.totalAmount)}
             </p>
           </div>
-          <div className="w-11 h-11 bg-emerald-50 text-[#1C7D5A] rounded-xl flex items-center justify-center">
+          <div className="w-11 h-11 bg-[#e8f5f0] text-[#1C7D5A] rounded-xl flex items-center justify-center">
             <TrendingUp className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400">মোট রসিদ সংখ্যা</p>
-            <p className="text-2xl font-black text-slate-800 mt-1">{totals.count} টি</p>
+            <p className="text-xs font-bold text-slate-400">মোট অনুদান রসিদ</p>
+            <p className="text-2xl font-black text-slate-800 mt-1">{summary.count} টি</p>
           </div>
           <div className="w-11 h-11 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center">
             <Receipt className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400">মোট দাতা</p>
-            <p className="text-2xl font-black text-slate-800 mt-1">{totals.uniqueDonors} জন</p>
+            <p className="text-xs font-bold text-slate-400">স্বতন্ত্র দাতা</p>
+            <p className="text-2xl font-black text-amber-600 mt-1">{summary.uniqueDonors} জন</p>
           </div>
           <div className="w-11 h-11 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center">
             <Users className="w-5 h-5" />
@@ -302,23 +341,23 @@ const DonationReport = () => {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
+      {/* Filters (100% Server-Side) */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-center">
         <div className="relative lg:col-span-2">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="দাতার নাম, ফোন, রসিদ নং..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-800 outline-none focus:border-[#1C7D5A]"
+            onChange={(e) => handleFilterChange(setSearchTerm)(e.target.value)}
+            placeholder="দাতার নাম, রসিদ নং, ফোন..."
+            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-[8px] text-sm font-medium text-slate-800 outline-none focus:border-[#1C7D5A] focus:bg-white"
           />
         </div>
 
         <select
           value={selectedFundType}
-          onChange={(e) => setSelectedFundType(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedFundType)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           <option value="all">সকল ফান্ড</option>
           {fundTypes.map((ft) => (
@@ -330,20 +369,20 @@ const DonationReport = () => {
 
         <select
           value={selectedPaymentMode}
-          onChange={(e) => setSelectedPaymentMode(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedPaymentMode)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           <option value="all">সকল মাধ্যম</option>
           <option value="Cash">Cash</option>
-          <option value="Bkash">bKash</option>
+          <option value="bKash">bKash</option>
           <option value="Nagad">Nagad</option>
           <option value="Bank">Bank</option>
         </select>
 
         <select
           value={selectedMonth}
-          onChange={(e) => setSelectedMonth(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedMonth)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           {MONTH_OPTIONS.map((m) => (
             <option key={m.value} value={m.value === "all" ? "all" : m.num}>
@@ -352,20 +391,25 @@ const DonationReport = () => {
           ))}
         </select>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 lg:col-span-2">
           <input
             type="date"
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
-            title="শুরুর তারিখ"
+            onChange={(e) => handleFilterChange(setStartDate)(e.target.value)}
+            className="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-[8px] text-xs font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          />
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => handleFilterChange(setEndDate)(e.target.value)}
+            className="w-full px-2.5 py-2 bg-white border border-slate-200 rounded-[8px] text-xs font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
           />
           {hasActiveFilters && (
             <button
               type="button"
               onClick={resetFilters}
               title="রিসেট"
-              className="p-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-lg border border-slate-200 cursor-pointer shrink-0"
+              className="p-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-[8px] border border-slate-200 cursor-pointer shrink-0"
             >
               <FilterX className="w-4 h-4" />
             </button>
@@ -374,24 +418,24 @@ const DonationReport = () => {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center">
             <Loader2 className="w-8 h-8 animate-spin text-[#1C7D5A] mb-3" />
             <p className="text-sm font-bold text-slate-500">তথ্য লোড হচ্ছে...</p>
           </div>
-        ) : filteredRows.length === 0 ? (
+        ) : rows.length === 0 ? (
           <div className="py-20 text-center space-y-2">
             <HeartHandshake className="w-10 h-10 text-slate-300 mx-auto" />
             <p className="text-sm font-bold text-slate-500">
-              বর্তমান ফিল্টারে কোনো অনুদানের রেকর্ড পাওয়া যায়নি
+              বর্তমান ফিল্টারে কোনো অনুদানের তথ্য পাওয়া যায়নি
             </p>
           </div>
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[920px]">
-                <thead className="bg-[#1C7D5A18] text-slate-800 text-[11px] uppercase font-black tracking-wider whitespace-nowrap">
+              <table className="w-full text-left border-collapse min-w-[950px]">
+                <thead className="bg-[#f4f8f6] text-slate-700 text-[11px] uppercase font-black tracking-wider whitespace-nowrap">
                   <tr>
                     <th className="px-4 py-3.5"># / রসিদ নং</th>
                     <th className="px-4 py-3.5">তারিখ</th>
@@ -404,10 +448,10 @@ const DonationReport = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {paginatedRows.map((row, idx) => {
-                    const serial = (currentPage - 1) * ITEMS_PER_PAGE + idx + 1;
+                  {rows.map((row, idx) => {
+                    const serial = (pagination.page - 1) * pagination.limit + idx + 1;
                     return (
-                      <tr key={row._id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={row._id || row.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="text-[11px] font-bold text-slate-400">#{serial}</div>
                           <div className="text-xs font-mono font-bold text-slate-800">
@@ -454,7 +498,7 @@ const DonationReport = () => {
                           <button
                             type="button"
                             onClick={() => openReceipt(row)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-[#1C7D5A] text-slate-700 hover:text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-[#1C7D5A] text-slate-700 hover:text-white rounded-[8px] text-xs font-bold transition-colors cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5" />
                             রসিদ
@@ -464,13 +508,13 @@ const DonationReport = () => {
                     );
                   })}
                 </tbody>
-                <tfoot className="bg-slate-50 border-t-2 border-slate-200 text-sm font-black">
+                <tfoot className="bg-[#f8faf9] border-t-2 border-slate-200 text-sm font-black">
                   <tr>
                     <td colSpan="6" className="px-4 py-3 text-right text-slate-700">
-                      মোট ({totals.count} টি অনুদান):
+                      মোট ({summary.count} টি অনুদান):
                     </td>
                     <td className="px-4 py-3 text-right text-[#1C7D5A] whitespace-nowrap">
-                      {formatBDT(totals.totalAmount)}
+                      {formatBDT(summary.totalAmount)}
                     </td>
                     <td></td>
                   </tr>
@@ -478,36 +522,19 @@ const DonationReport = () => {
               </table>
             </div>
 
-            {totalPages > 1 && (
-              <div className="bg-slate-50/70 px-5 py-3.5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <p className="text-xs font-bold text-slate-500">
-                  মোট {filteredRows.length} টি রেকর্ডের মধ্যে{" "}
-                  {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{" "}
-                  {Math.min(currentPage * ITEMS_PER_PAGE, filteredRows.length)} দেখানো হচ্ছে
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="p-1.5 border border-slate-200 rounded-lg bg-white text-slate-600 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="px-3 text-xs font-bold text-slate-700">
-                    পৃষ্ঠা {currentPage} / {totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    className="p-1.5 border border-slate-200 rounded-lg bg-white text-slate-600 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
+            <ServerPagination
+              page={pagination.page}
+              limit={pagination.limit}
+              total={pagination.total}
+              totalPages={pagination.totalPages}
+              onPageChange={(nextPage) => setCurrentPage(nextPage)}
+              onLimitChange={(nextLimit) => {
+                setLimit(nextLimit);
+                setCurrentPage(1);
+              }}
+              limitOptions={[15, 30, 50]}
+              itemLabel="টি অনুদান"
+            />
           </>
         )}
       </div>

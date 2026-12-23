@@ -71,9 +71,32 @@ const HifzSubPageShell = ({
   onRefresh,
   refreshing = false,
   actions = null,
+  embedded = false,
   children,
 }) => {
   const navigate = useNavigate();
+
+  if (embedded) {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-end gap-2 bg-gradient-to-r from-[#0e3f2d] via-[#176448] to-[#1C7D5A] px-4 py-3 rounded-xl">
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={refreshing}
+              className="px-3.5 py-2 rounded-[8px] bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+              রিফ্রেশ
+            </button>
+          )}
+          {actions}
+        </div>
+        <div>{children}</div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5 pb-8 animate-in fade-in duration-300">

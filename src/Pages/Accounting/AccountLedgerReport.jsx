@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Landmark,
   Search,
@@ -6,8 +6,6 @@ import {
   Download,
   FilterX,
   Loader2,
-  ChevronLeft,
-  ChevronRight,
   Wallet,
   ArrowUpRight,
   ArrowDownRight,
@@ -15,9 +13,13 @@ import {
 import { toast } from "react-hot-toast";
 import accountantService from "../../services/accountantService";
 import { useAuth } from "../../context/AuthContext";
+import ServerPagination from "../../components/ServerPagination";
+import { useDebouncedValue } from "../../utils/admissionHelpers";
 import { exportToCSV, printHtmlReport, formatBDT } from "../../utils/reportExport";
 
-const ITEMS_PER_PAGE = 15;
+const DEFAULT_LIMIT = 15;
+const isCanceled = (err) =>
+  err?.name === "CanceledError" || err?.code === "ERR_CANCELED" || err?.name === "AbortError";
 
 const AccountLedgerReport = () => {
   const { currentMadrasa } = useAuth();
@@ -29,27 +31,53 @@ const AccountLedgerReport = () => {
     totalOutflow: 0,
     accountCount: 0,
   });
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: DEFAULT_LIMIT,
+    total: 0,
+    totalPages: 1,
+  });
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
 
   const [selectedAccount, setSelectedAccount] = useState("all");
   const [selectedType, setSelectedType] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
   const [currentPage, setCurrentPage] = useState(1);
+  const [limit, setLimit] = useState(DEFAULT_LIMIT);
+  const abortRef = useRef(null);
+
+  const buildFilterParams = useCallback(
+    (overrides = {}) => ({
+      account_id: selectedAccount,
+      type: selectedType,
+      start_date: startDate,
+      end_date: endDate,
+      ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+      ...overrides,
+    }),
+    [selectedAccount, selectedType, startDate, endDate, debouncedSearch]
+  );
 
   const fetchReport = useCallback(async () => {
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     try {
-      const res = await accountantService.getAccountsLedgerReport({
-        account_id: selectedAccount,
-        type: selectedType,
-        start_date: startDate,
-        end_date: endDate,
-      });
+      const res = await accountantService.getAccountsLedgerReport(
+        buildFilterParams({ page: currentPage, limit }),
+        { signal: controller.signal }
+      );
+      if (controller.signal.aborted) return;
+
       if (res?.success) {
-        setAccounts(res.accounts || []);
-        setTransactions(res.transactions || []);
+        setAccounts(Array.isArray(res.accounts) ? res.accounts : []);
+        setTransactions(Array.isArray(res.transactions) ? res.transactions : []);
         setSummary(
           res.summary || {
             totalBalance: 0,
@@ -58,40 +86,32 @@ const AccountLedgerReport = () => {
             accountCount: 0,
           }
         );
+        setPagination(
+          res.pagination || { page: currentPage, limit, total: 0, totalPages: 1 }
+        );
+      } else {
+        toast.error(res?.message || "অ্যাকাউন্ট রিপোর্ট লোড করা যায়নি");
       }
     } catch (err) {
+      if (isCanceled(err) || controller.signal.aborted) return;
       console.error("Accounts Ledger Error:", err);
       toast.error(err?.response?.data?.message || "অ্যাকাউন্ট রিপোর্ট লোড করতে সমস্যা হয়েছে");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [selectedAccount, selectedType, startDate, endDate]);
+  }, [buildFilterParams, currentPage, limit]);
 
   useEffect(() => {
     fetchReport();
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, [fetchReport]);
 
-  const filteredTransactions = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return transactions;
-    return transactions.filter(
-      (tx) =>
-        (tx.description || "").toLowerCase().includes(q) ||
-        (tx.receipt_no || "").toLowerCase().includes(q) ||
-        (tx.category || "").toLowerCase().includes(q) ||
-        (tx.account_name || "").toLowerCase().includes(q)
-    );
-  }, [transactions, searchTerm]);
-
-  useEffect(() => {
+  const handleFilterChange = (setter) => (value) => {
+    setter(value);
     setCurrentPage(1);
-  }, [selectedAccount, selectedType, startDate, endDate, searchTerm]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / ITEMS_PER_PAGE));
-  const paginatedTx = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredTransactions.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredTransactions, currentPage]);
+  };
 
   const hasActiveFilters =
     selectedAccount !== "all" || selectedType !== "all" || startDate || endDate || searchTerm;
@@ -102,11 +122,36 @@ const AccountLedgerReport = () => {
     setStartDate("");
     setEndDate("");
     setSearchTerm("");
+    setCurrentPage(1);
   };
 
-  const handleExportCSV = () => {
-    if (filteredTransactions.length === 0) {
-      toast.error("ডাউনলোড করার মতো কোনো লেনদেন নেই");
+  const fetchAllForExport = async () => {
+    setExporting(true);
+    try {
+      const res = await accountantService.getAccountsLedgerReport(
+        buildFilterParams({ export: "all" })
+      );
+      if (res?.success && Array.isArray(res.transactions)) {
+        return {
+          transactions: res.transactions,
+          accounts: res.accounts || accounts,
+          summary: res.summary || summary,
+        };
+      }
+      toast.error("এক্সপোর্ট ডাটা লোড করা যায়নি");
+      return null;
+    } catch {
+      toast.error("এক্সপোর্ট করতে সমস্যা হয়েছে");
+      return null;
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportCSV = async () => {
+    const result = await fetchAllForExport();
+    if (!result || result.transactions.length === 0) {
+      if (result) toast.error("ডাউনলোড করার মতো কোনো লেনদেন নেই");
       return;
     }
     const headers = [
@@ -119,7 +164,7 @@ const AccountLedgerReport = () => {
       "ধরন",
       "পরিমাণ (৳)",
     ];
-    const rows = filteredTransactions.map((tx, i) => [
+    const rows = result.transactions.map((tx, i) => [
       i + 1,
       tx.date,
       tx.receipt_no,
@@ -132,16 +177,18 @@ const AccountLedgerReport = () => {
     exportToCSV({ filename: "account-ledger-report", headers, rows });
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
+    const result = await fetchAllForExport();
+    if (!result) return;
     printHtmlReport({
       title: "ক্যাশ ও ব্যাংক অ্যাকাউন্ট খতিয়ান (Account Ledger Report)",
-      subtitle: `অ্যাকাউন্ট সংখ্যা: ${accounts.length} টি | লেনদেন: ${filteredTransactions.length} টি`,
+      subtitle: `অ্যাকাউন্ট সংখ্যা: ${result.accounts.length} টি | লেনদেন: ${result.transactions.length} টি`,
       madrasaName: currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা",
       madrasaAddress: currentMadrasa?.address || "",
       summaryItems: [
-        { label: "সর্বমোট বর্তমান ব্যালেন্স", value: formatBDT(summary.totalBalance) },
-        { label: "মোট জমা (Inflow)", value: formatBDT(summary.totalInflow) },
-        { label: "মোট খরচ (Outflow)", value: formatBDT(summary.totalOutflow) },
+        { label: "সর্বমোট বর্তমান ব্যালেন্স", value: formatBDT(result.summary.totalBalance) },
+        { label: "মোট জমা (Inflow)", value: formatBDT(result.summary.totalInflow) },
+        { label: "মোট খরচ (Outflow)", value: formatBDT(result.summary.totalOutflow) },
       ],
       columns: [
         { label: "ক্রম", align: "center" },
@@ -153,7 +200,7 @@ const AccountLedgerReport = () => {
         { label: "ধরন", align: "center" },
         { label: "পরিমাণ", align: "right" },
       ],
-      rows: filteredTransactions.map((tx, i) => [
+      rows: result.transactions.map((tx, i) => [
         i + 1,
         tx.date,
         tx.receipt_no,
@@ -167,7 +214,7 @@ const AccountLedgerReport = () => {
   };
 
   return (
-    <div className="space-y-6 pb-16 animate-in fade-in duration-500">
+    <div className="space-y-6 pb-10 animate-in fade-in duration-300">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -183,38 +230,40 @@ const AccountLedgerReport = () => {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            disabled={exporting}
             onClick={handlePrint}
-            className="px-4 py-2 bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 rounded-lg font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
+            className="px-4 py-2 bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 rounded-[8px] font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors disabled:opacity-50"
           >
             <Printer className="w-4 h-4 text-[#1C7D5A]" />
             রিপোর্ট প্রিন্ট
           </button>
           <button
             type="button"
+            disabled={exporting || pagination.total === 0}
             onClick={handleExportCSV}
-            className="px-4 py-2 bg-[#1C7D5A] hover:bg-[#123628] text-white rounded-lg font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
+            className="px-4 py-2 bg-[#1C7D5A] hover:bg-[#123628] text-white rounded-[8px] font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors disabled:opacity-50"
           >
-            <Download className="w-4 h-4" />
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             CSV ডাউনলোড
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI Cards (Server-Aggregated) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">সর্বমোট বর্তমান ব্যালেন্স</p>
             <p className="text-2xl font-black text-[#1C7D5A] mt-1">
               {formatBDT(summary.totalBalance)}
             </p>
           </div>
-          <div className="w-11 h-11 bg-emerald-50 text-[#1C7D5A] rounded-xl flex items-center justify-center">
+          <div className="w-11 h-11 bg-[#e8f5f0] text-[#1C7D5A] rounded-xl flex items-center justify-center">
             <Wallet className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">মোট জমা (Inflow)</p>
             <p className="text-2xl font-black text-blue-600 mt-1">
@@ -226,7 +275,7 @@ const AccountLedgerReport = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">মোট খরচ (Outflow)</p>
             <p className="text-2xl font-black text-rose-600 mt-1">
@@ -240,16 +289,16 @@ const AccountLedgerReport = () => {
       </div>
 
       {/* Accounts Summary Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-100 bg-[#f8faf9] flex items-center justify-between">
           <h2 className="text-sm font-black text-slate-800">অ্যাকাউন্ট ভিত্তিক সারসংক্ষেপ</h2>
           <span className="text-xs font-bold text-slate-500">
-            মোট অ্যাকাউন্ট: {accounts.length} টি
+            মোট অ্যাকাউন্ট: {summary.accountCount} টি
           </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[800px]">
-            <thead className="bg-[#1C7D5A18] text-slate-800 text-[11px] uppercase font-black tracking-wider">
+            <thead className="bg-[#f4f8f6] text-slate-700 text-[11px] uppercase font-black tracking-wider">
               <tr>
                 <th className="px-4 py-3">অ্যাকাউন্টের নাম</th>
                 <th className="px-4 py-3 text-center">ধরন</th>
@@ -262,78 +311,80 @@ const AccountLedgerReport = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
-              {accounts.map((acc) => (
-                <tr
-                  key={acc._id}
-                  className={`hover:bg-slate-50/70 transition-colors ${
-                    selectedAccount === acc._id ? "bg-emerald-50/50" : ""
-                  }`}
-                >
-                  <td className="px-4 py-3 font-bold text-slate-800">{acc.name}</td>
-                  <td className="px-4 py-3 text-center">
-                    <span className="px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-full text-xs font-bold">
-                      {acc.type}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-slate-500">
-                    {acc.bank_name !== "-" ? `${acc.bank_name} • ` : ""}
-                    {acc.account_number}
-                  </td>
-                  <td className="px-4 py-3 text-center text-xs font-bold text-slate-700">
-                    {acc.txCount} টি
-                  </td>
-                  <td className="px-4 py-3 text-right font-bold text-[#1C7D5A]">
-                    {formatBDT(acc.totalInflow)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-bold text-rose-600">
-                    {formatBDT(acc.totalOutflow)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-black text-slate-900">
-                    {formatBDT(acc.balance)}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedAccount(selectedAccount === acc._id ? "all" : acc._id)
-                      }
-                      className={`px-3 py-1 rounded text-xs font-bold cursor-pointer ${
-                        selectedAccount === acc._id
-                          ? "bg-[#1C7D5A] text-white"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                      }`}
-                    >
-                      {selectedAccount === acc._id ? "সব দেখুন" : "খতিয়ান দেখুন"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {accounts.map((acc) => {
+                const accId = String(acc._id || acc.id);
+                const isSelected = String(selectedAccount) === accId;
+                return (
+                  <tr
+                    key={accId}
+                    className={`hover:bg-slate-50/70 transition-colors ${
+                      isSelected ? "bg-[#e8f5f0]/60" : ""
+                    }`}
+                  >
+                    <td className="px-4 py-3 font-bold text-slate-800">{acc.name}</td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-full text-xs font-bold">
+                        {acc.type}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-500">
+                      {acc.bank_name !== "-" ? `${acc.bank_name} • ` : ""}
+                      {acc.account_number}
+                    </td>
+                    <td className="px-4 py-3 text-center text-xs font-bold text-slate-700">
+                      {acc.txCount} টি
+                    </td>
+                    <td className="px-4 py-3 text-right font-bold text-[#1C7D5A]">
+                      {formatBDT(acc.totalInflow)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-bold text-rose-600">
+                      {formatBDT(acc.totalOutflow)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-black text-slate-900">
+                      {formatBDT(acc.balance)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleFilterChange(setSelectedAccount)(isSelected ? "all" : accId)}
+                        className={`px-3 py-1 rounded-[8px] text-xs font-bold cursor-pointer ${
+                          isSelected
+                            ? "bg-[#1C7D5A] text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {isSelected ? "সব দেখুন" : "খতিয়ান দেখুন"}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Filters for Ledger Table */}
-      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
+      {/* Filters (100% Server-Side) */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-center">
         <div className="relative lg:col-span-2">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => handleFilterChange(setSearchTerm)(e.target.value)}
             placeholder="বিবরণ, রসিদ নং বা খাত খুঁজুন..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-800 outline-none focus:border-[#1C7D5A]"
+            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-[8px] text-sm font-medium text-slate-800 outline-none focus:border-[#1C7D5A] focus:bg-white"
           />
         </div>
 
         <select
           value={selectedAccount}
-          onChange={(e) => setSelectedAccount(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedAccount)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           <option value="all">সকল অ্যাকাউন্ট</option>
           {accounts.map((acc) => (
-            <option key={acc._id} value={acc._id}>
+            <option key={acc._id || acc.id} value={acc._id || acc.id}>
               {acc.name}
             </option>
           ))}
@@ -341,8 +392,8 @@ const AccountLedgerReport = () => {
 
         <select
           value={selectedType}
-          onChange={(e) => setSelectedType(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedType)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           <option value="all">সকল ধরন</option>
           <option value="Income">জমা (Income)</option>
@@ -353,23 +404,23 @@ const AccountLedgerReport = () => {
         <input
           type="date"
           value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setStartDate)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-xs font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         />
 
         <div className="flex items-center gap-2">
           <input
             type="date"
             value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+            onChange={(e) => handleFilterChange(setEndDate)(e.target.value)}
+            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-xs font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
           />
           {hasActiveFilters && (
             <button
               type="button"
               onClick={resetFilters}
               title="রিসেট"
-              className="p-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-lg border border-slate-200 cursor-pointer shrink-0"
+              className="p-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-[8px] border border-slate-200 cursor-pointer shrink-0"
             >
               <FilterX className="w-4 h-4" />
             </button>
@@ -378,13 +429,13 @@ const AccountLedgerReport = () => {
       </div>
 
       {/* Ledger Transactions Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center">
             <Loader2 className="w-8 h-8 animate-spin text-[#1C7D5A] mb-3" />
             <p className="text-sm font-bold text-slate-500">তথ্য লোড হচ্ছে...</p>
           </div>
-        ) : filteredTransactions.length === 0 ? (
+        ) : transactions.length === 0 ? (
           <div className="py-20 text-center space-y-2">
             <Landmark className="w-10 h-10 text-slate-300 mx-auto" />
             <p className="text-sm font-bold text-slate-500">কোনো লেনদেন পাওয়া যায়নি</p>
@@ -393,7 +444,7 @@ const AccountLedgerReport = () => {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[900px]">
-                <thead className="bg-[#1C7D5A18] text-slate-800 text-[11px] uppercase font-black tracking-wider">
+                <thead className="bg-[#f4f8f6] text-slate-700 text-[11px] uppercase font-black tracking-wider">
                   <tr>
                     <th className="px-4 py-3.5"># / রসিদ নং</th>
                     <th className="px-4 py-3.5">তারিখ</th>
@@ -405,11 +456,11 @@ const AccountLedgerReport = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {paginatedTx.map((tx, idx) => {
-                    const serial = (currentPage - 1) * ITEMS_PER_PAGE + idx + 1;
+                  {transactions.map((tx, idx) => {
+                    const serial = (pagination.page - 1) * pagination.limit + idx + 1;
                     const isInc = tx.type === "Income";
                     return (
-                      <tr key={tx._id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={tx._id || tx.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="text-[11px] font-bold text-slate-400">#{serial}</div>
                           <div className="text-xs font-mono font-bold text-slate-800">
@@ -436,7 +487,9 @@ const AccountLedgerReport = () => {
                             className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
                               isInc
                                 ? "bg-emerald-50 text-[#1C7D5A] border-emerald-200"
-                                : "bg-rose-50 text-rose-600 border-rose-200"
+                                : tx.type === "Transfer"
+                                  ? "bg-blue-50 text-blue-600 border-blue-200"
+                                  : "bg-rose-50 text-rose-600 border-rose-200"
                             }`}
                           >
                             {isInc ? "জমা" : tx.type === "Transfer" ? "ট্রান্সফার" : "খরচ"}
@@ -444,10 +497,10 @@ const AccountLedgerReport = () => {
                         </td>
                         <td
                           className={`px-4 py-3 text-right whitespace-nowrap font-black ${
-                            isInc ? "text-[#1C7D5A]" : "text-rose-600"
+                            isInc ? "text-[#1C7D5A]" : tx.type === "Transfer" ? "text-blue-600" : "text-rose-600"
                           }`}
                         >
-                          {isInc ? "+" : "-"} {formatBDT(tx.amount)}
+                          {isInc ? "+" : tx.type === "Transfer" ? "" : "-"} {formatBDT(tx.amount)}
                         </td>
                       </tr>
                     );
@@ -456,36 +509,19 @@ const AccountLedgerReport = () => {
               </table>
             </div>
 
-            {totalPages > 1 && (
-              <div className="bg-slate-50/70 px-5 py-3.5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <p className="text-xs font-bold text-slate-500">
-                  মোট {filteredTransactions.length} টি রেকর্ডের মধ্যে{" "}
-                  {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{" "}
-                  {Math.min(currentPage * ITEMS_PER_PAGE, filteredTransactions.length)} দেখানো হচ্ছে
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="p-1.5 border border-slate-200 rounded-lg bg-white text-slate-600 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="px-3 text-xs font-bold text-slate-700">
-                    পৃষ্ঠা {currentPage} / {totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    className="p-1.5 border border-slate-200 rounded-lg bg-white text-slate-600 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
+            <ServerPagination
+              page={pagination.page}
+              limit={pagination.limit}
+              total={pagination.total}
+              totalPages={pagination.totalPages}
+              onPageChange={(nextPage) => setCurrentPage(nextPage)}
+              onLimitChange={(nextLimit) => {
+                setLimit(nextLimit);
+                setCurrentPage(1);
+              }}
+              limitOptions={[15, 30, 50]}
+              itemLabel="টি লেনদেন"
+            />
           </>
         )}
       </div>

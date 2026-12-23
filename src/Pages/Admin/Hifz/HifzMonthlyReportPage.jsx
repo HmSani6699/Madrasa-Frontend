@@ -25,7 +25,7 @@ import {
 import { getCurrentMonthStr, formatBanglaMonthYear } from "./hifzUtils";
 import { printStudentMonthKhata, printBlankKhataForm } from "./hifzPrintUtils";
 
-const HifzMonthlyReportPage = ({ basePath = "/admin/hifz" }) => {
+const HifzMonthlyReportPage = ({ basePath = "/admin/hifz", embedded = false }) => {
   const { currentMadrasa } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -200,6 +200,7 @@ const HifzMonthlyReportPage = ({ basePath = "/admin/hifz" }) => {
       title="মাসিক রিপোর্ট ও প্রিন্ট"
       subtitle="মাসভিত্তিক উপস্থিতি, সবক, ভুল-লোকমার হিসাব দেখুন ও খাতা প্রিন্ট করুন।"
       icon={FileBarChart2}
+      embedded={embedded}
       onRefresh={() => {
         refetch(true);
         fetchReport();

@@ -26,6 +26,7 @@ import {
 import {
   SectionHeading,
   ChartTooltip,
+  DashboardPagination,
 } from "./DashboardHelpers";
 import {
   formatBDT,
@@ -37,12 +38,15 @@ import {
 const DuesAndActivitySection = ({
   duesAnalytics = {},
   activity = {},
+  pagination = {},
+  sectionLoading = {},
+  onSectionPageChange,
   selectedYear,
   loading = false,
 }) => {
   const monthlyDueTrend = duesAnalytics.monthlyDueTrend || [];
   const topDues = duesAnalytics.topDues || [];
-  const maxTopDue = topDues[0]?.totalDue || 1;
+  const maxTopDue = Number(duesAnalytics.maxTopDue || topDues[0]?.totalDue || 1);
 
   const recentAdmissions = activity.recentAdmissions || [];
   const recentPayments = activity.recentPayments || [];
@@ -227,26 +231,34 @@ const DuesAndActivitySection = ({
                   কোনো শিক্ষার্থীর বকেয়া নেই
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {topDues.slice(0, 5).map((st, idx) => {
-                    const pct = Math.max(8, Math.round((st.totalDue / maxTopDue) * 100));
+                <div
+                  className={`space-y-3 transition-opacity ${
+                    sectionLoading.topDues ? "opacity-60" : "opacity-100"
+                  }`}
+                >
+                  {topDues.map((st, idx) => {
+                    const rankOffset =
+                      (Number(pagination.topDues?.page || 1) - 1) *
+                      Number(pagination.topDues?.limit || topDues.length || 5);
+                    const rank = rankOffset + idx;
+                    const pct = Math.max(8, Math.round((Number(st.totalDue || 0) / maxTopDue) * 100));
                     return (
                       <Link
-                        key={st._id}
-                        to={`/admin/student/profile/${st._id}`}
+                        key={st._id || st.id}
+                        to={`/admin/student/profile/${st._id || st.id}`}
                         className="block group"
                       >
                         <div className="flex items-center justify-between gap-2 mb-1">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span
-                              className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${idx === 0
+                              className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${rank === 0
                                 ? "bg-[#123628] text-[#EAB33C]"
-                                : idx < 3
+                                : rank < 3
                                   ? "bg-[#EAB33C] text-[#123628]"
                                   : "bg-slate-100 dark:bg-slate-800 text-fg-muted"
                                 }`}
                             >
-                              {formatBnNumber(idx + 1)}
+                              {formatBnNumber(rank + 1)}
                             </span>
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-[#123628] dark:text-fg-main group-hover:text-[#1C7D5A] truncate">
@@ -271,6 +283,12 @@ const DuesAndActivitySection = ({
                 </div>
               )}
             </div>
+            <DashboardPagination
+              pagination={pagination.topDues}
+              loading={Boolean(sectionLoading.topDues)}
+              compact
+              onPageChange={(nextPage) => onSectionPageChange?.("topDues", nextPage)}
+            />
           </div>
         </div>
       </section>
@@ -319,19 +337,31 @@ const DuesAndActivitySection = ({
                 কোনো সাম্প্রতিক ভর্তি পাওয়া যায়নি
               </div>
             ) : (
-              <div className="divide-y divide-border/70">
-                {recentAdmissions.slice(0, 5).map((st) => {
+              <div
+                className={`divide-y divide-border/70 transition-opacity ${
+                  sectionLoading.recentAdmissions ? "opacity-60" : "opacity-100"
+                }`}
+              >
+                {recentAdmissions.map((st) => {
                   const statusLower = String(st.status || "active").toLowerCase();
                   const statusLabel =
                     statusLower === "active"
                       ? "সক্রিয়"
                       : statusLower === "pending"
                         ? "অপেক্ষমান"
-                        : "অনুমোদিত";
+                        : statusLower === "inactive"
+                          ? "নিষ্ক্রিয়"
+                          : statusLower === "passed"
+                            ? "উত্তীর্ণ"
+                            : statusLower === "transferred"
+                              ? "স্থানান্তরিত"
+                              : statusLower === "suspended"
+                                ? "স্থগিত"
+                                : "অনুমোদিত";
                   return (
                     <Link
-                      key={st._id}
-                      to={`/admin/student/profile/${st._id}`}
+                      key={st._id || st.id}
+                      to={`/admin/student/profile/${st._id || st.id}`}
                       className="flex items-center justify-between gap-3 py-2.5 hover:bg-[#e8f5f0]/40 dark:hover:bg-background/60 px-2 -mx-2 rounded-xl transition-colors group"
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -359,8 +389,10 @@ const DuesAndActivitySection = ({
                       </div>
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 border ${statusLower === "pending"
-                          ? "bg-[#fdac03] text-[#9a6e14] border-[#EAB33C]/40 dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]"
-                          : "bg-[#fdac03] text-[#1C7D5A] border-[#1C7D5A]/25 dark:bg-[#1C7D5A]/20 dark:text-[#156346]"
+                          ? "bg-[#fef8eb] text-[#9a6e14] border-[#EAB33C]/40 dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]"
+                          : statusLower === "inactive" || statusLower === "suspended"
+                            ? "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/30 dark:text-rose-400"
+                            : "bg-[#e8f5f0] text-[#1C7D5A] border-[#1C7D5A]/25 dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]"
                           }`}
                       >
                         {statusLabel}
@@ -370,6 +402,13 @@ const DuesAndActivitySection = ({
                 })}
               </div>
             )}
+            <DashboardPagination
+              pagination={pagination.recentAdmissions}
+              loading={Boolean(sectionLoading.recentAdmissions)}
+              onPageChange={(nextPage) =>
+                onSectionPageChange?.("recentAdmissions", nextPage)
+              }
+            />
           </div>
 
           {/* Recent Payments */}
@@ -405,7 +444,11 @@ const DuesAndActivitySection = ({
                 কোনো সাম্প্রতিক পেমেন্ট পাওয়া যায়নি
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div
+                className={`overflow-x-auto transition-opacity ${
+                  sectionLoading.recentPayments ? "opacity-60" : "opacity-100"
+                }`}
+              >
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-border bg-[#f8faf9] dark:bg-slate-800/40 text-[11px] font-bold text-[#123628] dark:text-fg-muted">
@@ -416,8 +459,8 @@ const DuesAndActivitySection = ({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/70">
-                    {recentPayments.slice(0, 5).map((pay) => (
-                      <tr key={pay._id} className="hover:bg-[#e8f5f0]/35 dark:hover:bg-background/60 transition-colors">
+                    {recentPayments.map((pay) => (
+                      <tr key={pay._id || pay.id} className="hover:bg-[#e8f5f0]/35 dark:hover:bg-background/60 transition-colors">
                         <td className="py-2.5 pr-2 pl-2">
                           <p className="text-xs font-bold text-[#123628] dark:text-fg-main truncate max-w-44">
                             {pay.student_name}
@@ -433,7 +476,7 @@ const DuesAndActivitySection = ({
                           {formatBDT(pay.amount)}
                         </td>
                         <td className="py-2.5 pl-2 pr-2 text-right whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#156346] border border-[#1C7D5A]/25 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-full bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] border border-[#1C7D5A]/25 text-[10px] font-bold">
                             {pay.status}
                           </span>
                         </td>
@@ -443,6 +486,13 @@ const DuesAndActivitySection = ({
                 </table>
               </div>
             )}
+            <DashboardPagination
+              pagination={pagination.recentPayments}
+              loading={Boolean(sectionLoading.recentPayments)}
+              onPageChange={(nextPage) =>
+                onSectionPageChange?.("recentPayments", nextPage)
+              }
+            />
           </div>
         </div>
 
@@ -476,10 +526,14 @@ const DuesAndActivitySection = ({
                   <p className="text-xs font-medium text-fg-muted">কোনো আসন্ন পরীক্ষার সময়সূচি নেই</p>
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {upcomingExams.slice(0, 4).map((ex) => (
+                <div
+                  className={`space-y-2.5 transition-opacity ${
+                    sectionLoading.upcomingExams ? "opacity-60" : "opacity-100"
+                  }`}
+                >
+                  {upcomingExams.map((ex) => (
                     <div
-                      key={ex._id}
+                      key={ex._id || ex.id}
                       className="p-3 rounded-xl bg-[#f8faf9] dark:bg-background border border-border hover:border-[#1C7D5A]/30 transition-colors flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
@@ -492,7 +546,7 @@ const DuesAndActivitySection = ({
                       </div>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${ex.status === "Ongoing"
-                          ? "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#156346]"
+                          ? "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]"
                           : "bg-[#fef8eb] text-[#9a6e14] dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]"
                           }`}
                       >
@@ -503,6 +557,14 @@ const DuesAndActivitySection = ({
                 </div>
               )}
             </div>
+            <DashboardPagination
+              pagination={pagination.upcomingExams}
+              loading={Boolean(sectionLoading.upcomingExams)}
+              compact
+              onPageChange={(nextPage) =>
+                onSectionPageChange?.("upcomingExams", nextPage)
+              }
+            />
           </div>
 
           {/* Latest Notices */}
@@ -541,10 +603,14 @@ const DuesAndActivitySection = ({
                   <p className="text-xs font-medium text-fg-muted">কোনো সাম্প্রতিক নোটিশ নেই</p>
                 </div>
               ) : (
-                <div className="space-y-2.5">
-                  {notices.slice(0, 4).map((n) => (
+                <div
+                  className={`space-y-2.5 transition-opacity ${
+                    sectionLoading.notices ? "opacity-60" : "opacity-100"
+                  }`}
+                >
+                  {notices.map((n) => (
                     <div
-                      key={n.id}
+                      key={n.id || n._id}
                       className="p-3 rounded-xl bg-[#f8faf9] dark:bg-background border border-border hover:border-[#1C7D5A]/30 transition-colors flex items-start justify-between gap-2"
                     >
                       <div className="min-w-0">
@@ -558,7 +624,7 @@ const DuesAndActivitySection = ({
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${n.priority === "high"
                           ? "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400"
-                          : "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#156346]"
+                          : "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]"
                           }`}
                       >
                         {n.type}
@@ -568,6 +634,12 @@ const DuesAndActivitySection = ({
                 </div>
               )}
             </div>
+            <DashboardPagination
+              pagination={pagination.notices}
+              loading={Boolean(sectionLoading.notices)}
+              compact
+              onPageChange={(nextPage) => onSectionPageChange?.("notices", nextPage)}
+            />
           </div>
 
           {/* Live Audit / Activity Log */}
@@ -595,8 +667,12 @@ const DuesAndActivitySection = ({
                   <p className="text-xs font-medium text-fg-muted">কোনো সাম্প্রতিক লগ নেই</p>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {recentLogs.slice(0, 5).map((log) => {
+                <div
+                  className={`space-y-3 transition-opacity ${
+                    sectionLoading.recentLogs ? "opacity-60" : "opacity-100"
+                  }`}
+                >
+                  {recentLogs.map((log) => {
                     const { icon: LogIcon, cls } = getLogVisual(log.kind);
                     return (
                       <div key={log.id} className="flex items-start gap-2.5">
@@ -622,6 +698,14 @@ const DuesAndActivitySection = ({
                 </div>
               )}
             </div>
+            <DashboardPagination
+              pagination={pagination.recentLogs}
+              loading={Boolean(sectionLoading.recentLogs)}
+              compact
+              onPageChange={(nextPage) =>
+                onSectionPageChange?.("recentLogs", nextPage)
+              }
+            />
           </div>
         </div>
       </section>

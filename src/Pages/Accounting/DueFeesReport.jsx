@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
@@ -7,8 +7,6 @@ import {
   Download,
   FilterX,
   Loader2,
-  ChevronLeft,
-  ChevronRight,
   Users,
   Wallet,
   UtensilsCrossed,
@@ -19,78 +17,104 @@ import {
 import { toast } from "react-hot-toast";
 import accountantService from "../../services/accountantService";
 import { useAuth } from "../../context/AuthContext";
+import ServerPagination from "../../components/ServerPagination";
+import { useDebouncedValue } from "../../utils/admissionHelpers";
 import { exportToCSV, printHtmlReport, formatBDT } from "../../utils/reportExport";
 
-const ITEMS_PER_PAGE = 15;
+const DEFAULT_LIMIT = 15;
+const isCanceled = (err) =>
+  err?.name === "CanceledError" || err?.code === "ERR_CANCELED" || err?.name === "AbortError";
 
 const DueFeesReport = () => {
   const { currentMadrasa } = useAuth();
   const navigate = useNavigate();
   const [rows, setRows] = useState([]);
   const [classes, setClasses] = useState([]);
+  const [summary, setSummary] = useState({
+    students: 0,
+    tuition: 0,
+    boarding: 0,
+    transport: 0,
+    grandTotal: 0,
+  });
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: DEFAULT_LIMIT,
+    total: 0,
+    totalPages: 1,
+  });
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
   const [selectedClass, setSelectedClass] = useState("all");
   const [dueType, setDueType] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
+  const [limit, setLimit] = useState(DEFAULT_LIMIT);
+  const abortRef = useRef(null);
+
+  const buildFilterParams = useCallback(
+    (overrides = {}) => ({
+      class_id: selectedClass,
+      due_type: dueType,
+      ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+      ...overrides,
+    }),
+    [selectedClass, dueType, debouncedSearch]
+  );
 
   const fetchDueReport = useCallback(async () => {
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     try {
-      const res = await accountantService.getDueFeesReport({
-        class_id: selectedClass,
-        due_type: dueType,
-      });
+      const res = await accountantService.getDueFeesReport(
+        buildFilterParams({ page: currentPage, limit }),
+        { signal: controller.signal }
+      );
+      if (controller.signal.aborted) return;
+
       if (res?.success) {
-        setRows(res.data || []);
-        setClasses(res.classes || []);
+        setRows(Array.isArray(res.data) ? res.data : []);
+        setClasses(Array.isArray(res.classes) ? res.classes : []);
+        setSummary(
+          res.summary || {
+            students: 0,
+            tuition: 0,
+            boarding: 0,
+            transport: 0,
+            grandTotal: 0,
+          }
+        );
+        setPagination(
+          res.pagination || { page: currentPage, limit, total: 0, totalPages: 1 }
+        );
+      } else {
+        toast.error(res?.message || "বকেয়া ফি রিপোর্ট লোড করা যায়নি");
       }
     } catch (err) {
+      if (isCanceled(err) || controller.signal.aborted) return;
       console.error("Due Fees Report Error:", err);
       toast.error(err?.response?.data?.message || "বকেয়া ফি রিপোর্ট লোড করতে সমস্যা হয়েছে");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [selectedClass, dueType]);
+  }, [buildFilterParams, currentPage, limit]);
 
   useEffect(() => {
     fetchDueReport();
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, [fetchDueReport]);
 
-  const filteredRows = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        (r.name || "").toLowerCase().includes(q) ||
-        (r.student_code || "").toLowerCase().includes(q) ||
-        (r.roll_number || "").toLowerCase().includes(q) ||
-        (r.guardian_name || "").toLowerCase().includes(q) ||
-        (r.guardian_phone || "").toLowerCase().includes(q)
-    );
-  }, [rows, searchTerm]);
-
-  useEffect(() => {
+  const handleFilterChange = (setter) => (value) => {
+    setter(value);
     setCurrentPage(1);
-  }, [searchTerm, selectedClass, dueType]);
-
-  const totals = useMemo(
-    () => ({
-      students: filteredRows.length,
-      tuition: filteredRows.reduce((s, r) => s + Number(r.tuition_due || 0), 0),
-      boarding: filteredRows.reduce((s, r) => s + Number(r.boarding_due || 0), 0),
-      transport: filteredRows.reduce((s, r) => s + Number(r.transport_due || 0), 0),
-      grandTotal: filteredRows.reduce((s, r) => s + Number(r.total_due || 0), 0),
-    }),
-    [filteredRows]
-  );
-
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / ITEMS_PER_PAGE));
-  const paginatedRows = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredRows.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredRows, currentPage]);
+  };
 
   const hasActiveFilters = searchTerm || selectedClass !== "all" || dueType !== "all";
 
@@ -98,11 +122,32 @@ const DueFeesReport = () => {
     setSearchTerm("");
     setSelectedClass("all");
     setDueType("all");
+    setCurrentPage(1);
   };
 
-  const handleExportCSV = () => {
-    if (filteredRows.length === 0) {
-      toast.error("ডাউনলোড করার মতো কোনো তথ্য নেই");
+  const fetchAllForExport = async () => {
+    setExporting(true);
+    try {
+      const res = await accountantService.getDueFeesReport(
+        buildFilterParams({ export: "all" })
+      );
+      if (res?.success && Array.isArray(res.data)) {
+        return { rows: res.data, summary: res.summary || summary };
+      }
+      toast.error("এক্সপোর্ট ডাটা লোড করা যায়নি");
+      return null;
+    } catch {
+      toast.error("এক্সপোর্ট করতে সমস্যা হয়েছে");
+      return null;
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportCSV = async () => {
+    const result = await fetchAllForExport();
+    if (!result || result.rows.length === 0) {
+      if (result) toast.error("ডাউনলোড করার মতো কোনো তথ্য নেই");
       return;
     }
     const headers = [
@@ -118,7 +163,7 @@ const DueFeesReport = () => {
       "ট্রান্সপোর্ট বকেয়া (৳)",
       "সর্বমোট বকেয়া (৳)",
     ];
-    const dataRows = filteredRows.map((r, i) => [
+    const dataRows = result.rows.map((r, i) => [
       i + 1,
       r.student_code,
       r.name,
@@ -134,35 +179,36 @@ const DueFeesReport = () => {
     const totalRow = [
       "",
       "",
-      `মোট (${totals.students} জন)`,
+      `মোট (${result.summary.students} জন)`,
       "",
       "",
       "",
       "",
-      totals.tuition,
-      totals.boarding,
-      totals.transport,
-      totals.grandTotal,
+      result.summary.tuition,
+      result.summary.boarding,
+      result.summary.transport,
+      result.summary.grandTotal,
     ];
     exportToCSV({ filename: "due-fees-report", headers, rows: dataRows, totalRow });
   };
 
-  const handlePrint = () => {
-    if (filteredRows.length === 0) {
-      toast.error("প্রিন্ট করার মতো কোনো তথ্য নেই");
+  const handlePrint = async () => {
+    const result = await fetchAllForExport();
+    if (!result || result.rows.length === 0) {
+      if (result) toast.error("প্রিন্ট করার মতো কোনো তথ্য নেই");
       return;
     }
     printHtmlReport({
       title: "বকেয়া ফি রিপোর্ট (Due Fees Report)",
-      subtitle: `মোট বকেয়া শিক্ষার্থী: ${totals.students} জন`,
+      subtitle: `মোট বকেয়া শিক্ষার্থী: ${result.summary.students} জন`,
       madrasaName: currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা",
       madrasaAddress: currentMadrasa?.address || "",
       summaryItems: [
-        { label: "বকেয়া শিক্ষার্থী", value: `${totals.students} জন` },
-        { label: "টিউশন/একাডেমিক বকেয়া", value: formatBDT(totals.tuition) },
-        { label: "বোর্ডিং বকেয়া", value: formatBDT(totals.boarding) },
-        { label: "ট্রান্সপোর্ট বকেয়া", value: formatBDT(totals.transport) },
-        { label: "সর্বমোট বকেয়া", value: formatBDT(totals.grandTotal) },
+        { label: "বকেয়া শিক্ষার্থী", value: `${result.summary.students} জন` },
+        { label: "টিউশন/একাডেমিক বকেয়া", value: formatBDT(result.summary.tuition) },
+        { label: "বোর্ডিং বকেয়া", value: formatBDT(result.summary.boarding) },
+        { label: "ট্রান্সপোর্ট বকেয়া", value: formatBDT(result.summary.transport) },
+        { label: "সর্বমোট বকেয়া", value: formatBDT(result.summary.grandTotal) },
       ],
       columns: [
         { label: "ক্রম", align: "center" },
@@ -175,7 +221,7 @@ const DueFeesReport = () => {
         { label: "ট্রান্সপোর্ট বকেয়া", align: "right" },
         { label: "সর্বমোট বকেয়া", align: "right" },
       ],
-      rows: filteredRows.map((r, i) => [
+      rows: result.rows.map((r, i) => [
         i + 1,
         r.student_code,
         r.name,
@@ -190,7 +236,7 @@ const DueFeesReport = () => {
   };
 
   return (
-    <div className="space-y-6 pb-16 animate-in fade-in duration-500">
+    <div className="space-y-6 pb-10 animate-in fade-in duration-300">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -206,97 +252,99 @@ const DueFeesReport = () => {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            disabled={exporting || summary.students === 0}
             onClick={handlePrint}
-            className="px-4 py-2 bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 rounded-lg font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
+            className="px-4 py-2 bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 rounded-[8px] font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors disabled:opacity-50"
           >
             <Printer className="w-4 h-4 text-[#1C7D5A]" />
             রিপোর্ট প্রিন্ট
           </button>
           <button
             type="button"
+            disabled={exporting || summary.students === 0}
             onClick={handleExportCSV}
-            className="px-4 py-2 bg-[#1C7D5A] hover:bg-[#123628] text-white rounded-lg font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
+            className="px-4 py-2 bg-[#1C7D5A] hover:bg-[#123628] text-white rounded-[8px] font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors disabled:opacity-50"
           >
-            <Download className="w-4 h-4" />
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             CSV ডাউনলোড
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI Cards (Server-Aggregated) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white rounded-lg p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">বকেয়া শিক্ষার্থী</p>
-            <p className="text-xl font-black text-slate-800 mt-1">{totals.students} জন</p>
+            <p className="text-xl font-black text-slate-800 mt-1">{summary.students} জন</p>
           </div>
           <div className="w-10 h-10 bg-slate-100 text-slate-700 rounded-xl flex items-center justify-center">
             <Users className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">একাডেমিক / টিউশন</p>
-            <p className="text-xl font-black text-amber-600 mt-1">{formatBDT(totals.tuition)}</p>
+            <p className="text-xl font-black text-amber-600 mt-1">{formatBDT(summary.tuition)}</p>
           </div>
           <div className="w-10 h-10 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center">
             <Wallet className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">বোর্ডিং বকেয়া</p>
-            <p className="text-xl font-black text-indigo-600 mt-1">{formatBDT(totals.boarding)}</p>
+            <p className="text-xl font-black text-indigo-600 mt-1">{formatBDT(summary.boarding)}</p>
           </div>
           <div className="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center">
             <UtensilsCrossed className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">ট্রান্সপোর্ট বকেয়া</p>
-            <p className="text-xl font-black text-sky-600 mt-1">{formatBDT(totals.transport)}</p>
+            <p className="text-xl font-black text-sky-600 mt-1">{formatBDT(summary.transport)}</p>
           </div>
           <div className="w-10 h-10 bg-sky-50 text-sky-600 rounded-xl flex items-center justify-center">
             <Bus className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-4 shadow-sm border border-rose-200 flex items-center justify-between">
+        <div className="bg-[#123628] text-white rounded-2xl p-4 shadow-sm border border-[#1C7D5A] flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-rose-500">সর্বমোট বকেয়া</p>
-            <p className="text-xl font-black text-rose-600 mt-1">{formatBDT(totals.grandTotal)}</p>
+            <p className="text-xs font-bold text-white/75">সর্বমোট বকেয়া</p>
+            <p className="text-xl font-black text-[#F2B83B] mt-1">{formatBDT(summary.grandTotal)}</p>
           </div>
-          <div className="w-10 h-10 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center">
+          <div className="w-10 h-10 bg-white/10 text-[#F2B83B] rounded-xl flex items-center justify-center">
             <AlertCircle className="w-5 h-5" />
           </div>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">
+      {/* Filters (100% Server-Side) */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center">
         <div className="relative lg:col-span-2">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => handleFilterChange(setSearchTerm)(e.target.value)}
             placeholder="ছাত্রের নাম, আইডি, রোল বা অভিভাবকের মোবাইল..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-800 outline-none focus:border-[#1C7D5A]"
+            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-[8px] text-sm font-medium text-slate-800 outline-none focus:border-[#1C7D5A] focus:bg-white"
           />
         </div>
 
         <select
           value={selectedClass}
-          onChange={(e) => setSelectedClass(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedClass)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           <option value="all">সকল ক্লাস</option>
           {classes.map((cls) => (
-            <option key={cls._id} value={cls._id}>
+            <option key={cls._id || cls.id} value={cls._id || cls.id}>
               {cls.name}
             </option>
           ))}
@@ -305,8 +353,8 @@ const DueFeesReport = () => {
         <div className="flex items-center gap-2">
           <select
             value={dueType}
-            onChange={(e) => setDueType(e.target.value)}
-            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+            onChange={(e) => handleFilterChange(setDueType)(e.target.value)}
+            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
           >
             <option value="all">সকল বকেয়ার ধরন</option>
             <option value="tuition">টিউশন / একাডেমিক ফি</option>
@@ -318,7 +366,7 @@ const DueFeesReport = () => {
               type="button"
               onClick={resetFilters}
               title="রিসেট"
-              className="p-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-lg border border-slate-200 cursor-pointer shrink-0"
+              className="p-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-[8px] border border-slate-200 cursor-pointer shrink-0"
             >
               <FilterX className="w-4 h-4" />
             </button>
@@ -327,13 +375,13 @@ const DueFeesReport = () => {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center">
             <Loader2 className="w-8 h-8 animate-spin text-[#1C7D5A] mb-3" />
             <p className="text-sm font-bold text-slate-500">তথ্য লোড হচ্ছে...</p>
           </div>
-        ) : filteredRows.length === 0 ? (
+        ) : rows.length === 0 ? (
           <div className="py-20 text-center space-y-2">
             <AlertCircle className="w-10 h-10 text-emerald-400 mx-auto" />
             <p className="text-sm font-bold text-slate-500">
@@ -344,7 +392,7 @@ const DueFeesReport = () => {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[980px]">
-                <thead className="bg-[#1C7D5A18] text-slate-800 text-[11px] uppercase font-black tracking-wider whitespace-nowrap">
+                <thead className="bg-[#f4f8f6] text-slate-700 text-[11px] uppercase font-black tracking-wider whitespace-nowrap">
                   <tr>
                     <th className="px-4 py-3.5">#</th>
                     <th className="px-4 py-3.5">শিক্ষার্থীর তথ্য</th>
@@ -358,10 +406,10 @@ const DueFeesReport = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {paginatedRows.map((row, idx) => {
-                    const serial = (currentPage - 1) * ITEMS_PER_PAGE + idx + 1;
+                  {rows.map((row, idx) => {
+                    const serial = (pagination.page - 1) * pagination.limit + idx + 1;
                     return (
-                      <tr key={row._id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={row._id || row.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="px-4 py-3 text-xs font-bold text-slate-400">#{serial}</td>
                         <td className="px-4 py-3">
                           <div className="font-bold text-slate-800">{row.name}</div>
@@ -395,8 +443,8 @@ const DueFeesReport = () => {
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => navigate("/admin/accounting/fees/collect")}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-50 hover:bg-[#1C7D5A] text-[#1C7D5A] hover:text-white border border-emerald-200 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                            onClick={() => navigate("/admin/accounting/fees?tab=collect")}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#e8f5f0] hover:bg-[#1C7D5A] text-[#1C7D5A] hover:text-white border border-[#1C7D5A]/25 rounded-[8px] text-xs font-bold transition-colors cursor-pointer"
                           >
                             আদায় করুন
                             <ArrowRight className="w-3.5 h-3.5" />
@@ -406,22 +454,22 @@ const DueFeesReport = () => {
                     );
                   })}
                 </tbody>
-                <tfoot className="bg-slate-50 border-t-2 border-slate-200 text-sm font-black">
+                <tfoot className="bg-[#f8faf9] border-t-2 border-slate-200 text-sm font-black">
                   <tr>
                     <td colSpan="4" className="px-4 py-3 text-right text-slate-700">
-                      মোট ({totals.students} জন শিক্ষার্থী):
+                      সর্বমোট ({summary.students} জন শিক্ষার্থী):
                     </td>
                     <td className="px-4 py-3 text-right text-amber-600 whitespace-nowrap">
-                      {formatBDT(totals.tuition)}
+                      {formatBDT(summary.tuition)}
                     </td>
                     <td className="px-4 py-3 text-right text-indigo-600 whitespace-nowrap">
-                      {formatBDT(totals.boarding)}
+                      {formatBDT(summary.boarding)}
                     </td>
                     <td className="px-4 py-3 text-right text-sky-600 whitespace-nowrap">
-                      {formatBDT(totals.transport)}
+                      {formatBDT(summary.transport)}
                     </td>
                     <td className="px-4 py-3 text-right text-rose-600 whitespace-nowrap">
-                      {formatBDT(totals.grandTotal)}
+                      {formatBDT(summary.grandTotal)}
                     </td>
                     <td></td>
                   </tr>
@@ -429,36 +477,19 @@ const DueFeesReport = () => {
               </table>
             </div>
 
-            {totalPages > 1 && (
-              <div className="bg-slate-50/70 px-5 py-3.5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <p className="text-xs font-bold text-slate-500">
-                  মোট {filteredRows.length} টি রেকর্ডের মধ্যে{" "}
-                  {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{" "}
-                  {Math.min(currentPage * ITEMS_PER_PAGE, filteredRows.length)} দেখানো হচ্ছে
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="p-1.5 border border-slate-200 rounded-lg bg-white text-slate-600 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="px-3 text-xs font-bold text-slate-700">
-                    পৃষ্ঠা {currentPage} / {totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    className="p-1.5 border border-slate-200 rounded-lg bg-white text-slate-600 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
+            <ServerPagination
+              page={pagination.page}
+              limit={pagination.limit}
+              total={pagination.total}
+              totalPages={pagination.totalPages}
+              onPageChange={(nextPage) => setCurrentPage(nextPage)}
+              onLimitChange={(nextLimit) => {
+                setLimit(nextLimit);
+                setCurrentPage(1);
+              }}
+              limitOptions={[15, 30, 50]}
+              itemLabel="জন শিক্ষার্থী"
+            />
           </>
         )}
       </div>

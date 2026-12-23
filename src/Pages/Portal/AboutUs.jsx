@@ -3,6 +3,16 @@ import { usePortalSettings } from "../../context/PortalSettingsContext";
 import { PortalReveal } from "./components/PortalPrimitives";
 import { X, Play } from "lucide-react";
 
+const toYouTubeEmbedUrl = (url = "") => {
+  const clean = String(url || "").trim();
+  if (!clean) return "";
+  if (clean.includes("youtube.com/embed/")) return clean;
+  const match =
+    clean.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/) ||
+    clean.match(/^([A-Za-z0-9_-]{11})$/);
+  return match ? `https://www.youtube.com/embed/${match[1]}` : clean;
+};
+
 const AboutUs = () => {
   const { settings } = usePortalSettings();
   const [showIntroVideo, setShowIntroVideo] = useState(false);
@@ -10,7 +20,7 @@ const AboutUs = () => {
   const madrasaName = settings?.branding?.name || "মাদ্রাসা পোর্টাল";
   const logoSrc = settings?.branding?.logo || "/portal/school.png";
   const bannerImage = settings?.about?.mainImage || "/portal/about1.jpg";
-  const introVideoUrl = settings?.about?.introVideoUrl || "";
+  const introVideoUrl = toYouTubeEmbedUrl(settings?.about?.introVideoUrl || "");
   const founder = settings?.about?.founder || {};
   const allTeachers = settings?.teachers?.all?.length
     ? settings.teachers.all

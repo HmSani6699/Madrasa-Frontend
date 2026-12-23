@@ -175,39 +175,34 @@ const ExamAttendanceReport = () => {
           }
 
           candidateList = studentsRes.data.data.map((stu, i) => {
-            const att = attMap[stu._id] || {};
-            const isPresent = att.status
+            const stuId = stu._id || stu.id;
+            const att = attMap[stuId] || {};
+            const hasAttRecord = Boolean(att.status);
+            const statusVal = hasAttRecord
               ? att.status.toLowerCase() === "present"
-              : i % 10 !== 0; // Default simulated attendance
+                ? "Present"
+                : "Absent"
+              : "Absent";
             return {
-              id: stu._id,
+              id: stuId,
               roll: stu.roll_number || stu.rollNo || String(i + 1).padStart(2, "0"),
-              student: `${stu.firstName || ""} ${stu.lastName || ""}`.trim() || stu.name || "Candidate",
-              class: stu.class_id?.name || selectedClassName || "Class 5",
-              section: stu.section_id?.name || selectedSectionName || "Section A",
-              exam: selectedExamName || "First Term 2026",
-              hall: stu.exam_hall || `Room ${101 + (i % 5)}`,
-              time: isPresent ? `09:${String(10 + (i % 30)).padStart(2, "0")} AM` : "-",
-              status: isPresent ? "Present" : "Absent",
+              student:
+                `${stu.firstName || ""} ${stu.lastName || ""}`.trim() ||
+                stu.full_name ||
+                stu.name ||
+                "Candidate",
+              class: stu.class_name || stu.class_id?.name || selectedClassName || "-",
+              section: stu.section_name || stu.section_id?.name || selectedSectionName || "-",
+              exam: selectedExamName || "-",
+              hall: stu.exam_hall || att.hall || "-",
+              time: att.check_in || att.time || "-",
+              status: statusVal,
             };
           });
         }
-      } catch {
-        // Fallback gracefully
-      }
-
-      // Default fallback mock candidates if empty
-      if (!candidateList.length) {
-        candidateList = [
-          { id: "1", roll: "01", student: "Mohammad Rahman", class: selectedClassName || "Class 5", section: "Section A", exam: selectedExamName || "First Term 2026", hall: "Room 101", status: "Present", time: "09:15 AM" },
-          { id: "2", roll: "02", student: "Ayesha Khatun", class: selectedClassName || "Class 5", section: "Section A", exam: selectedExamName || "First Term 2026", hall: "Room 101", status: "Present", time: "09:20 AM" },
-          { id: "3", roll: "03", student: "Yousuf Hossain", class: selectedClassName || "Class 5", section: "Section A", exam: selectedExamName || "First Term 2026", hall: "Room 101", status: "Absent", time: "-" },
-          { id: "4", roll: "04", student: "Fatima Tuz Zohra", class: selectedClassName || "Class 5", section: "Section A", exam: selectedExamName || "First Term 2026", hall: "Room 102", status: "Present", time: "09:12 AM" },
-          { id: "5", roll: "05", student: "Abdullah Al Mamun", class: selectedClassName || "Class 5", section: "Section A", exam: selectedExamName || "First Term 2026", hall: "Room 102", status: "Present", time: "09:25 AM" },
-          { id: "6", roll: "06", student: "Nusrat Jahan", class: selectedClassName || "Class 5", section: "Section B", exam: selectedExamName || "First Term 2026", hall: "Room 102", status: "Present", time: "09:18 AM" },
-          { id: "7", roll: "07", student: "Tariqul Islam", class: selectedClassName || "Class 5", section: "Section B", exam: selectedExamName || "First Term 2026", hall: "Room 103", status: "Absent", time: "-" },
-          { id: "8", roll: "08", student: "Sumaiya Akter", class: selectedClassName || "Class 5", section: "Section B", exam: selectedExamName || "First Term 2026", hall: "Room 103", status: "Present", time: "09:05 AM" },
-        ];
+      } catch (err) {
+        console.error("Error fetching exam attendance report:", err);
+        toast.error(err?.response?.data?.message || "পরীক্ষা হাজিরা রিপোর্ট লোড করতে সমস্যা হয়েছে");
       }
 
       const totalPresent = candidateList.filter((c) => c.status === "Present").length;

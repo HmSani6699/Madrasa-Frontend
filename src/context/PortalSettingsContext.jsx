@@ -9,12 +9,11 @@ const NON_PERSISTED_SETTING_KEYS = new Set([
   "madrasa_id",
   "madrasa",
   "stats",
-  "students",
-  "teachers",
-  "curriculum",
   "admissionFees",
   "admission_form",
 ]);
+
+const HEADING_ONLY_SECTIONS = new Set(["curriculum", "students", "teachers"]);
 
 const MAX_SAFE_PAYLOAD_BYTES = 3.8 * 1024 * 1024; // Stay safely under Vercel's 4.5 MB serverless payload limit
 const INLINE_IMAGE_COMPRESS_THRESHOLD = 350 * 1024;
@@ -56,9 +55,15 @@ const optimizePayloadImages = async (value) => {
 const sanitizePortalPayload = (rawSettings = {}) => {
   const sanitized = {};
   Object.entries(rawSettings).forEach(([key, value]) => {
-    if (!NON_PERSISTED_SETTING_KEYS.has(key) && value !== undefined) {
-      sanitized[key] = value;
+    if (NON_PERSISTED_SETTING_KEYS.has(key) || value === undefined) return;
+    if (HEADING_ONLY_SECTIONS.has(key) && value && typeof value === "object") {
+      const heading = {};
+      if (value.badge !== undefined) heading.badge = value.badge;
+      if (value.title !== undefined) heading.title = value.title;
+      if (Object.keys(heading).length > 0) sanitized[key] = heading;
+      return;
     }
+    sanitized[key] = value;
   });
 
   // Avoid duplicating large base64 logo in footerLogo; backend/client automatically falls back to branding.logo
@@ -123,6 +128,14 @@ const defaultSettings = {
       linkedin: "",
       instagram: "",
     },
+  },
+  navbar: {
+    showHome: true,
+    showAbout: true,
+    showAdmission: true,
+    showContact: true,
+    showOnlineAdmissionButton: true,
+    onlineAdmissionLabel: "অনলাইন ভর্তি",
   },
   hero: {
     leftImage: "/portal/im1.png",
@@ -280,6 +293,10 @@ const mergePortalData = (remoteSettings = {}, madrasa = null) => {
         ...(remoteSettings.contact?.social || {}),
       },
     },
+    navbar: {
+      ...defaultSettings.navbar,
+      ...(remoteSettings.navbar || {}),
+    },
     hero: {
       ...defaultSettings.hero,
       ...(remoteSettings.hero || {}),
@@ -342,11 +359,9 @@ const mergePortalData = (remoteSettings = {}, madrasa = null) => {
       videos: Array.isArray(remoteSettings.gallery?.videos)
         ? remoteSettings.gallery.videos
         : defaultSettings.gallery.videos,
-      photos:
-        Array.isArray(remoteSettings.gallery?.photos) &&
-        remoteSettings.gallery.photos.length > 0
-          ? remoteSettings.gallery.photos
-          : defaultSettings.gallery.photos,
+      photos: Array.isArray(remoteSettings.gallery?.photos)
+        ? remoteSettings.gallery.photos
+        : defaultSettings.gallery.photos,
     },
     footer: {
       ...defaultSettings.footer,

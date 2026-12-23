@@ -1,4 +1,4 @@
-import { ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { formatBDT, formatBnNumber } from "./formatters";
 
 export const SectionHeading = ({ icon, title, subtitle, accent = "emerald" }) => {
@@ -32,7 +32,7 @@ export const SectionHeading = ({ icon, title, subtitle, accent = "emerald" }) =>
 const TONE_CLASSES = {
   amber: {
     topBar: "bg-gradient-to-r from-[#EAB33C] to-[#c99327]",
-    iconBg: "text-white",
+    iconBg: "bg-[#fef8eb] text-[#c99327] dark:bg-[#EAB33C]/20 dark:text-[#EAB33C]",
     badge:
       "bg-[#fef8eb] text-[#9a6e14] border-[#EAB33C]/40 dark:bg-[#EAB33C]/15 dark:text-[#EAB33C] dark:border-[#EAB33C]/30",
     bar: "bg-gradient-to-r from-[#EAB33C] to-[#c99327]",
@@ -40,25 +40,25 @@ const TONE_CLASSES = {
   },
   emerald: {
     topBar: "bg-gradient-to-r from-[#1C7D5A] to-[#123628]",
-    iconBg: "bg-[#123628] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#1c7d5a]",
+    iconBg: "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]",
     badge:
-      "bg-[#123628] text-[#123628] border-[#1C7D5A]/25 dark:bg-[#1C7D5A]/20 dark:text-[#1c7d5a] dark:border-[#1C7D5A]/40",
+      "bg-[#e8f5f0] text-[#1C7D5A] border-[#1C7D5A]/25 dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7] dark:border-[#1C7D5A]/40",
     bar: "bg-gradient-to-r from-[#1C7D5A] to-[#23996f]",
     valueText: "text-[#123628] dark:text-fg-main",
   },
   rose: {
     topBar: "bg-gradient-to-r from-rose-500 to-rose-600",
-    iconBg: "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-700",
+    iconBg: "bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400",
     badge:
-      "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/30 dark:text-rose-700 dark:border-rose-800/50",
+      "bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-800/50",
     bar: "bg-rose-500",
     valueText: "text-fg-main",
   },
   teal: {
     topBar: "bg-gradient-to-r from-[#123628] to-[#1C7D5A]",
-    iconBg: "bg-[#123628]/8 text-[#123628] dark:bg-[#1C7D5A]/25 dark:text-[#123628]",
+    iconBg: "bg-[#123628]/8 text-[#123628] dark:bg-[#1C7D5A]/25 dark:text-[#6ee7b7]",
     badge:
-      "bg-[#123628]/8 text-[#123628] border-[#123628]/15 dark:bg-[#1C7D5A]/25 dark:text-[#123628] dark:border-[#1C7D5A]/40",
+      "bg-[#123628]/8 text-[#123628] border-[#123628]/15 dark:bg-[#1C7D5A]/25 dark:text-[#6ee7b7] dark:border-[#1C7D5A]/40",
     bar: "bg-gradient-to-r from-[#123628] to-[#1C7D5A]",
     valueText: "text-[#123628] dark:text-fg-main",
   },
@@ -168,6 +168,59 @@ export const ChartTooltip = ({ active, payload, label, currency = true }) => {
             </span>
           </div>
         ))}
+      </div>
+    </div>
+  );
+};
+
+export const DashboardPagination = ({
+  pagination,
+  onPageChange,
+  loading = false,
+  compact = false,
+}) => {
+  if (!pagination || Number(pagination.totalPages || 1) <= 1) return null;
+
+  const page = Number(pagination.page || 1);
+  const totalPages = Number(pagination.totalPages || 1);
+  const total = Number(pagination.total || 0);
+  const hasPrev = Boolean(pagination.hasPrev ?? page > 1);
+  const hasNext = Boolean(pagination.hasNext ?? page < totalPages);
+
+  return (
+    <div
+      className={`flex items-center justify-between gap-2 pt-3 mt-3 border-t border-border/80 ${
+        compact ? "text-[10px]" : "text-[11px]"
+      }`}
+    >
+      <span className="text-fg-muted font-semibold inline-flex items-center gap-1.5">
+        {loading && <Loader2 className="w-3 h-3 animate-spin text-[#1C7D5A]" />}
+        মোট {formatBnNumber(total)}টি
+      </span>
+      <div className="inline-flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => onPageChange(page - 1)}
+          disabled={!hasPrev || loading}
+          aria-label="আগের পৃষ্ঠা"
+          className="inline-flex items-center gap-0.5 px-2 py-1 rounded-[8px] border border-border bg-[#f8faf9] dark:bg-background text-[#123628] dark:text-fg-main font-bold hover:border-[#1C7D5A]/40 hover:bg-[#e8f5f0] dark:hover:bg-[#1C7D5A]/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+        >
+          <ChevronLeft className="w-3.5 h-3.5" />
+          {!compact && <span>আগে</span>}
+        </button>
+        <span className="px-2 py-1 rounded-[8px] bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] dark:text-[#6ee7b7] font-extrabold tabular-nums">
+          {formatBnNumber(page)} / {formatBnNumber(totalPages)}
+        </span>
+        <button
+          type="button"
+          onClick={() => onPageChange(page + 1)}
+          disabled={!hasNext || loading}
+          aria-label="পরের পৃষ্ঠা"
+          className="inline-flex items-center gap-0.5 px-2 py-1 rounded-[8px] border border-border bg-[#f8faf9] dark:bg-background text-[#123628] dark:text-fg-main font-bold hover:border-[#1C7D5A]/40 hover:bg-[#e8f5f0] dark:hover:bg-[#1C7D5A]/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+        >
+          {!compact && <span>পরে</span>}
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
       </div>
     </div>
   );

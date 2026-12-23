@@ -26,11 +26,15 @@ import {
   SectionHeading,
   KpiCard,
   ChartTooltip,
+  DashboardPagination,
 } from "./DashboardHelpers";
 import { formatBDT, formatBnNumber } from "./formatters";
 
 const FinancialSection = ({
   financial = {},
+  pagination = {},
+  sectionLoading = {},
+  onSectionPageChange,
   selectedYear,
   availableYears = [],
   onYearChange,
@@ -46,10 +50,9 @@ const FinancialSection = ({
   const classFeeCollection = financial.classFeeCollection || [];
   const dueSummary = financial.dueSummary || {};
 
-  const totalClassFeeCollected = classFeeCollection.reduce(
-    (sum, item) => sum + Number(item.collected || 0),
-    0
-  );
+  // Strictly from backend API (zero frontend aggregation)
+  const totalClassFeeCollected = Number(financial.totalClassFeeCollected ?? 0);
+  const activeAccountsCount = Number(accountSummary.activeAccountsCount ?? accounts.length ?? 0);
 
   const formatAxisTick = (val) => {
     if (val >= 100000) return `${formatBnNumber((val / 100000).toFixed(1))}L`;
@@ -313,7 +316,7 @@ const FinancialSection = ({
                       বর্তমান ব্যালেন্স
                     </span>
                     <span className="text-[10px] text-fg-muted">
-                      {formatBnNumber(accounts.length)}টি সক্রিয় অ্যাকাউন্ট
+                      {formatBnNumber(activeAccountsCount)}টি সক্রিয় অ্যাকাউন্ট
                     </span>
                   </div>
                 </div>
@@ -338,10 +341,14 @@ const FinancialSection = ({
               />
             </div>
             {accounts.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {accounts.slice(0, 3).map((acc) => (
+              <div
+                className={`flex flex-wrap gap-1.5 pt-1 transition-opacity ${
+                  sectionLoading.accounts ? "opacity-60" : "opacity-100"
+                }`}
+              >
+                {accounts.map((acc) => (
                   <span
-                    key={acc._id}
+                    key={acc._id || acc.id}
                     className="px-2 py-0.5 rounded-md bg-[#f8faf9] dark:bg-background border border-border text-[10px] font-semibold text-fg-muted"
                   >
                     {acc.name}:{" "}
@@ -352,6 +359,12 @@ const FinancialSection = ({
                 ))}
               </div>
             )}
+            <DashboardPagination
+              pagination={pagination.accounts}
+              loading={Boolean(sectionLoading.accounts)}
+              compact
+              onPageChange={(nextPage) => onSectionPageChange?.("accounts", nextPage)}
+            />
           </div>
         </div>
       </div>
@@ -418,7 +431,11 @@ const FinancialSection = ({
                 এখনো কোনো শ্রেণি ভিত্তিক ফি তথ্য পাওয়া যায়নি
               </div>
             ) : (
-              <div className="h-56 w-full">
+              <div
+                className={`h-56 w-full transition-opacity ${
+                  sectionLoading.classFeeCollection ? "opacity-60" : "opacity-100"
+                }`}
+              >
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={classFeeCollection} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" strokeOpacity={0.6} />
@@ -465,6 +482,13 @@ const FinancialSection = ({
               {formatBDT(totalClassFeeCollected)}
             </span>
           </div>
+          <DashboardPagination
+            pagination={pagination.classFeeCollection}
+            loading={Boolean(sectionLoading.classFeeCollection)}
+            onPageChange={(nextPage) =>
+              onSectionPageChange?.("classFeeCollection", nextPage)
+            }
+          />
         </div>
 
         {/* Right: Highlight Pending Due Card */}

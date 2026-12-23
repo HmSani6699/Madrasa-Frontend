@@ -151,65 +151,14 @@ const StaffAttendanceReport = () => {
         if (attRes.data?.success && Array.isArray(attRes.data.data)) {
           attendanceRecords = attRes.data.data;
         }
-      } catch {
-        // Fallback gracefully to mock data
-      }
-
-      // Default mock staff if backend returns empty
-      if (!staffList.length) {
-        staffList = [
-          {
-            _id: "st-1",
-            firstName: "Maulana Abdul",
-            lastName: "Karim",
-            designation: "Head Teacher",
-            department: "Academic / Teaching",
-          },
-          {
-            _id: "st-2",
-            firstName: "Hafez Mohammad",
-            lastName: "Ali",
-            designation: "Senior Teacher",
-            department: "Academic / Teaching",
-          },
-          {
-            _id: "st-3",
-            firstName: "Hossain",
-            lastName: "Ahmed",
-            designation: "Junior Teacher",
-            department: "Academic / Teaching",
-          },
-          {
-            _id: "st-4",
-            firstName: "Abdur",
-            lastName: "Rahim",
-            designation: "Assistant Teacher",
-            department: "Academic / Teaching",
-          },
-          {
-            _id: "st-5",
-            firstName: "Khadija",
-            lastName: "Begum",
-            designation: "Accountant",
-            department: "Accounts & Finance",
-          },
-          {
-            _id: "st-6",
-            firstName: "Sultan",
-            lastName: "Mahmud",
-            designation: "Administrative Officer",
-            department: "Administration",
-          },
-        ].filter(
-          (s) =>
-            selectedDepartment === "all" ||
-            s.department.toLowerCase().includes(selectedDepartment.toLowerCase())
-        );
+      } catch (err) {
+        console.error("Failed to fetch staff attendance report:", err);
+        toast.error(err?.response?.data?.message || "স্টাফ হাজিরা রিপোর্ট লোড করতে সমস্যা হয়েছে");
       }
 
       const totals = { w: 0, p: 0, a: 0, l: 0, hd: 0 };
 
-      const mappedStaff = staffList.map((member, staffIdx) => {
+      const mappedStaff = staffList.map((member) => {
         const memberAttendance = {};
         let stats = { w: 0, p: 0, a: 0, l: 0, hd: 0, perc: "0%" };
         let totalWorkingDays = 0;
@@ -269,29 +218,6 @@ const StaffAttendanceReport = () => {
 
             if (memberAttendance[dayNum] !== "W") {
               memberAttendance[dayNum] = code;
-            }
-          });
-        } else {
-          // Realistic seed attendance for mock/empty backend
-          generatedDays.forEach((d) => {
-            const dayNum = parseInt(d.num, 10);
-            if (memberAttendance[dayNum] !== "W") {
-              const pseudoRandom = (dayNum + staffIdx * 7) % 25;
-              if (pseudoRandom === 0) {
-                memberAttendance[dayNum] = "A";
-                stats.a++;
-                totals.a++;
-              } else if (pseudoRandom === 1) {
-                memberAttendance[dayNum] = "L";
-                stats.l++;
-                totals.l++;
-                presentDays++;
-              } else {
-                memberAttendance[dayNum] = "P";
-                stats.p++;
-                totals.p++;
-                presentDays++;
-              }
             }
           });
         }

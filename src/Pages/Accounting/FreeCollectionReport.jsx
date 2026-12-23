@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   FileText,
   Search,
@@ -6,8 +6,6 @@ import {
   Download,
   FilterX,
   Loader2,
-  ChevronLeft,
-  ChevronRight,
   Wallet,
   Receipt,
   CheckCircle2,
@@ -18,6 +16,8 @@ import { toast } from "react-hot-toast";
 import accountantService from "../../services/accountantService";
 import { useAuth } from "../../context/AuthContext";
 import Voucher from "../../components/Voucher";
+import ServerPagination from "../../components/ServerPagination";
+import { useDebouncedValue } from "../../utils/admissionHelpers";
 import {
   exportToCSV,
   printHtmlReport,
@@ -25,12 +25,15 @@ import {
   MONTH_OPTIONS,
 } from "../../utils/reportExport";
 
-const ITEMS_PER_PAGE = 15;
+const DEFAULT_LIMIT = 15;
+const isCanceled = (err) =>
+  err?.name === "CanceledError" || err?.code === "ERR_CANCELED" || err?.name === "AbortError";
 
 const FreeCollectionReport = () => {
   const { currentMadrasa } = useAuth();
   const [rows, setRows] = useState([]);
   const [classes, setClasses] = useState([]);
+  const [availableYears, setAvailableYears] = useState([]);
   const [summary, setSummary] = useState({
     totalCollected: 0,
     totalDiscount: 0,
@@ -39,32 +42,58 @@ const FreeCollectionReport = () => {
     receiptCount: 0,
     voidedCount: 0,
   });
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: DEFAULT_LIMIT,
+    total: 0,
+    totalPages: 1,
+  });
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
 
-  // Filters
+  // Server-side filters
   const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
   const [selectedClass, setSelectedClass] = useState("all");
   const [selectedMonth, setSelectedMonth] = useState("all");
   const [selectedYear, setSelectedYear] = useState("all");
   const [selectedMethod, setSelectedMethod] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
+  const [limit, setLimit] = useState(DEFAULT_LIMIT);
 
   // Voucher Modal
   const [selectedVoucher, setSelectedVoucher] = useState(null);
+  const abortRef = useRef(null);
+
+  const buildFilterParams = useCallback(
+    (overrides = {}) => ({
+      class_id: selectedClass,
+      month: selectedMonth,
+      year: selectedYear,
+      payment_method: selectedMethod,
+      status: selectedStatus,
+      ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+      ...overrides,
+    }),
+    [selectedClass, selectedMonth, selectedYear, selectedMethod, selectedStatus, debouncedSearch]
+  );
 
   const fetchReport = useCallback(async () => {
+    if (abortRef.current) abortRef.current.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
     try {
-      const res = await accountantService.getFeeCollectionReport({
-        class_id: selectedClass,
-        month: selectedMonth,
-        year: selectedYear,
-        payment_method: selectedMethod,
-        status: selectedStatus,
-      });
+      const res = await accountantService.getFeeCollectionReport(
+        buildFilterParams({ page: currentPage, limit }),
+        { signal: controller.signal }
+      );
+      if (controller.signal.aborted) return;
+
       if (res?.success) {
-        setRows(res.data || []);
+        setRows(Array.isArray(res.data) ? res.data : []);
         setSummary(
           res.summary || {
             totalCollected: 0,
@@ -75,54 +104,36 @@ const FreeCollectionReport = () => {
             voidedCount: 0,
           }
         );
-        setClasses(res.classes || []);
+        setClasses(Array.isArray(res.classes) ? res.classes : []);
+        if (Array.isArray(res.availableYears)) setAvailableYears(res.availableYears);
+        setPagination(
+          res.pagination || { page: currentPage, limit, total: 0, totalPages: 1 }
+        );
+      } else {
+        toast.error(res?.message || "ফি কালেকশন রিপোর্ট লোড করা যায়নি");
       }
     } catch (err) {
+      if (isCanceled(err) || controller.signal.aborted) return;
       console.error("Fee Collection Report Error:", err);
       toast.error(
         err?.response?.data?.message || "ফি কালেকশন রিপোর্ট লোড করতে সমস্যা হয়েছে"
       );
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, [selectedClass, selectedMonth, selectedYear, selectedMethod, selectedStatus]);
+  }, [buildFilterParams, currentPage, limit]);
 
   useEffect(() => {
     fetchReport();
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
   }, [fetchReport]);
 
-  const filteredRows = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        (r.student_name || "").toLowerCase().includes(q) ||
-        (r.student_code || "").toLowerCase().includes(q) ||
-        (r.receipt_no || "").toLowerCase().includes(q) ||
-        (r.roll_number || "").toLowerCase().includes(q) ||
-        (r.fee_heads || "").toLowerCase().includes(q)
-    );
-  }, [rows, searchTerm]);
-
-  useEffect(() => {
+  const handleFilterChange = (setter) => (value) => {
+    setter(value);
     setCurrentPage(1);
-  }, [searchTerm, selectedClass, selectedMonth, selectedYear, selectedMethod, selectedStatus]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / ITEMS_PER_PAGE));
-  const paginatedRows = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredRows.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredRows, currentPage]);
-
-  const activeFilteredTotals = useMemo(() => {
-    const active = filteredRows.filter((r) => !r.is_voided);
-    return {
-      collected: active.reduce((s, r) => s + Number(r.paid_amount || 0), 0),
-      discount: active.reduce((s, r) => s + Number(r.discount || 0), 0),
-      due: active.reduce((s, r) => s + Number(r.remaining_due || 0), 0),
-      count: active.length,
-    };
-  }, [filteredRows]);
+  };
 
   const hasActiveFilters =
     searchTerm ||
@@ -139,6 +150,7 @@ const FreeCollectionReport = () => {
     setSelectedYear("all");
     setSelectedMethod("all");
     setSelectedStatus("all");
+    setCurrentPage(1);
   };
 
   const getStatusBadge = (status) => {
@@ -196,9 +208,29 @@ const FreeCollectionReport = () => {
     });
   };
 
-  const handleExportCSV = () => {
-    if (filteredRows.length === 0) {
-      toast.error("ডাউনলোড করার মতো কোনো তথ্য নেই");
+  const fetchAllForExport = async () => {
+    setExporting(true);
+    try {
+      const res = await accountantService.getFeeCollectionReport(
+        buildFilterParams({ export: "all" })
+      );
+      if (res?.success && Array.isArray(res.data)) {
+        return { rows: res.data, summary: res.summary || summary };
+      }
+      toast.error("রিপোর্ট এক্সপোর্ট ডাটা লোড করা যায়নি");
+      return null;
+    } catch {
+      toast.error("রিপোর্ট এক্সপোর্ট করতে সমস্যা হয়েছে");
+      return null;
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportCSV = async () => {
+    const result = await fetchAllForExport();
+    if (!result || result.rows.length === 0) {
+      if (result) toast.error("ডাউনলোড করার মতো কোনো তথ্য নেই");
       return;
     }
     const headers = [
@@ -218,7 +250,7 @@ const FreeCollectionReport = () => {
       "মাধ্যম",
       "অবস্থা",
     ];
-    const dataRows = filteredRows.map((r, i) => [
+    const dataRows = result.rows.map((r, i) => [
       i + 1,
       r.receipt_no,
       r.date,
@@ -240,15 +272,15 @@ const FreeCollectionReport = () => {
       "",
       "",
       "",
-      `সর্বমোট (${activeFilteredTotals.count} টি সক্রিয় রসিদ)`,
+      `সর্বমোট (${result.summary.receiptCount} টি রসিদ)`,
       "",
       "",
       "",
       "",
-      "",
-      activeFilteredTotals.discount,
-      activeFilteredTotals.collected,
-      activeFilteredTotals.due,
+      result.summary.totalNetPayable,
+      result.summary.totalDiscount,
+      result.summary.totalCollected,
+      result.summary.totalDue,
       "",
       "",
     ];
@@ -260,21 +292,22 @@ const FreeCollectionReport = () => {
     });
   };
 
-  const handlePrintReport = () => {
-    if (filteredRows.length === 0) {
-      toast.error("প্রিন্ট করার মতো কোনো তথ্য নেই");
+  const handlePrintReport = async () => {
+    const result = await fetchAllForExport();
+    if (!result || result.rows.length === 0) {
+      if (result) toast.error("প্রিন্ট করার মতো কোনো তথ্য নেই");
       return;
     }
     printHtmlReport({
       title: "ফি কালেকশন রিপোর্ট (Fee Collection Report)",
-      subtitle: `ফিল্টারকৃত রসিদ: ${filteredRows.length} টি`,
+      subtitle: `ফিল্টারকৃত রসিদ: ${result.summary.receiptCount} টি`,
       madrasaName: currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা",
       madrasaAddress: currentMadrasa?.address || "",
       summaryItems: [
-        { label: "মোট আদায়", value: formatBDT(activeFilteredTotals.collected) },
-        { label: "মোট ছাড়", value: formatBDT(activeFilteredTotals.discount) },
-        { label: "অবশিষ্ট বকেয়া", value: formatBDT(activeFilteredTotals.due) },
-        { label: "সক্রিয় রসিদ", value: `${activeFilteredTotals.count} টি` },
+        { label: "মোট আদায়", value: formatBDT(result.summary.totalCollected) },
+        { label: "মোট ছাড়", value: formatBDT(result.summary.totalDiscount) },
+        { label: "অবশিষ্ট বকেয়া", value: formatBDT(result.summary.totalDue) },
+        { label: "মোট রসিদ", value: `${result.summary.receiptCount} টি` },
       ],
       columns: [
         { label: "ক্রম", align: "center" },
@@ -289,7 +322,7 @@ const FreeCollectionReport = () => {
         { label: "মাধ্যম", align: "center" },
         { label: "অবস্থা", align: "center" },
       ],
-      rows: filteredRows.map((r, i) => [
+      rows: result.rows.map((r, i) => [
         i + 1,
         r.receipt_no,
         r.date,
@@ -305,79 +338,71 @@ const FreeCollectionReport = () => {
     });
   };
 
-  const currentYear = new Date().getFullYear();
-  const years = [currentYear - 1, currentYear, currentYear + 1];
-
   return (
-    <div className="space-y-6 pb-16 animate-in fade-in duration-500">
+    <div className="space-y-6 pb-10 animate-in fade-in duration-300">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-black text-slate-800 flex items-center gap-3">
+          <h1 className="text-[18px] font-black text-slate-800 flex items-center gap-3">
             <Receipt className="w-7 h-7 text-[#1C7D5A]" />
-            ফি কালেকশন রিপোর্ট (Fee Collection Report)
+            ফি কালেকশন রিপোর্ট
           </h1>
-          <p className="text-sm text-slate-500 font-semibold mt-1">
-            সকল শিক্ষার্থীর ফি আদায়ের বিস্তারিত টেবিল ও রসিদ বিবরণী
-          </p>
+
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            disabled={exporting || summary.receiptCount === 0}
             onClick={handlePrintReport}
-            className="px-4 py-2 bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 rounded-lg font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
+            className="px-4 py-2 bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 rounded-[8px] font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors disabled:opacity-50"
           >
             <Printer className="w-4 h-4 text-[#1C7D5A]" />
             রিপোর্ট প্রিন্ট
           </button>
           <button
             type="button"
+            disabled={exporting || summary.receiptCount === 0}
             onClick={handleExportCSV}
-            className="px-4 py-2 bg-[#1C7D5A] hover:bg-[#123628] text-white rounded-lg font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
+            className="px-4 py-2 bg-[#1C7D5A] hover:bg-[#123628] text-white rounded-[8px] font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors disabled:opacity-50"
           >
-            <Download className="w-4 h-4" />
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             CSV ডাউনলোড
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI Cards (Server-Aggregated) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-[8px] p-5 shadow-sm  flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">মোট ফি আদায়</p>
+            <p className="text-xs font-bold text-slate-400">মোট ফি আদায়</p>
             <p className="text-2xl font-black text-[#1C7D5A] mt-1">
-              {formatBDT(activeFilteredTotals.collected)}
+              {formatBDT(summary.totalCollected)}
             </p>
           </div>
-          <div className="w-11 h-11 bg-emerald-50 text-[#1C7D5A] rounded-xl flex items-center justify-center">
+          <div className="w-11 h-11 bg-[#e8f5f0] text-[#1C7D5A] rounded-xl flex items-center justify-center">
             <Wallet className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-[8px] p-5 shadow-sm  flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">মোট রসিদ</p>
+            <p className="text-xs font-bold text-slate-400">মোট রসিদ</p>
             <p className="text-2xl font-black text-slate-800 mt-1">
-              {activeFilteredTotals.count} টি
+              {summary.receiptCount} টি
             </p>
-            {summary.voidedCount > 0 && (
-              <p className="text-[11px] text-slate-400 font-semibold">
-                বাতিল: {summary.voidedCount} টি
-              </p>
-            )}
           </div>
           <div className="w-11 h-11 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center">
             <FileText className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-[8px] p-5 shadow-sm  flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">মোট মওকুফ / ছাড়</p>
+            <p className="text-xs font-bold text-slate-400">মোট মওকুফ / ছাড়</p>
             <p className="text-2xl font-black text-amber-600 mt-1">
-              {formatBDT(activeFilteredTotals.discount)}
+              {formatBDT(summary.totalDiscount)}
             </p>
           </div>
           <div className="w-11 h-11 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center">
@@ -385,11 +410,11 @@ const FreeCollectionReport = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-lg p-5 shadow-sm border border-slate-200 flex items-center justify-between">
+        <div className="bg-white rounded-[8px] p-5 shadow-sm  flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">রসিদভিত্তিক বকেয়া</p>
+            <p className="text-xs font-bold text-slate-400">রসিদভিত্তিক বকেয়া</p>
             <p className="text-2xl font-black text-rose-600 mt-1">
-              {formatBDT(activeFilteredTotals.due)}
+              {formatBDT(summary.totalDue)}
             </p>
           </div>
           <div className="w-11 h-11 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center">
@@ -398,27 +423,27 @@ const FreeCollectionReport = () => {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white p-4 rounded-lg border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-center">
+      {/* Filters (100% Server-Side) */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-center">
         <div className="relative lg:col-span-2">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => handleFilterChange(setSearchTerm)(e.target.value)}
             placeholder="ছাত্রের নাম, আইডি, রোল বা রসিদ নং..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-800 outline-none focus:border-[#1C7D5A]"
+            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-[8px] text-sm font-medium text-slate-800 outline-none focus:border-[#1C7D5A] focus:bg-white"
           />
         </div>
 
         <select
           value={selectedClass}
-          onChange={(e) => setSelectedClass(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedClass)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           <option value="all">সকল ক্লাস</option>
           {classes.map((cls) => (
-            <option key={cls._id} value={cls._id}>
+            <option key={cls._id || cls.id} value={cls._id || cls.id}>
               {cls.name}
             </option>
           ))}
@@ -426,8 +451,8 @@ const FreeCollectionReport = () => {
 
         <select
           value={selectedMonth}
-          onChange={(e) => setSelectedMonth(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedMonth)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           {MONTH_OPTIONS.map((m) => (
             <option key={m.value} value={m.value === "all" ? "all" : m.num}>
@@ -438,11 +463,11 @@ const FreeCollectionReport = () => {
 
         <select
           value={selectedYear}
-          onChange={(e) => setSelectedYear(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedYear)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           <option value="all">সকল বছর</option>
-          {years.map((y) => (
+          {availableYears.map((y) => (
             <option key={y} value={String(y)}>
               {y}
             </option>
@@ -451,8 +476,8 @@ const FreeCollectionReport = () => {
 
         <select
           value={selectedMethod}
-          onChange={(e) => setSelectedMethod(e.target.value)}
-          className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+          onChange={(e) => handleFilterChange(setSelectedMethod)(e.target.value)}
+          className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
         >
           <option value="all">সকল মাধ্যম</option>
           <option value="Cash">Cash</option>
@@ -464,20 +489,20 @@ const FreeCollectionReport = () => {
         <div className="flex items-center gap-2">
           <select
             value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
+            onChange={(e) => handleFilterChange(setSelectedStatus)(e.target.value)}
+            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-semibold text-slate-700 outline-none focus:border-[#1C7D5A]"
           >
             <option value="all">সকল অবস্থা</option>
             <option value="Paid">পরিশোধিত (Paid)</option>
             <option value="Partial">আংশিক (Partial)</option>
-            <option value="Voided">বাতিল (Voided)</option>
+            <option value="Unpaid">বকেয়া (Unpaid)</option>
           </select>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={resetFilters}
               title="রিসেট"
-              className="p-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-lg border border-slate-200 cursor-pointer shrink-0"
+              className="p-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 rounded-[8px] border border-slate-200 cursor-pointer shrink-0"
             >
               <FilterX className="w-4 h-4" />
             </button>
@@ -486,13 +511,13 @@ const FreeCollectionReport = () => {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center">
             <Loader2 className="w-8 h-8 animate-spin text-[#1C7D5A] mb-3" />
             <p className="text-sm font-bold text-slate-500">তথ্য লোড হচ্ছে...</p>
           </div>
-        ) : filteredRows.length === 0 ? (
+        ) : rows.length === 0 ? (
           <div className="py-20 text-center space-y-2">
             <Receipt className="w-10 h-10 text-slate-300 mx-auto" />
             <p className="text-sm font-bold text-slate-500">
@@ -503,7 +528,7 @@ const FreeCollectionReport = () => {
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[1050px]">
-                <thead className="bg-[#1C7D5A18] text-slate-800 text-[11px] uppercase font-black tracking-wider whitespace-nowrap">
+                <thead className="bg-[#f4f8f6] text-slate-700 text-[11px] uppercase font-black tracking-wider whitespace-nowrap">
                   <tr>
                     <th className="px-4 py-3.5"># / রসিদ নং</th>
                     <th className="px-4 py-3.5">তারিখ</th>
@@ -519,14 +544,13 @@ const FreeCollectionReport = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {paginatedRows.map((row, idx) => {
-                    const serial = (currentPage - 1) * ITEMS_PER_PAGE + idx + 1;
+                  {rows.map((row, idx) => {
+                    const serial = (pagination.page - 1) * pagination.limit + idx + 1;
                     return (
                       <tr
-                        key={row._id}
-                        className={`hover:bg-slate-50/70 transition-colors ${
-                          row.is_voided ? "opacity-60 bg-slate-50/50" : ""
-                        }`}
+                        key={row._id || row.id}
+                        className={`hover:bg-slate-50/70 transition-colors ${row.is_voided ? "opacity-60 bg-slate-50/50" : ""
+                          }`}
                       >
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="text-[11px] font-bold text-slate-400">#{serial}</div>
@@ -581,7 +605,7 @@ const FreeCollectionReport = () => {
                           <button
                             type="button"
                             onClick={() => openReceiptVoucher(row)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-[#1C7D5A] text-slate-700 hover:text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-[#1C7D5A] text-slate-700 hover:text-white rounded-[8px] text-xs font-bold transition-colors cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5" />
                             রসিদ
@@ -591,19 +615,19 @@ const FreeCollectionReport = () => {
                     );
                   })}
                 </tbody>
-                <tfoot className="bg-slate-50 border-t-2 border-slate-200 text-sm font-black">
+                <tfoot className="bg-[#f8faf9] border-t-2 border-slate-200 text-sm font-black">
                   <tr>
                     <td colSpan="5" className="px-4 py-3 text-right text-slate-700">
-                      মোট ({activeFilteredTotals.count} টি সক্রিয় রসিদ):
+                      সর্বমোট ({summary.receiptCount} টি রসিদ):
                     </td>
                     <td className="px-4 py-3 text-right text-amber-600 whitespace-nowrap">
-                      {formatBDT(activeFilteredTotals.discount)}
+                      {formatBDT(summary.totalDiscount)}
                     </td>
                     <td className="px-4 py-3 text-right text-[#1C7D5A] whitespace-nowrap">
-                      {formatBDT(activeFilteredTotals.collected)}
+                      {formatBDT(summary.totalCollected)}
                     </td>
                     <td className="px-4 py-3 text-right text-rose-600 whitespace-nowrap">
-                      {formatBDT(activeFilteredTotals.due)}
+                      {formatBDT(summary.totalDue)}
                     </td>
                     <td colSpan="3"></td>
                   </tr>
@@ -611,36 +635,19 @@ const FreeCollectionReport = () => {
               </table>
             </div>
 
-            {totalPages > 1 && (
-              <div className="bg-slate-50/70 px-5 py-3.5 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <p className="text-xs font-bold text-slate-500">
-                  মোট {filteredRows.length} টি রেকর্ডের মধ্যে{" "}
-                  {(currentPage - 1) * ITEMS_PER_PAGE + 1} -{" "}
-                  {Math.min(currentPage * ITEMS_PER_PAGE, filteredRows.length)} দেখানো হচ্ছে
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={currentPage === 1}
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="p-1.5 border border-slate-200 rounded-lg bg-white text-slate-600 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="px-3 text-xs font-bold text-slate-700">
-                    পৃষ্ঠা {currentPage} / {totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    className="p-1.5 border border-slate-200 rounded-lg bg-white text-slate-600 disabled:opacity-40 cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
+            <ServerPagination
+              page={pagination.page}
+              limit={pagination.limit}
+              total={pagination.total}
+              totalPages={pagination.totalPages}
+              onPageChange={(nextPage) => setCurrentPage(nextPage)}
+              onLimitChange={(nextLimit) => {
+                setLimit(nextLimit);
+                setCurrentPage(1);
+              }}
+              limitOptions={[15, 30, 50]}
+              itemLabel="টি রসিদ"
+            />
           </>
         )}
       </div>

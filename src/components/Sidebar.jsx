@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router";
 import { useAuth } from "../context/AuthContext";
+import { usePortalSettings } from "../context/PortalSettingsContext";
 import {
   LayoutDashboard,
   Settings,
@@ -150,6 +151,11 @@ const SidebarItem = ({ item, level = 0 }) => {
     item.path === "/admin/certificate" &&
     location.pathname.startsWith("/admin/certificate");
 
+  const isReportsSubRoute =
+    item.path === "/admin/reports" &&
+    (location.pathname.startsWith("/admin/reports") ||
+      location.pathname.startsWith("/admin/accounting/report/"));
+
   const isCustomActive =
     isStudentMgmtSubRoute ||
     isEmployeeMgmtSubRoute ||
@@ -161,7 +167,8 @@ const SidebarItem = ({ item, level = 0 }) => {
     isIncomeExpenseSubRoute ||
     isDonationsSubRoute ||
     isCardSubRoute ||
-    isCertificateSubRoute;
+    isCertificateSubRoute ||
+    isReportsSubRoute;
 
   return (
     <NavLink
@@ -205,7 +212,29 @@ const SidebarItem = ({ item, level = 0 }) => {
 
 const Sidebar = ({ isMobileOpen, closeMobile }) => {
   const { user, logout, currentMadrasa } = useAuth();
+  const { settings } = usePortalSettings();
   const { t } = useTranslation();
+  const [failedLogoSrc, setFailedLogoSrc] = useState(null);
+
+  const isSuperAdmin = user?.role === "super_admin";
+  const activeMadrasaId = String(currentMadrasa?.id || currentMadrasa?._id || user?.madrasa_id || "");
+  const settingsMadrasaId = String(settings?.madrasa?.id || settings?.madrasa?._id || "");
+  const portalLogoBelongsToCurrent =
+    Boolean(activeMadrasaId && settingsMadrasaId && activeMadrasaId === settingsMadrasaId);
+
+  const rawPortalLogo = portalLogoBelongsToCurrent ? settings?.branding?.logo : "";
+  const rawMadrasaLogo = currentMadrasa?.logo || "";
+  const candidateLogo = [rawPortalLogo, rawMadrasaLogo].find(
+    (src) =>
+      typeof src === "string" &&
+      src.trim() !== "" &&
+      src.trim() !== "/portal/school.png" &&
+      src.trim() !== "/madrasa-sheba-logo.png"
+  );
+  const sidebarLogoSrc =
+    !isSuperAdmin && candidateLogo && failedLogoSrc !== candidateLogo
+      ? candidateLogo
+      : "/madrasa-sheba-logo.png";
 
   const superAdminLinks = [
     {
@@ -301,19 +330,21 @@ const Sidebar = ({ isMobileOpen, closeMobile }) => {
   return (
     <aside className={sidebarClasses}>
       {/* Header */}
-      <div className="p-4 flex items-center justify-between border-b border-white/10 bg-[#123628]">
-        <div className="text-center w-full">
-          <div className=" p-1 flex items-center justify-center shadow-md shrink-0">
-            {currentMadrasa?.logo ? (
-              <div>
-                <img src={currentMadrasa.logo} alt="Logo" className="h-[70px] w-[70px]  rounded-full  object-contain rounded-full" />
-
-              </div>
-            ) : (
-              <img src="/madrasa-sheba-logo.png" alt="Madrasa Sheba" className="h-[70px] w-[70px]  rounded-full object-contain rounded-full" />
-            )}
+      <div className="relative px-4 py-5 border-b border-white/10 bg-[#123628]">
+        <div className="text-center w-full flex flex-col items-center">
+          <div className="h-[76px] w-[76px] rounded-full bg-white p-1.5 flex items-center justify-center overflow-hidden shadow-lg ring-2 ring-[#EAB33C]/60 shrink-0 mb-2.5">
+            <img
+              src={sidebarLogoSrc}
+              alt={isSuperAdmin ? "Madrasa Sheba" : (currentMadrasa?.name || "Madrasa Logo")}
+              onError={() => {
+                if (candidateLogo && sidebarLogoSrc === candidateLogo) {
+                  setFailedLogoSrc(candidateLogo);
+                }
+              }}
+              className="h-full w-full object-contain"
+            />
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 w-full px-2">
             <h1 className="font-bold text-[18px] text-white tracking-tight leading-tight truncate">
               {user?.role === "super_admin" ? "মাদ্রাসা সেবা" : (currentMadrasa?.name || "মাদ্রাসা সেবা")}
             </h1>
@@ -322,16 +353,18 @@ const Sidebar = ({ isMobileOpen, closeMobile }) => {
                 {getRoleBadge()}
               </span>
             ) : (
-              <CopyableMadrasaId
-                code={currentMadrasa?.madrasa_code || user?.madrasa_code}
-                variant="sidebar"
-              />
+              <div className="mt-1 flex justify-center">
+                <CopyableMadrasaId
+                  code={currentMadrasa?.madrasa_code || user?.madrasa_code}
+                  variant="sidebar"
+                />
+              </div>
             )}
           </div>
         </div>
         <button
           onClick={closeMobile}
-          className="lg:hidden md:hidden p-1.5 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all ml-2"
+          className="md:hidden absolute top-3 right-3 p-1.5 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition-all"
         >
           <X className="w-5 h-5" />
         </button>

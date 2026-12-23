@@ -219,33 +219,33 @@ const accountantService = {
     return response.data;
   },
 
-  // ---- Accounting Reports (Legacy Routes) ----
-  getFeeCollectionReport: async (params = {}) => {
-    const response = await axiosInstance.get(endpoints.accountant.reports.feeCollections, { params });
+  // ---- Accounting Reports (100% Server-Side Filtered, Aggregated & Paginated) ----
+  getFeeCollectionReport: async (params = {}, config = {}) => {
+    const response = await axiosInstance.get(endpoints.accountant.reports.feeCollections, { ...config, params });
     return response.data;
   },
-  getDueFeesReport: async (params = {}) => {
-    const response = await axiosInstance.get(endpoints.accountant.reports.dueFees, { params });
+  getDueFeesReport: async (params = {}, config = {}) => {
+    const response = await axiosInstance.get(endpoints.accountant.reports.dueFees, { ...config, params });
     return response.data;
   },
-  getSalaryReport: async (params = {}) => {
-    const response = await axiosInstance.get(endpoints.accountant.reports.salaries, { params });
+  getSalaryReport: async (params = {}, config = {}) => {
+    const response = await axiosInstance.get(endpoints.accountant.reports.salaries, { ...config, params });
     return response.data;
   },
-  getDonationReport: async (params = {}) => {
-    const response = await axiosInstance.get(endpoints.accountant.reports.donations, { params });
+  getDonationReport: async (params = {}, config = {}) => {
+    const response = await axiosInstance.get(endpoints.accountant.reports.donations, { ...config, params });
     return response.data;
   },
-  getIncomeExpenseReport: async (params = {}) => {
-    const response = await axiosInstance.get(endpoints.accountant.reports.incomeExpense, { params });
+  getIncomeExpenseReport: async (params = {}, config = {}) => {
+    const response = await axiosInstance.get(endpoints.accountant.reports.incomeExpense, { ...config, params });
     return response.data;
   },
-  getAccountsLedgerReport: async (params = {}) => {
-    const response = await axiosInstance.get(endpoints.accountant.reports.accountsLedger, { params });
+  getAccountsLedgerReport: async (params = {}, config = {}) => {
+    const response = await axiosInstance.get(endpoints.accountant.reports.accountsLedger, { ...config, params });
     return response.data;
   },
-  getBoardingTransportReport: async (params = {}) => {
-    const response = await axiosInstance.get(endpoints.accountant.reports.boardingTransport, { params });
+  getBoardingTransportReport: async (params = {}, config = {}) => {
+    const response = await axiosInstance.get(endpoints.accountant.reports.boardingTransport, { ...config, params });
     return response.data;
   },
 };
