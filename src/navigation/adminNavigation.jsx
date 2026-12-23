@@ -87,33 +87,20 @@ export const adminNavigation = [
     name: "Academic",
     icon: School,
     children: [
-      { name: "Class List", path: "/admin/academic/class", icon: LayoutGrid },
-      { name: "Section List", path: "/admin/academic/section", icon: Shapes },
-      { name: "Subject Type", path: "/admin/academic/subject-type", icon: BookOpen },
-      { name: "Class & Subject Assign", path: "/admin/academic/class-subject", icon: BookMarked },
-      { name: "Class Schedule", path: "/admin/academic/schedule/class", icon: Clock },
+      { name: "Class & Subject", path: "/admin/academic/classes", icon: LayoutGrid },
+      { name: "Class & Teacher Routine", path: "/admin/academic/routine", icon: Clock },
       { name: "Class Syllabus", path: "/admin/academic/syllabus", icon: ClipboardList },
-      { name: "Teacher Schedule", path: "/admin/academic/schedule/teacher", icon: Clock },
     ],
   },
   {
     name: "Homework",
+    path: "/admin/homework",
     icon: BookOpen,
-    children: [
-      { name: "Home Work", path: "/admin/homework/list", icon: BookOpen },
-      { name: "Homework Report", path: "/admin/academic/reports/homework", icon: FileBarChart }
-    ],
   },
   {
-    name: "Examination",
-   icon: GraduationCap,
-    children: [
-      { name: "Exam Name", path: "/admin/exam/term", icon: FileText },
-      { name: "Exam Schedule", path: "/admin/exam/schedule", icon: CalendarDays },
-      { name: "Grade", path: "/admin/exam/grade", icon: Award },
-      { name: "Mark Entries", path: "/admin/exam/marks/entry", icon: Edit },
-      { name: "Tabulation Sheet", path: "/admin/exam/tabulation", icon: Table },
-    ],
+    name: "Examination & Results",
+    path: "/admin/exam",
+    icon: GraduationCap,
   },
   {
     name: "Hifz Tothyo Khata",

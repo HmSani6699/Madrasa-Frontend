@@ -64,6 +64,8 @@
     "exam_attendant_report": "Exam Attendant Report",
 
     "department_section": "Department & Section",
+    "class_subject": "Class & Subject",
+    "class_teacher_routine": "Class & Teacher Routine",
     "class_list": "Class List",
     "section_list": "Section List",
     "subject_type": "Subject Type",
@@ -143,6 +145,7 @@
     "exam_reports": "Exam Reports",
     "student_academic_report": "Student Academic Report",
     "examination": "Examination",
+    "examination_results": "Examination & Results",
     "report_card": "Report Card",
     "progress_reports": "Progress Reports",
     "inventory_reports": "Inventory Reports",

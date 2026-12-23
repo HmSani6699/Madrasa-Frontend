@@ -62,21 +62,16 @@ import StudentAttendance from "../Pages/Admin/StudentAttendance";
 import EmployeeAttendance from "../Pages/Admin/EmployeeAttendance";
 import ExamAttendance from "../Pages/Admin/ExamAttendance";
 import AssignTeacher from "../Pages/Admin/AssignTeacher";
-import SubjectTypeList from "../Pages/Admin/SubjectTypeList";
-import ClassSubjectAssign from "../Pages/Admin/ClassSubjectAssign";
-import ClassList from "../Pages/Admin/ClassList";
-import SectionList from "../Pages/Admin/SectionList";
-import ClassAssign from "../Pages/Admin/ClassAssign";
-import ClassSchedule from "../Pages/Admin/ClassSchedule";
-import ClassSyllabus from "../Pages/Admin/ClassSyllabus";
-import TeacherSchedule from "../Pages/Admin/TeacherSchedule";
-import HomeworkList from "../Pages/Admin/HomeworkList";
-import HomeworkReport from "../Pages/Admin/HomeworkReport";
-import TabulationSheet from "../Pages/Admin/TabulationSheet";
-import ExamScheduleList from "../Pages/Admin/ExamScheduleList";
-import MarkEntries from "../Pages/Admin/MarkEntries";
-import GradesRange from "../Pages/Admin/GradesRange";
-import ExamTerm from "../Pages/Admin/ExamTerm";
+import ClassesSubjectsPage from "../Pages/Admin/Academic/ClassesSubjectsPage";
+import RoutinePage from "../Pages/Admin/Academic/RoutinePage";
+import SyllabusPage from "../Pages/Admin/Academic/SyllabusPage";
+import HomeworkManagementPage from "../Pages/Admin/HomeworkManagementPage";
+import ExamManagementPage from "../Pages/Admin/ExamManagementPage";
+import ExamTermsPage from "../Pages/Admin/Exam/ExamTermsPage";
+import ExamSchedulesPage from "../Pages/Admin/Exam/ExamSchedulesPage";
+import ExamGradesPage from "../Pages/Admin/Exam/ExamGradesPage";
+import ExamMarksPage from "../Pages/Admin/Exam/ExamMarksPage";
+import ExamTabulationPage from "../Pages/Admin/Exam/ExamTabulationPage";
 import IdCardTemplate from "../Pages/Admin/IdCardTemplate";
 import StudentIdCard from "../Pages/Admin/StudentIdCard";
 import EmployeeIdCard from "../Pages/Admin/EmployeeIdCard";
@@ -121,7 +116,6 @@ import StudentAcademicReport from "../Pages/Admin/AcademicReports/StudentAcademi
 import ClassRoutineReport from "../Pages/Admin/AcademicReports/ClassRoutineReport";
 import SyllabusCoverageReport from "../Pages/Admin/AcademicReports/SyllabusCoverageReport";
 import ClassSubjectAssignmentReport from "../Pages/Admin/AcademicReports/ClassSubjectAssignmentReport";
-import OverallHomeworkReport from "../Pages/Admin/AcademicReports/OverallHomeworkReport";
 import StudentAttendanceReport from "../Pages/Admin/StudentAttendanceReport";
 import StaffAttendanceReport from "../Pages/Admin/StaffAttendanceReport";
 import ExamAttendanceReport from "../Pages/Admin/ExamAttendanceReport";
@@ -143,7 +137,6 @@ import PortalContact from "../Pages/Portal/PortalContact";
 import Login from "../Pages/Auth/Login";
 import AccountDeactivated from "../Pages/Auth/AccountDeactivated";
 
-// import DepartmentSectionList from "../Pages/Admin/DepartmentSectionList";
 import PaySalary from "../Pages/Accounting/PaySalary";
 import FreeCollectionReport from "../Pages/Accounting/FreeCollectionReport";
 import DueFeesReport from "../Pages/Accounting/DueFeesReport";
@@ -264,32 +257,17 @@ const flattenRoutes = (navItems) => {
       if (item.path === "/admin/attendance/exam") {
         element = <ExamAttendance />;
       }
-      if (item.path === "/admin/academic/class") {
-        element = <ClassList />;
+      if (item.path === "/admin/academic/classes") {
+        element = <ClassesSubjectsPage />;
       }
-      if (item.path === "/admin/academic/section") {
-        element = <SectionList />;
+      if (item.path === "/admin/academic/routine") {
+        element = <RoutinePage />;
+      }
+      if (item.path === "/admin/academic/syllabus") {
+        element = <SyllabusPage />;
       }
       if (item.path === "/admin/academic/assign-teacher") {
         element = <AssignTeacher />;
-      }
-      if (item.path === "/admin/academic/subject-type") {
-        element = <SubjectTypeList />;
-      }
-      if (item.path === "/admin/academic/class-subject") {
-        element = <ClassSubjectAssign />;
-      }
-      if (item.path === "/admin/academic/class-assign") {
-        element = <ClassAssign />;
-      }
-      if (item.path === "/admin/academic/schedule/class") {
-        element = <ClassSchedule />;
-      }
-      if (item.path === "/admin/academic/syllabus") {
-        element = <ClassSyllabus />;
-      }
-      if (item.path === "/admin/academic/schedule/teacher") {
-        element = <TeacherSchedule />;
       }
       if (item.path === "/admin/academic/reports/student") {
         element = <StudentAcademicReport />;
@@ -303,30 +281,11 @@ const flattenRoutes = (navItems) => {
       if (item.path === "/admin/academic/reports/assignments") {
         element = <ClassSubjectAssignmentReport />;
       }
-      if (item.path === "/admin/academic/reports/homework") {
-        element = <OverallHomeworkReport />;
+      if (item.path === "/admin/homework") {
+        element = <HomeworkManagementPage />;
       }
-
-      if (item.path === "/admin/homework/list") {
-        element = <HomeworkList />;
-      }
-      if (item.path === "/admin/homework/report") {
-        element = <HomeworkReport />;
-      }
-      if (item.path === "/admin/exam/term") {
-        element = <ExamTerm />;
-      }
-      if (item.path === "/admin/exam/schedule") {
-        element = <ExamScheduleList />;
-      }
-      if (item.path === "/admin/exam/grade") {
-        element = <GradesRange />;
-      }
-      if (item.path === "/admin/exam/marks/entry") {
-        element = <MarkEntries />;
-      }
-      if (item.path === "/admin/exam/tabulation") {
-        element = <TabulationSheet />;
+      if (item.path === "/admin/exam") {
+        element = <ExamManagementPage />;
       }
       if (item.path === "/admin/hifz/dashboard") {
         element = <HifzDashboardPage basePath="/admin/hifz" />;
@@ -794,6 +753,42 @@ const router = createBrowserRouter([
                 element: <DeactivatedEmployeeList />,
               },
               {
+                path: "/admin/academic",
+                element: <Navigate to="/admin/academic/classes" replace />,
+              },
+              {
+                path: "/admin/academic/class",
+                element: <Navigate to="/admin/academic/classes" replace />,
+              },
+              {
+                path: "/admin/academic/section",
+                element: <Navigate to="/admin/academic/classes?tab=sections" replace />,
+              },
+              {
+                path: "/admin/academic/subject-type",
+                element: <Navigate to="/admin/academic/classes?tab=types" replace />,
+              },
+              {
+                path: "/admin/academic/class-subject",
+                element: <Navigate to="/admin/academic/classes" replace />,
+              },
+              {
+                path: "/admin/academic/class-assign",
+                element: <Navigate to="/admin/academic/classes" replace />,
+              },
+              {
+                path: "/admin/academic/subject",
+                element: <Navigate to="/admin/academic/classes" replace />,
+              },
+              {
+                path: "/admin/academic/schedule/class",
+                element: <Navigate to="/admin/academic/routine?view=class" replace />,
+              },
+              {
+                path: "/admin/academic/schedule/teacher",
+                element: <Navigate to="/admin/academic/routine?view=teacher" replace />,
+              },
+              {
                 path: "/admin/attendance/take",
                 element: <TakeAttendance />,
               },
@@ -820,6 +815,54 @@ const router = createBrowserRouter([
               {
                 path: "/admin/attendance/report/exam",
                 element: <ExamAttendanceReport />,
+              },
+              {
+                path: "/admin/homework/list",
+                element: <Navigate to="/admin/homework" replace />,
+              },
+              {
+                path: "/admin/homework/report",
+                element: <Navigate to="/admin/homework?tab=reports" replace />,
+              },
+              {
+                path: "/admin/academic/reports/homework",
+                element: <Navigate to="/admin/homework?tab=reports" replace />,
+              },
+              {
+                path: "/admin/exam/terms",
+                element: <ExamTermsPage />,
+              },
+              {
+                path: "/admin/exam/schedules",
+                element: <ExamSchedulesPage />,
+              },
+              {
+                path: "/admin/exam/grades",
+                element: <ExamGradesPage />,
+              },
+              {
+                path: "/admin/exam/marks",
+                element: <ExamMarksPage />,
+              },
+              {
+                path: "/admin/exam/tabulation",
+                element: <ExamTabulationPage />,
+              },
+              {
+                path: "/admin/exam/term",
+                element: <Navigate to="/admin/exam/terms" replace />,
+              },
+              {
+                path: "/admin/exam/schedule",
+                element: <Navigate to="/admin/exam/schedules" replace />,
+              },
+              {
+                path: "/admin/exam/grade",
+                element: <Navigate to="/admin/exam/grades" replace />,
+              },
+              {
+                path: "/admin/exam/marks/entry",
+                element: <Navigate to="/admin/exam/marks" replace />,
               },
               ...adminRoutes,
             ],

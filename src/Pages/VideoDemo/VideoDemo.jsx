@@ -394,7 +394,7 @@ const ADMIN_MENU_SECTIONS = [
             id: "homework-list",
             name: "হোমওয়ার্ক প্রদান ও তালিকা",
             nameEn: "Home Work",
-            path: "/admin/homework/list",
+            path: "/admin/homework",
             icon: BookOpen,
             defaultVideo: {
               title: "শিক্ষার্থীদের দৈনিক সবক ও বাড়ির কাজ প্রদান",

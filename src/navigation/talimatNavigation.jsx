@@ -28,10 +28,10 @@ import {
       name: "Academic Control",
       icon: GraduationCap,
       children: [
-        { name: "Class Scheduling", path: "/admin/academic/schedule/class", icon: Calendar }, // Reusing Admin page for full control
-        { name: "Teacher Routine", path: "/admin/academic/schedule/teacher", icon: Clock },
+        { name: "Class & Subject", path: "/admin/academic/classes", icon: BookOpen },
+        { name: "Class & Teacher Routine", path: "/admin/academic/routine", icon: Clock },
+        { name: "Class Syllabus", path: "/admin/academic/syllabus", icon: Calendar },
         { name: "Assign Teachers", path: "/admin/academic/assign-teacher", icon: UserCheck },
-        { name: "Subject Manager", path: "/admin/academic/subject", icon: BookOpen },
       ]
     },
     {
