@@ -158,6 +158,7 @@
     "frontend": "Frontend",
     "library": "Library",
     "events": "Events",
+    "events_notices": "Events & Notices",
     "boarding_management": "Boarding",
     "daily_meal_roster": "Daily Meal Roster",
     "boarding_students": "Boarding Students",

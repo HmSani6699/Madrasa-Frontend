@@ -82,8 +82,9 @@ const PanelNoticeBoard = () => {
             {[
               { id: "all", label: "সকল" },
               { id: "high", label: "জরুরি" },
-              { id: "Notice", label: "বিজ্ঞপ্তি" },
-              { id: "Event", label: "ইভেন্ট" },
+              { id: "Notice", label: "নোটিশ" },
+              { id: "Event", label: "অনুষ্ঠান" },
+              { id: "Holiday", label: "ছুটি" },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -125,6 +126,15 @@ const PanelNoticeBoard = () => {
         <div className="space-y-3">
           {filteredItems.map((item) => {
             const isEvent = item.kind === "event" || item.type === "Event";
+            const isHoliday = item.kind === "holiday" || item.type === "Holiday";
+            const statusLabelBn =
+              item.status === "active"
+                ? "সক্রিয়"
+                : item.status === "planned"
+                ? "পরিকল্পিত"
+                : item.status === "completed"
+                ? "সম্পন্ন"
+                : item.status;
             return (
               <div
                 key={item.id || item._id}
@@ -135,9 +145,11 @@ const PanelNoticeBoard = () => {
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                       item.priority === "high"
                         ? "bg-rose-50 text-rose-600 dark:bg-rose-950/30"
-                        : isEvent
+                        : isHoliday
                         ? "bg-blue-50 text-blue-600 dark:bg-blue-950/30"
-                        : "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20"
+                        : isEvent
+                        ? "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20"
+                        : "bg-amber-50 text-amber-700 dark:bg-amber-950/30"
                     }`}
                   >
                     {isEvent ? <CalendarDays className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
@@ -147,12 +159,14 @@ const PanelNoticeBoard = () => {
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          isEvent
+                          isHoliday
                             ? "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
-                            : "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20"
+                            : isEvent
+                            ? "bg-[#e8f5f0] text-[#1C7D5A] dark:bg-[#1C7D5A]/20"
+                            : "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
                         }`}
                       >
-                        {isEvent ? "ইভেন্ট" : "বিজ্ঞপ্তি"}
+                        {isHoliday ? "ছুটি" : isEvent ? "অনুষ্ঠান" : "নোটিশ"}
                       </span>
                       {item.priority === "high" && (
                         <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-600 text-[10px] font-bold">
@@ -160,8 +174,8 @@ const PanelNoticeBoard = () => {
                         </span>
                       )}
                       {item.status && (
-                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-fg-muted text-[10px] font-semibold uppercase">
-                          {item.status}
+                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-fg-muted text-[10px] font-semibold">
+                          {statusLabelBn}
                         </span>
                       )}
                     </div>

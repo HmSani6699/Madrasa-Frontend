@@ -59,6 +59,7 @@ const PanelNoticesCard = ({
           <div className="space-y-2.5">
             {items.map((n) => {
               const isEvent = n.kind === "event" || n.type === "Event";
+              const isHoliday = n.kind === "holiday" || n.type === "Holiday";
               return (
                 <div
                   key={n.id || n._id}
@@ -67,9 +68,11 @@ const PanelNoticesCard = ({
                   <div className="flex items-center justify-between gap-2">
                     <span
                       className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded ${
-                        isEvent
+                        isHoliday
                           ? "bg-blue-50 text-blue-700"
-                          : "bg-[#e8f5f0] text-[#1C7D5A]"
+                          : isEvent
+                          ? "bg-[#e8f5f0] text-[#1C7D5A]"
+                          : "bg-amber-50 text-amber-700"
                       }`}
                     >
                       {isEvent ? (
@@ -77,7 +80,7 @@ const PanelNoticesCard = ({
                       ) : (
                         <Megaphone className="w-3 h-3" />
                       )}
-                      {isEvent ? "ইভেন্ট" : "বিজ্ঞপ্তি"}
+                      {isHoliday ? "ছুটি" : isEvent ? "অনুষ্ঠান" : "নোটিশ"}
                     </span>
                     <span className="text-[10px] text-fg-muted flex items-center gap-1">
                       <Clock className="w-3 h-3 text-[#1C7D5A]" />

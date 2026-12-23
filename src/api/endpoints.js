@@ -169,7 +169,9 @@ const endpoints = {
   },
   events: {
     list: '/events/v1',
+    stats: '/events/v1/stats',
     byId: (id) => `/events/v1/${id}`,
+    status: (id) => `/events/v1/${id}/status`,
     feed: '/events/v1/feed',
   },
 };

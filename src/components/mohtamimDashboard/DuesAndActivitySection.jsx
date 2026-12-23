@@ -514,7 +514,7 @@ const DuesAndActivitySection = ({
                     <Bell className="w-4 h-4" />
                   </div>
                   <h3 className="text-sm font-bold text-[#123628] dark:text-fg-main">
-                    সর্বশেষ নোটিশ ও ইভেন্ট
+                    সর্বশেষ নোটিশ ও অনুষ্ঠান
                   </h3>
                 </div>
                 <div className="flex items-center gap-3">
@@ -522,7 +522,7 @@ const DuesAndActivitySection = ({
                     to="/admin/events"
                     className="text-[11px] font-bold text-[#1C7D5A] hover:text-[#123628] dark:text-[#156346] hover:underline"
                   >
-                    নোটিশ / ইভেন্ট
+                    নোটিশ ও অনুষ্ঠান
                   </Link>
                   <Link
                     to="/admin/sms-portal"
