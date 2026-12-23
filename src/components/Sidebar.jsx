@@ -123,12 +123,17 @@ const SidebarItem = ({ item, level = 0 }) => {
     item.path === "/admin/exam" &&
     location.pathname.startsWith("/admin/exam");
 
+  const isHifzSubRoute =
+    (item.path === "/admin/hifz" && location.pathname.startsWith("/admin/hifz")) ||
+    (item.path === "/teacher/hifz" && location.pathname.startsWith("/teacher/hifz"));
+
   const isCustomActive =
     isStudentMgmtSubRoute ||
     isEmployeeMgmtSubRoute ||
     isSalarySubRoute ||
     isAttendanceSubRoute ||
-    isExamSubRoute;
+    isExamSubRoute ||
+    isHifzSubRoute;
 
   return (
     <NavLink

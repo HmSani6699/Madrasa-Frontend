@@ -99,10 +99,11 @@ import TransportStudentsPage from "../Pages/Admin/Transport/TransportStudentsPag
 import DailyTripLogPage from "../Pages/Admin/Transport/DailyTripLogPage";
 import TransportExpensesPage from "../Pages/Admin/Transport/TransportExpensesPage";
 import TransportBillingPage from "../Pages/Admin/Transport/TransportBillingPage";
-import HifzDashboardPage from "../Pages/Admin/Hifz/HifzDashboardPage";
+import HifzManagementPage from "../Pages/Admin/HifzManagementPage";
 import HifzDailyEntryPage from "../Pages/Admin/Hifz/HifzDailyEntryPage";
 import HifzWeeklyKhataPage from "../Pages/Admin/Hifz/HifzWeeklyKhataPage";
 import HifzMonthlyReportPage from "../Pages/Admin/Hifz/HifzMonthlyReportPage";
+import HifzSettingsPage from "../Pages/Admin/Hifz/HifzSettingsPage";
 import GuardianHifzKhata from "../Pages/Guardian/GuardianHifzKhata";
 import MessageCenter from "../Pages/Admin/MessageCenter";
 import StudentReports from "../Pages/Admin/StudentReports";
@@ -287,17 +288,8 @@ const flattenRoutes = (navItems) => {
       if (item.path === "/admin/exam") {
         element = <ExamManagementPage />;
       }
-      if (item.path === "/admin/hifz/dashboard") {
-        element = <HifzDashboardPage basePath="/admin/hifz" />;
-      }
-      if (item.path === "/admin/hifz/daily-entry") {
-        element = <HifzDailyEntryPage basePath="/admin/hifz" />;
-      }
-      if (item.path === "/admin/hifz/weekly-khata") {
-        element = <HifzWeeklyKhataPage basePath="/admin/hifz" />;
-      }
-      if (item.path === "/admin/hifz/monthly-report") {
-        element = <HifzMonthlyReportPage basePath="/admin/hifz" />;
+      if (item.path === "/admin/hifz") {
+        element = <HifzManagementPage basePath="/admin/hifz" />;
       }
       if (item.path === "/admin/card/template") {
         element = <IdCardTemplate />;
@@ -524,17 +516,8 @@ const flattenRoutes = (navItems) => {
       if (item.path === "/teacher/exam/schedule") {
         element = <TeacherExamSchedule />;
       }
-      if (item.path === "/teacher/hifz/dashboard") {
-        element = <HifzDashboardPage basePath="/teacher/hifz" />;
-      }
-      if (item.path === "/teacher/hifz/daily-entry") {
-        element = <HifzDailyEntryPage basePath="/teacher/hifz" />;
-      }
-      if (item.path === "/teacher/hifz/weekly-khata") {
-        element = <HifzWeeklyKhataPage basePath="/teacher/hifz" />;
-      }
-      if (item.path === "/teacher/hifz/monthly-report") {
-        element = <HifzMonthlyReportPage basePath="/teacher/hifz" />;
+      if (item.path === "/teacher/hifz") {
+        element = <HifzManagementPage basePath="/teacher/hifz" />;
       }
       if (item.path === "/teacher/attendance/report") {
         element = <TeacherAttendanceReport />;
@@ -705,8 +688,24 @@ const router = createBrowserRouter([
                 element: <Navigate to="/admin/transport/routes" replace />,
               },
               {
-                path: "/admin/hifz",
-                element: <Navigate to="/admin/hifz/dashboard" replace />,
+                path: "/admin/hifz/dashboard",
+                element: <Navigate to="/admin/hifz" replace />,
+              },
+              {
+                path: "/admin/hifz/daily-entry",
+                element: <HifzDailyEntryPage basePath="/admin/hifz" />,
+              },
+              {
+                path: "/admin/hifz/weekly-khata",
+                element: <HifzWeeklyKhataPage basePath="/admin/hifz" />,
+              },
+              {
+                path: "/admin/hifz/monthly-report",
+                element: <HifzMonthlyReportPage basePath="/admin/hifz" />,
+              },
+              {
+                path: "/admin/hifz/settings",
+                element: <HifzSettingsPage basePath="/admin/hifz" />,
               },
               {
                 path: "/admin/settings",
@@ -874,6 +873,22 @@ const router = createBrowserRouter([
             ),
             children: [
               { path: "/teacher", element: <TeachersDashboard /> },
+              {
+                path: "/teacher/hifz/dashboard",
+                element: <Navigate to="/teacher/hifz" replace />,
+              },
+              {
+                path: "/teacher/hifz/daily-entry",
+                element: <HifzDailyEntryPage basePath="/teacher/hifz" />,
+              },
+              {
+                path: "/teacher/hifz/weekly-khata",
+                element: <HifzWeeklyKhataPage basePath="/teacher/hifz" />,
+              },
+              {
+                path: "/teacher/hifz/monthly-report",
+                element: <HifzMonthlyReportPage basePath="/teacher/hifz" />,
+              },
               ...teacherRoutes,
             ],
           },

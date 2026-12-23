@@ -3,6 +3,22 @@ import axiosInstance from "../api/axiosInstance";
 const BASE = "/hifz/v1";
 
 const hifzService = {
+  getBootstrap: async (date) => {
+    const res = await axiosInstance.get(`${BASE}/bootstrap`, {
+      params: date ? { date } : {},
+    });
+    return res.data;
+  },
+  getOptions: async (class_id) => {
+    const res = await axiosInstance.get(`${BASE}/options`, {
+      params: class_id ? { class_id } : {},
+    });
+    return res.data;
+  },
+  getStudentsRoster: async (params = {}) => {
+    const res = await axiosInstance.get(`${BASE}/students`, { params });
+    return res.data;
+  },
   getSettings: async () => {
     const res = await axiosInstance.get(`${BASE}/settings`);
     return res.data;
@@ -11,10 +27,9 @@ const hifzService = {
     const res = await axiosInstance.put(`${BASE}/settings`, { hifz_class_ids });
     return res.data;
   },
-  getDashboard: async (date) => {
-    const res = await axiosInstance.get(`${BASE}/dashboard`, {
-      params: date ? { date } : {},
-    });
+  getDashboard: async (params = {}) => {
+    const query = typeof params === "string" ? { date: params } : params;
+    const res = await axiosInstance.get(`${BASE}/dashboard`, { params: query });
     return res.data;
   },
   getDailyEntries: async (params = {}) => {
@@ -37,6 +52,7 @@ const hifzService = {
     const res = await axiosInstance.get(`${BASE}/monthly-report`, { params });
     return res.data;
   },
+  exportMonthlyReportUrl: `${BASE}/monthly-report/export`,
   getPrintData: async (params = {}) => {
     const res = await axiosInstance.get(`${BASE}/print-data`, { params });
     return res.data;
