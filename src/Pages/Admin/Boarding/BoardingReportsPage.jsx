@@ -11,7 +11,7 @@ import {
 import BoardingPageHeader from "./BoardingPageHeader";
 import { buildPrintBrandingHeaderHtml, PRINT_BRANDING_CSS } from "../../../utils/reportExport";
 
-const BoardingReportsPage = () => {
+const BoardingReportsPage = ({ embedded = false }) => {
   const [selectedDate, setSelectedDate] = useState(getTodayDateStr());
   const [reportMonth, setReportMonth] = useState(getCurrentMonthStr());
   const [slipData, setSlipData] = useState(null);
@@ -152,12 +152,14 @@ const BoardingReportsPage = () => {
   };
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-500">
-      <BoardingPageHeader
-        title="কিচেন সামারি স্লিপ ও মাসিক রিপোর্ট"
-        subtitle="বাবুর্চির জন্য প্রিন্টযোগ্য দৈনিক কিচেন শিট এবং মাসিক আয়-ব্যয়ের লাভ/ক্ষতি হিসাব"
-        icon={FileBarChart}
-      />
+    <div className={embedded ? "space-y-4" : "space-y-5 animate-in fade-in duration-500"}>
+      {!embedded && (
+        <BoardingPageHeader
+          title="কিচেন সামারি স্লিপ ও মাসিক রিপোর্ট"
+          subtitle="বাবুর্চির জন্য প্রিন্টযোগ্য দৈনিক কিচেন শিট এবং মাসিক আয়-ব্যয়ের লাভ/ক্ষতি হিসাব"
+          icon={FileBarChart}
+        />
+      )}
 
       {loading ? (
         <div className="bg-white rounded-[8px] border border-slate-200 p-12 text-center">

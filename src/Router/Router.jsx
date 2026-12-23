@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter, Navigate, useLocation } from "react-router-dom";
 // import Login from "../Pages/Auth/Login";
 import AuthLayout from "../layouts/AuthLayout";
 import MainLayout from "../layouts/MainLayout";
@@ -72,14 +72,8 @@ import ExamSchedulesPage from "../Pages/Admin/Exam/ExamSchedulesPage";
 import ExamGradesPage from "../Pages/Admin/Exam/ExamGradesPage";
 import ExamMarksPage from "../Pages/Admin/Exam/ExamMarksPage";
 import ExamTabulationPage from "../Pages/Admin/Exam/ExamTabulationPage";
-import IdCardTemplate from "../Pages/Admin/IdCardTemplate";
-import StudentIdCard from "../Pages/Admin/StudentIdCard";
-import EmployeeIdCard from "../Pages/Admin/EmployeeIdCard";
-import AdmitCardTemplate from "../Pages/Admin/AdmitCardTemplate";
-import GenerateAdmitCard from "../Pages/Admin/GenerateAdmitCard";
-import CertificateTemplate from "../Pages/Admin/CertificateTemplate";
-import GenerateStudentCertificate from "../Pages/Admin/GenerateStudentCertificate";
-import GenerateEmployeeCertificate from "../Pages/Admin/GenerateEmployeeCertificate";
+import CardManagementPage from "../Pages/Admin/CardManagementPage";
+import CertificateManagementPage from "../Pages/Admin/CertificateManagementPage";
 import ProductList from "../Pages/Admin/ProductList";
 import CategoryList from "../Pages/Admin/CategoryList";
 import StoreList from "../Pages/Admin/StoreList";
@@ -90,10 +84,15 @@ import SalesList from "../Pages/Admin/SalesList";
 import IssueList from "../Pages/Admin/IssueList";
 import LibraryManager from "../Pages/Admin/LibraryManager";
 import EventsManager from "../Pages/Admin/EventsManager";
+import BoardingManagementPage from "../Pages/Admin/Boarding/BoardingManagementPage";
 import DailyRosterPage from "../Pages/Admin/Boarding/DailyRosterPage";
 import BoardingStudentsPage from "../Pages/Admin/Boarding/BoardingStudentsPage";
 import MealSchedulePage from "../Pages/Admin/Boarding/MealSchedulePage";
 import BazarExpensePage from "../Pages/Admin/Boarding/BazarExpensePage";
+import DryInventoryPage from "../Pages/Admin/Boarding/DryInventoryPage";
+import BoardingBillingPage from "../Pages/Admin/Boarding/BoardingBillingPage";
+import BoardingReportsPage from "../Pages/Admin/Boarding/BoardingReportsPage";
+import TransportManagementPage from "../Pages/Admin/Transport/TransportManagementPage";
 import VehiclesRoutesPage from "../Pages/Admin/Transport/VehiclesRoutesPage";
 import TransportStudentsPage from "../Pages/Admin/Transport/TransportStudentsPage";
 import DailyTripLogPage from "../Pages/Admin/Transport/DailyTripLogPage";
@@ -124,6 +123,8 @@ import SmsSettingsPage from "../Pages/Admin/Settings/SmsSettingsPage";
 import InstitutionProfilePage from "../Pages/Admin/Settings/InstitutionProfilePage";
 import SubscriptionPage from "../Pages/Admin/Settings/SubscriptionPage";
 import DonationEntry from "../Pages/Accounting/DonationEntry";
+import FeesManagementPage from "../Pages/Accounting/FeesManagementPage";
+import IncomeExpensePage from "../Pages/Accounting/IncomeExpensePage";
 import FeeCollection from "../Pages/Accounting/FeeCollection";
 import PayrollProcess from "../Pages/Accounting/PayrollProcess";
 import MonthlyPayroll from "../Pages/Accounting/MonthlyPayroll";
@@ -291,29 +292,11 @@ const flattenRoutes = (navItems) => {
       if (item.path === "/admin/hifz") {
         element = <HifzManagementPage basePath="/admin/hifz" />;
       }
-      if (item.path === "/admin/card/template") {
-        element = <IdCardTemplate />;
+      if (item.path === "/admin/card") {
+        element = <CardManagementPage />;
       }
-      if (item.path === "/admin/card/student") {
-        element = <StudentIdCard />;
-      }
-      if (item.path === "/admin/card/employee") {
-        element = <EmployeeIdCard />;
-      }
-      if (item.path === "/admin/card/admit-template") {
-        element = <AdmitCardTemplate />;
-      }
-      if (item.path === "/admin/card/admit-generate") {
-        element = <GenerateAdmitCard />;
-      }
-      if (item.path === "/admin/certificate/template") {
-        element = <CertificateTemplate />;
-      }
-      if (item.path === "/admin/certificate/student") {
-        element = <GenerateStudentCertificate />;
-      }
-      if (item.path === "/admin/certificate/employee") {
-        element = <GenerateEmployeeCertificate />;
+      if (item.path === "/admin/certificate") {
+        element = <CertificateManagementPage />;
       }
       if (item.path === "/admin/inventory/product") {
         element = <ProductList />;
@@ -345,49 +328,34 @@ const flattenRoutes = (navItems) => {
       if (item.path === "/admin/events") {
         element = <EventsManager />;
       }
-      if (item.path === "/admin/boarding/roster") {
-        element = <DailyRosterPage />;
+      if (item.path === "/admin/boarding") {
+        element = <BoardingManagementPage />;
       }
-      if (item.path === "/admin/boarding/students") {
-        element = <BoardingStudentsPage />;
-      }
-      if (item.path === "/admin/boarding/schedule") {
-        element = <MealSchedulePage />;
-      }
-      if (item.path === "/admin/boarding/bazar") {
-        element = <BazarExpensePage />;
-      }
-      if (item.path === "/admin/transport/routes") {
-        element = <VehiclesRoutesPage />;
-      }
-      if (item.path === "/admin/transport/students") {
-        element = <TransportStudentsPage />;
-      }
-      if (item.path === "/admin/transport/trips") {
-        element = <DailyTripLogPage />;
-      }
-      if (item.path === "/admin/transport/expenses") {
-        element = <TransportExpensesPage />;
-      }
-      if (item.path === "/admin/transport/billing") {
-        element = <TransportBillingPage />;
+      if (item.path === "/admin/transport") {
+        element = <TransportManagementPage />;
       }
       if (item.path === "/admin/message") {
         element = <MessageCenter />;
       }
 
-      // Accounting Routes Mapping
-      if (item.path === "/admin/accounting/donation/create") {
+      // Accounting Routes Mapping (3 Main Modules)
+      if (item.path === "/admin/accounting/fees") {
+        element = <FeesManagementPage defaultTab="collect" />;
+      }
+      if (item.path === "/admin/accounting/income-expense") {
+        element = <IncomeExpensePage defaultTab="expense" />;
+      }
+      if (item.path === "/admin/accounting/donations") {
         element = <DonationEntry />;
       }
-      if (item.path === "/admin/accounting/fees/collect") {
-        element = <FeeCollection />;
+      if (item.path === "/admin/accounting/donation/create") {
+        element = <Navigate to="/admin/accounting/donations" replace />;
       }
-      // if (item.path === "/admin/accounting/fees/setup") {
-      //   element = <FeeSetup />;
-      // }
+      if (item.path === "/admin/accounting/fees/collect") {
+        element = <Navigate to="/admin/accounting/fees?tab=collect" replace />;
+      }
       if (item.path === "/admin/accounting/fees/type") {
-        element = <FeeType />;
+        element = <Navigate to="/admin/accounting/fees?tab=setup" replace />;
       }
       if (item.path === "/admin/accounting/payroll/monthly") {
         element = <MonthlyPayroll />;
@@ -587,6 +555,21 @@ const flattenRoutes = (navItems) => {
   return routes;
 };
 
+const CardLegacyRedirect = ({ tab, tplFilter }) => {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set("tab", tab);
+  if (tplFilter) params.set("tplFilter", tplFilter);
+  return <Navigate to={`/admin/card?${params.toString()}`} replace />;
+};
+
+const CertificateLegacyRedirect = ({ tab }) => {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.set("tab", tab);
+  return <Navigate to={`/admin/certificate?${params.toString()}`} replace />;
+};
+
 const adminRoutes = flattenRoutes(adminNavigation);
 const teacherRoutes = flattenRoutes(teacherNavigation);
 const studentRoutes = flattenRoutes(studentNavigation);
@@ -681,11 +664,59 @@ const router = createBrowserRouter([
               { path: "/admin", element: <AdminDashboard /> },
               {
                 path: "/admin/boarding",
-                element: <Navigate to="/admin/boarding/roster" replace />,
+                element: <BoardingManagementPage />,
+              },
+              {
+                path: "/admin/boarding/roster",
+                element: <DailyRosterPage />,
+              },
+              {
+                path: "/admin/boarding/students",
+                element: <BoardingStudentsPage />,
+              },
+              {
+                path: "/admin/boarding/schedule",
+                element: <MealSchedulePage />,
+              },
+              {
+                path: "/admin/boarding/bazar",
+                element: <BazarExpensePage />,
+              },
+              {
+                path: "/admin/boarding/inventory",
+                element: <DryInventoryPage />,
+              },
+              {
+                path: "/admin/boarding/billing",
+                element: <BoardingBillingPage />,
+              },
+              {
+                path: "/admin/boarding/reports",
+                element: <BoardingReportsPage />,
               },
               {
                 path: "/admin/transport",
-                element: <Navigate to="/admin/transport/routes" replace />,
+                element: <TransportManagementPage />,
+              },
+              {
+                path: "/admin/transport/routes",
+                element: <VehiclesRoutesPage />,
+              },
+              {
+                path: "/admin/transport/students",
+                element: <TransportStudentsPage />,
+              },
+              {
+                path: "/admin/transport/trips",
+                element: <DailyTripLogPage />,
+              },
+              {
+                path: "/admin/transport/expenses",
+                element: <TransportExpensesPage />,
+              },
+              {
+                path: "/admin/transport/billing",
+                element: <TransportBillingPage />,
               },
               {
                 path: "/admin/hifz/dashboard",
@@ -862,6 +893,105 @@ const router = createBrowserRouter([
               {
                 path: "/admin/exam/marks/entry",
                 element: <Navigate to="/admin/exam/marks" replace />,
+              },
+              // Legacy Card Management Redirects (preserve ?studentId / ?staffId query params)
+              {
+                path: "/admin/card/template",
+                element: <CardLegacyRedirect tab="templates" tplFilter="all" />,
+              },
+              {
+                path: "/admin/card/student",
+                element: <CardLegacyRedirect tab="student" />,
+              },
+              {
+                path: "/admin/card/employee",
+                element: <CardLegacyRedirect tab="staff" />,
+              },
+              {
+                path: "/admin/card/admit-template",
+                element: <CardLegacyRedirect tab="templates" tplFilter="admit_card" />,
+              },
+              {
+                path: "/admin/card/admit-generate",
+                element: <CardLegacyRedirect tab="admit" />,
+              },
+              // Legacy Certificate Management Redirects
+              {
+                path: "/admin/certificate/template",
+                element: <CertificateLegacyRedirect tab="templates" />,
+              },
+              {
+                path: "/admin/certificate/student",
+                element: <CertificateLegacyRedirect tab="student" />,
+              },
+              {
+                path: "/admin/certificate/employee",
+                element: <CertificateLegacyRedirect tab="staff" />,
+              },
+              // Legacy Accounting Redirects & Preserved Direct Routes
+              {
+                path: "/admin/accounting/fees/collect",
+                element: <Navigate to="/admin/accounting/fees?tab=collect" replace />,
+              },
+              {
+                path: "/admin/accounting/fees/type",
+                element: <Navigate to="/admin/accounting/fees?tab=setup" replace />,
+              },
+              {
+                path: "/admin/accounting/fees/dues",
+                element: <Navigate to="/admin/accounting/fees?tab=dues" replace />,
+              },
+              {
+                path: "/admin/accounting/income/create",
+                element: <Navigate to="/admin/accounting/income-expense?tab=income" replace />,
+              },
+              {
+                path: "/admin/accounting/expense/create",
+                element: <Navigate to="/admin/accounting/income-expense?tab=expense" replace />,
+              },
+              {
+                path: "/admin/accounting/donation/create",
+                element: <Navigate to="/admin/accounting/donations" replace />,
+              },
+              {
+                path: "/admin/accounting/payroll/monthly",
+                element: <MonthlyPayroll />,
+              },
+              {
+                path: "/admin/accounting/payroll/setup",
+                element: <SalarySetup />,
+              },
+              {
+                path: "/admin/accounting/payroll/advance",
+                element: <AdvanceLoans />,
+              },
+              {
+                path: "/admin/accounting/report/free-collection",
+                element: <FreeCollectionReport />,
+              },
+              {
+                path: "/admin/accounting/report/due-fees",
+                element: <DueFeesReport />,
+              },
+              {
+                path: "/admin/accounting/report/salary",
+                element: <SalaryReport />,
+              },
+              {
+                path: "/admin/accounting/report/donation",
+                element: <DonationReport />,
+              },
+              {
+                path: "/admin/accounting/report/income-expense",
+                element: <IncomeExpenseReport />,
+              },
+              {
+                path: "/admin/accounting/report/accounts",
+                element: <AccountLedgerReport />,
+              },
+              {
+                path: "/admin/accounting/report/boarding-transport",
+                element: <BoardingTransportReport />,
               },
               ...adminRoutes,
             ],

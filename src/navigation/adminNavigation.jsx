@@ -22,6 +22,7 @@ import {
   FileText,
   Wallet,
   Banknote,
+  ArrowLeftRight,
   TrendingDown,
   TrendingUp,
   FilePieChart,
@@ -108,135 +109,29 @@ export const adminNavigation = [
     icon: BookMarked,
   },
   {
-    name: "Office Accounting",
-    icon: Calculator,
-    children: [
-      {
-        name: "Fees Collection",
-        icon: Wallet,
-        children: [
-          {
-            name: "Collect Fees",
-            path: "/admin/accounting/fees/collect",
-            icon: DollarSign,
-          },
-          {
-            name: "Fee Type",
-            path: "/admin/accounting/fees/type",
-            icon: Settings,
-          },
-        ],
-      },
-      {
-        name: "Payroll",
-        icon: Banknote,
-        children: [
-          {
-            name: "Monthly Payroll",
-            path: "/admin/accounting/payroll/monthly",
-            icon: Calculator,
-          },
-          {
-            name: "Salary Setup",
-            path: "/admin/accounting/payroll/setup",
-            icon: DollarSign,
-          },
-          {
-            name: "Advance & Loans",
-            path: "/admin/accounting/payroll/advance",
-            icon: Wallet,
-          },
-        ],
-      },
-      {
-        name: "Donation",
-        path: "/admin/accounting/donation/create",
-        icon: HeartHandshake,
-      },
-      {
-        name: "Expenses",
-        icon: TrendingDown,
-        children: [
-          {
-            name: "Add Expense",
-            path: "/admin/accounting/expense/create",
-            icon: CreditCard,
-          },
-        ],
-      },
-      {
-        name: "Income",
-        icon: TrendingUp,
-        children: [
-          {
-            name: "Add Income",
-            path: "/admin/accounting/income/create",
-            icon: DollarSign,
-          },
-        ],
-      },
-      {
-        name: "Accounting Report",
-        icon: FileBarChart,
-        children: [
-          {
-            name: "Fee Collection Report",
-            path: "/admin/accounting/report/free-collection",
-            icon: FileText,
-          },
-          {
-            name: "Due Fees Report",
-            path: "/admin/accounting/report/due-fees",
-            icon: FileText,
-          },
-          {
-            name: "Salary Report",
-            path: "/admin/accounting/report/salary",
-            icon: FileText,
-          },
-          {
-            name: "Donation Report",
-            path: "/admin/accounting/report/donation",
-            icon: FileText,
-          },
-          {
-            name: "Income & Expense Report",
-            path: "/admin/accounting/report/income-expense",
-            icon: FileText,
-          },
-          {
-            name: "Account Ledger Report",
-            path: "/admin/accounting/report/accounts",
-            icon: FileText,
-          },
-          {
-            name: "Boarding & Transport Report",
-            path: "/admin/accounting/report/boarding-transport",
-            icon: FileText,
-          },
-        ],
-      },
-    ],
+    name: "Fees & Tuition",
+    path: "/admin/accounting/fees",
+    icon: Wallet,
+  },
+  {
+    name: "Income & Expense",
+    path: "/admin/accounting/income-expense",
+    icon: ArrowLeftRight,
+  },
+  {
+    name: "Donations",
+    path: "/admin/accounting/donations",
+    icon: HeartHandshake,
   },
   {
     name: "Card Management",
+    path: "/admin/card",
     icon: CreditCard,
-    children: [
-      { name: "ID Card Template", path: "/admin/card/template", icon: LayoutTemplate },
-      { name: "Student ID Card", path: "/admin/card/student", icon: Contact },
-      { name: "Employee ID Card", path: "/admin/card/employee", icon: Contact },
-      { name: "Admit Card Template", path: "/admin/card/admit-template", icon: FileText },
-      { name: "Generate Admit Card", path: "/admin/card/admit-generate", icon: Printer },
-    ],
   },
   {
     name: "Certificate Management",
+    path: "/admin/certificate",
     icon: Award,
-    children: [
-      { name: "Certificate Template", path: "/admin/certificate/template", icon: Award },
-      { name: "Generate Student", path: "/admin/certificate/student", icon: Users },
-      { name: "Generate Employee", path: "/admin/certificate/employee", icon: Users },
-    ],
   },
   {
     name: "Events & Notices",
@@ -246,23 +141,12 @@ export const adminNavigation = [
   {
     name: "Boarding Management",
     icon: UtensilsCrossed,
-    children: [
-      { name: "Daily Meal Roster", path: "/admin/boarding/roster", icon: ClipboardList },
-      { name: "Boarding Students", path: "/admin/boarding/students", icon: Users },
-      { name: "Meal Schedule & Menu", path: "/admin/boarding/schedule", icon: Clock },
-      { name: "Bazar & Expenses", path: "/admin/boarding/bazar", icon: ShoppingBag },
-    ],
+    path: "/admin/boarding",
   },
   {
     name: "Transport Management",
     icon: Bus,
-    children: [
-      { name: "Vehicles & Routes", path: "/admin/transport/routes", icon: MapPin },
-      { name: "Transport Students", path: "/admin/transport/students", icon: Users },
-      { name: "Daily Trip Log", path: "/admin/transport/trips", icon: ClipboardList },
-      { name: "Fuel & Expenses", path: "/admin/transport/expenses", icon: Fuel },
-      { name: "Transport Billing", path: "/admin/transport/billing", icon: Receipt },
-    ],
+    path: "/admin/transport",
   },
   {
     name: "Message",

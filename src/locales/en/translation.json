@@ -234,6 +234,9 @@
 
     "financial_overview": "Financial Overview",
     "fees_collection": "Fees Collection",
+    "fees_tuition": "Fees & Tuition",
+    "income_expense": "Income & Expense",
+    "donations": "Donations",
     "collect_fees": "Collect Fees",
     "dues_pending": "Dues Pending",
     "payroll": "Payroll",

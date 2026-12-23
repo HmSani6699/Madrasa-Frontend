@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import boardingService from "../../../services/boardingService";
+import { toBnNumber } from "../../../utils/admissionHelpers";
 import { getTodayDateStr } from "./boardingConstants";
 import BoardingPageHeader from "./BoardingPageHeader";
 import BoardingKpiCards from "./BoardingKpiCards";
@@ -19,32 +20,23 @@ const DailyRosterPage = () => {
   const [dashboard, setDashboard] = useState(null);
   const [isGuestModalOpen, setIsGuestModalOpen] = useState(false);
 
-  const fetchDashboard = useCallback(async () => {
+  const fetchDashboard = useCallback(async (signal) => {
     try {
-      const res = await boardingService.getDashboard(selectedDate);
+      const res = await boardingService.getDashboard(selectedDate, signal ? { signal } : {});
       if (res.success) {
         setDashboard(res.data);
       }
     } catch (err) {
-      console.error("Failed to fetch boarding dashboard:", err);
-      toast.error("বোর্ডিং ড্যাশবোর্ড লোড করতে সমস্যা হয়েছে");
+      if (err?.code === "ERR_CANCELED" || err?.name === "CanceledError") return;
+      toast.error("বোর্ডিং ড্যাশবোর্ড লোড করতে সমস্যা হয়েছে");
     }
   }, [selectedDate]);
 
   useEffect(() => {
-    let active = true;
-    boardingService
-      .getDashboard(selectedDate)
-      .then((res) => {
-        if (active && res.success) setDashboard(res.data);
-      })
-      .catch(() => {
-        if (active) toast.error("বোর্ডিং ড্যাশবোর্ড লোড করতে সমস্যা হয়েছে");
-      });
-    return () => {
-      active = false;
-    };
-  }, [selectedDate]);
+    const ctrl = new AbortController();
+    fetchDashboard(ctrl.signal);
+    return () => ctrl.abort();
+  }, [fetchDashboard]);
 
   const mealsToday = dashboard?.mealsToday || {
     breakfast: 0,
@@ -71,37 +63,41 @@ const DailyRosterPage = () => {
 
   const kpiCards = [
     {
-
-      value: `${mealsToday.total || 0} মোট মিল`,
-      subtitle: `ছাত্র: ${studentTotal} | উপস্থিত: ${mealsToday.deliveredTotal || 0}${guestTotal > 0 ? ` | অতিথি: ${guestTotal}` : ""
-        }`,
+      title: "আজকের মোট মিল",
+      value: `${toBnNumber(mealsToday.total || 0)} বেলা`,
+      subtitle: `ছাত্র: ${toBnNumber(studentTotal)} | উপস্থিত: ${toBnNumber(mealsToday.deliveredTotal || 0)}${
+        guestTotal > 0 ? ` | অতিথি: ${toBnNumber(guestTotal)}` : ""
+      }`,
       icon: UtensilsCrossed,
-      color: "text-emerald-600",
-      bg: "bg-emerald-50",
+      color: "text-[#16a34a]",
+      bg: "bg-[#e7f8ef]",
     },
     {
-
-      value: `${mealsToday.breakfast || 0} সকাল`,
-      subtitle: `ছাত্র: ${mealsToday.studentBreakfast ?? mealsToday.breakfast ?? 0} | উপস্থিত: ${mealsToday.deliveredBreakfast || 0
-        }${mealsToday.guestBreakfast > 0 ? ` | অতিথি: ${mealsToday.guestBreakfast}` : ""}`,
+      title: "সকালের নাস্তা",
+      value: `${toBnNumber(mealsToday.breakfast || 0)} জন`,
+      subtitle: `ছাত্র: ${toBnNumber(mealsToday.studentBreakfast ?? 0)} | উপস্থিত: ${toBnNumber(
+        mealsToday.deliveredBreakfast || 0
+      )}${mealsToday.guestBreakfast > 0 ? ` | অতিথি: ${toBnNumber(mealsToday.guestBreakfast)}` : ""}`,
       icon: Sunrise,
-      color: "text-amber-600",
-      bg: "bg-amber-50",
+      color: "text-[#d97706]",
+      bg: "bg-[#fef6e4]",
     },
     {
-
-      value: `${mealsToday.lunch || 0} দুপুর`,
-      subtitle: `ছাত্র: ${mealsToday.studentLunch ?? mealsToday.lunch ?? 0} | উপস্থিত: ${mealsToday.deliveredLunch || 0
-        }${mealsToday.guestLunch > 0 ? ` | অতিথি: ${mealsToday.guestLunch}` : ""}`,
+      title: "দুপুরের খাবার",
+      value: `${toBnNumber(mealsToday.lunch || 0)} জন`,
+      subtitle: `ছাত্র: ${toBnNumber(mealsToday.studentLunch ?? 0)} | উপস্থিত: ${toBnNumber(
+        mealsToday.deliveredLunch || 0
+      )}${mealsToday.guestLunch > 0 ? ` | অতিথি: ${toBnNumber(mealsToday.guestLunch)}` : ""}`,
       icon: Sun,
       color: "text-blue-600",
       bg: "bg-blue-50",
     },
     {
-
-      value: `${mealsToday.dinner || 0} রাত`,
-      subtitle: `ছাত্র: ${mealsToday.studentDinner ?? mealsToday.dinner ?? 0} | উপস্থিত: ${mealsToday.deliveredDinner || 0
-        }${mealsToday.guestDinner > 0 ? ` | অতিথি: ${mealsToday.guestDinner}` : ""}`,
+      title: "রাতের খাবার",
+      value: `${toBnNumber(mealsToday.dinner || 0)} জন`,
+      subtitle: `ছাত্র: ${toBnNumber(mealsToday.studentDinner ?? 0)} | উপস্থিত: ${toBnNumber(
+        mealsToday.deliveredDinner || 0
+      )}${mealsToday.guestDinner > 0 ? ` | অতিথি: ${toBnNumber(mealsToday.guestDinner)}` : ""}`,
       icon: Moon,
       color: "text-indigo-600",
       bg: "bg-indigo-50",
@@ -109,30 +105,30 @@ const DailyRosterPage = () => {
   ];
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-500">
+    <div className="space-y-5 pb-8 animate-in fade-in duration-300">
       <BoardingPageHeader
         title="দৈনিক মিল ও রোস্টার"
-        subtitle="তারিখ অনুযায়ী আজকের মিলের সারসংক্ষেপ, ছাত্রদের মিল রোস্টার এবং অতিথি মিল পরিচালনা করুন"
+        subtitle="তারিখ অনুযায়ী আজকের মিলের সারসংক্ষেপ, ছাত্রদের মিল রোস্টার এবং অতিথি মিল পরিচালনা করুন"
         icon={ClipboardList}
+        lowStockCount={dashboard?.lowStockCount || 0}
         rightActions={
           <button
             type="button"
             onClick={() => setIsGuestModalOpen(true)}
-            className="py-2 px-4 bg-[#1C7D5A] hover:bg-[#123628] text-white text-sm font-semibold rounded-lg shadow-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            className="h-10 px-4 bg-[#F2B83B] hover:bg-[#e5aa2b] text-[#123628] text-sm font-extrabold rounded-[8px] shadow-sm transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
-            অতিথি মিল যোগ করুন
+            অতিথি মিল যোগ
           </button>
         }
       />
 
-      {/* 4 Top Dynamic Meal Report Cards */}
       <BoardingKpiCards cards={kpiCards} />
 
       <DailyRosterTab
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
-        onRefreshDashboard={fetchDashboard}
+        onRefreshDashboard={() => fetchDashboard()}
         isGuestModalOpen={isGuestModalOpen}
         onCloseGuestModal={() => setIsGuestModalOpen(false)}
       />

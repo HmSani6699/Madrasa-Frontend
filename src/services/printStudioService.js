@@ -1,6 +1,16 @@
 import axiosInstance from "../api/axiosInstance";
 
 const printStudioService = {
+  // Card Studio Bootstrap & Bulk Selection
+  getCardBootstrap: async () => {
+    const res = await axiosInstance.get("/cards/bootstrap");
+    return res.data;
+  },
+  getSelectIds: async (params = {}) => {
+    const res = await axiosInstance.get("/cards/select-ids", { params });
+    return res.data;
+  },
+
   // Print Templates CRUD
   getTemplates: async (params = {}) => {
     const res = await axiosInstance.get("/print-templates", { params });
@@ -38,6 +48,10 @@ const printStudioService = {
   },
 
   // Certificates
+  getCertificateBootstrap: async () => {
+    const res = await axiosInstance.get("/certificates/bootstrap");
+    return res.data;
+  },
   getCertificates: async (params = {}) => {
     const res = await axiosInstance.get("/certificates", { params });
     return res.data;

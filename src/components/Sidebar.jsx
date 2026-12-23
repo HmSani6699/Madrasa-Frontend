@@ -127,13 +127,41 @@ const SidebarItem = ({ item, level = 0 }) => {
     (item.path === "/admin/hifz" && location.pathname.startsWith("/admin/hifz")) ||
     (item.path === "/teacher/hifz" && location.pathname.startsWith("/teacher/hifz"));
 
+  const isFeesSubRoute =
+    item.path === "/admin/accounting/fees" &&
+    location.pathname.startsWith("/admin/accounting/fees");
+
+  const isIncomeExpenseSubRoute =
+    item.path === "/admin/accounting/income-expense" &&
+    (location.pathname.startsWith("/admin/accounting/income-expense") ||
+      location.pathname.startsWith("/admin/accounting/income/") ||
+      location.pathname.startsWith("/admin/accounting/expense/"));
+
+  const isDonationsSubRoute =
+    item.path === "/admin/accounting/donations" &&
+    (location.pathname.startsWith("/admin/accounting/donations") ||
+      location.pathname.startsWith("/admin/accounting/donation/"));
+
+  const isCardSubRoute =
+    item.path === "/admin/card" &&
+    location.pathname.startsWith("/admin/card");
+
+  const isCertificateSubRoute =
+    item.path === "/admin/certificate" &&
+    location.pathname.startsWith("/admin/certificate");
+
   const isCustomActive =
     isStudentMgmtSubRoute ||
     isEmployeeMgmtSubRoute ||
     isSalarySubRoute ||
     isAttendanceSubRoute ||
     isExamSubRoute ||
-    isHifzSubRoute;
+    isHifzSubRoute ||
+    isFeesSubRoute ||
+    isIncomeExpenseSubRoute ||
+    isDonationsSubRoute ||
+    isCardSubRoute ||
+    isCertificateSubRoute;
 
   return (
     <NavLink
@@ -209,8 +237,8 @@ const Sidebar = ({ isMobileOpen, closeMobile }) => {
 
   const adminLinks = [
     { title: "Main", links: adminNavigation.slice(0, 1) },
-    { title: "Academic", links: adminNavigation.slice(1, 11) },
-    { title: "Management", links: adminNavigation.slice(11) }
+    { title: "Academic", links: adminNavigation.slice(1, 13) },
+    { title: "Management", links: adminNavigation.slice(13) }
   ];
 
   const teacherLinks = [

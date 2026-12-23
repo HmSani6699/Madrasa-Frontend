@@ -4,18 +4,35 @@ const BASE = "/boarding/v1";
 
 const boardingService = {
   // Dashboard KPI & summary
-  getDashboard: async (date) => {
-    const res = await axiosInstance.get(`${BASE}/dashboard`, { params: date ? { date } : {} });
+  getDashboard: async (date, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/dashboard`, {
+      ...config,
+      params: date ? { date } : {},
+    });
+    return res.data;
+  },
+  getAnalytics: async (date, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/analytics`, {
+      ...config,
+      params: date ? { date } : {},
+    });
     return res.data;
   },
 
-  // Admission students & Boarding students
-  getAdmissionStudents: async (params = {}) => {
-    const res = await axiosInstance.get(`${BASE}/admission-students`, { params });
+  // Admission students & Boarding students (server-filtered & paginated)
+  getAdmissionStudents: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/admission-students`, { ...config, params });
     return res.data;
   },
-  getBoardingStudents: async (params = {}) => {
-    const res = await axiosInstance.get(`${BASE}/students`, { params });
+  getBoardingStudents: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/students`, { ...config, params });
+    return res.data;
+  },
+  exportBoardingStudentsCsv: async (params = {}) => {
+    const res = await axiosInstance.get(`${BASE}/students/export`, {
+      params,
+      responseType: "blob",
+    });
     return res.data;
   },
   enrollStudent: async (data) => {
@@ -36,8 +53,8 @@ const boardingService = {
   },
 
   // Meal Schedules & Weekly Menu
-  getSchedules: async () => {
-    const res = await axiosInstance.get(`${BASE}/schedules`);
+  getSchedules: async (config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/schedules`, config);
     return res.data;
   },
   updateSchedule: async (id, data) => {
@@ -45,9 +62,13 @@ const boardingService = {
     return res.data;
   },
 
-  // Daily Roster & Guest Meals
-  getDailyRoster: async (params = {}) => {
-    const res = await axiosInstance.get(`${BASE}/daily-roster`, { params });
+  // Daily Roster & Guest Meals (server-filtered & paginated)
+  getDailyRoster: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/daily-roster`, { ...config, params });
+    return res.data;
+  },
+  exportDailyRoster: async (params = {}) => {
+    const res = await axiosInstance.get(`${BASE}/daily-roster/export`, { params });
     return res.data;
   },
   toggleMeal: async (data) => {
@@ -71,9 +92,9 @@ const boardingService = {
     return res.data;
   },
 
-  // Bazar & Expenses
-  getBazarList: async (params = {}) => {
-    const res = await axiosInstance.get(`${BASE}/bazar`, { params });
+  // Bazar & Expenses (server-filtered & paginated)
+  getBazarList: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/bazar`, { ...config, params });
     return res.data;
   },
   createBazarEntry: async (data) => {
@@ -85,9 +106,9 @@ const boardingService = {
     return res.data;
   },
 
-  // Dry Inventory
-  getInventory: async () => {
-    const res = await axiosInstance.get(`${BASE}/inventory`);
+  // Dry Inventory (server-filtered & paginated)
+  getInventory: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/inventory`, { ...config, params });
     return res.data;
   },
   createInventoryItem: async (data) => {
@@ -107,9 +128,13 @@ const boardingService = {
     return res.data;
   },
 
-  // Billing, Meal Rate & Reports
-  getBills: async (month) => {
-    const res = await axiosInstance.get(`${BASE}/bills`, { params: month ? { month } : {} });
+  // Billing, Meal Rate & Reports (server-filtered & paginated)
+  getBills: async (monthOrParams, config = {}) => {
+    const params =
+      typeof monthOrParams === "string"
+        ? { month: monthOrParams }
+        : monthOrParams || {};
+    const res = await axiosInstance.get(`${BASE}/bills`, { ...config, params });
     return res.data;
   },
   generateMonthlyBills: async (data) => {
@@ -120,12 +145,18 @@ const boardingService = {
     const res = await axiosInstance.post(`${BASE}/bills/${id}/collect`, data);
     return res.data;
   },
-  getKitchenSlip: async (date) => {
-    const res = await axiosInstance.get(`${BASE}/reports/kitchen-slip`, { params: date ? { date } : {} });
+  getKitchenSlip: async (date, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/reports/kitchen-slip`, {
+      ...config,
+      params: date ? { date } : {},
+    });
     return res.data;
   },
-  getMonthlyReport: async (month) => {
-    const res = await axiosInstance.get(`${BASE}/reports/monthly`, { params: month ? { month } : {} });
+  getMonthlyReport: async (month, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/reports/monthly`, {
+      ...config,
+      params: month ? { month } : {},
+    });
     return res.data;
   },
 };

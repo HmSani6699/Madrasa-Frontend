@@ -1,23 +1,35 @@
 const BoardingKpiCards = ({ cards }) => (
-  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-    {cards.map((card, idx) => (
-      <div
-        key={idx}
-        className="bg-white p-5 rounded-lg shadow transition-shadow flex items-center justify-between relative overflow-hidden"
-      >
-        <div className="absolute -top-[10%] -left-[18%] h-[170px] w-[170px] bg-[#1C7D5A18] rounded-full pointer-events-none" />
-        <div className="relative z-10 min-w-0 pr-2">
-          <p className="text-xs font-semibold text-slate-500">{card.title}</p>
-          <h3 className="text-2xl font-bold text-slate-800 tracking-tight mt-1">{card.value}</h3>
-          <p className="text-[11px] font-medium text-slate-500 mt-1.5 truncate" title={card.subtitle}>
-            {card.subtitle}
-          </p>
+  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+    {cards.map((card, idx) => {
+      const Icon = card.icon;
+      return (
+        <div
+          key={idx}
+          className="bg-white rounded-2xl border border-slate-100 p-4 sm:p-5 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] hover:border-[#1C7D5A]/30 transition-all"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-xs font-bold text-slate-500 leading-snug">
+              {card.title}
+            </p>
+            {Icon && (
+              <div className={`w-9 h-9 rounded-xl ${card.bg || "bg-[#e8f5f0]"} ${card.color || "text-[#1C7D5A]"} flex items-center justify-center shrink-0`}>
+                <Icon className="w-4.5 h-4.5" />
+              </div>
+            )}
+          </div>
+          <div className="mt-2">
+            <h3 className="text-xl sm:text-[24px] font-black text-slate-900 tracking-tight leading-tight">
+              {card.value}
+            </h3>
+            {card.subtitle && (
+              <p className="text-[11px] font-semibold text-slate-400 mt-1 truncate" title={card.subtitle}>
+                {card.subtitle}
+              </p>
+            )}
+          </div>
         </div>
-        <div className={`p-3 rounded-xl ${card.bg} ${card.color} shrink-0 relative z-10`}>
-          <card.icon className="w-6 h-6" />
-        </div>
-      </div>
-    ))}
+      );
+    })}
   </div>
 );
 

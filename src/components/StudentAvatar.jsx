@@ -1,27 +1,37 @@
-import { useState } from "react";
-import { resolveStudentPhotoUrl } from "../utils/studentPhoto";
+import { useState, useEffect } from "react";
+import { getAvatarTone, getStudentInitials } from "../utils/admissionHelpers";
 
-const StudentAvatar = ({ src, name, className = "w-9 h-9 rounded-full" }) => {
-  const resolvedSrc = resolveStudentPhotoUrl(src);
-  const [failedSrc, setFailedSrc] = useState("");
+/**
+ * Crisp circular student avatar with automatic photo display
+ * and graceful fallback to initials + themed palette on missing/broken image.
+ */
+const StudentAvatar = ({ photo, name = "", seed = 0, sizeClass = "w-9 h-9", textClass = "text-xs" }) => {
+  const [broken, setBroken] = useState(false);
 
-  const initial = (name || "?").trim().charAt(0) || "?";
-  const showImage = Boolean(resolvedSrc && failedSrc !== resolvedSrc);
+  useEffect(() => {
+    setBroken(false);
+  }, [photo]);
+
+  const toneClass = getAvatarTone(seed);
+
+  if (photo && !broken) {
+    return (
+      <img
+        src={photo}
+        alt={name || "Student"}
+        loading="lazy"
+        onError={() => setBroken(true)}
+        className={`${sizeClass} rounded-full object-cover border border-slate-200 bg-slate-100 shrink-0`}
+      />
+    );
+  }
 
   return (
     <div
-      className={`${className} bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center font-bold text-xs overflow-hidden shrink-0`}
+      className={`${sizeClass} rounded-full flex items-center justify-center font-extrabold shrink-0 ${textClass} ${toneClass}`}
+      aria-label={name || "Student"}
     >
-      {showImage ? (
-        <img
-          src={resolvedSrc}
-          alt={name || "Student"}
-          className="w-full h-full object-cover"
-          onError={() => setFailedSrc(resolvedSrc)}
-        />
-      ) : (
-        initial
-      )}
+      {getStudentInitials(name)}
     </div>
   );
 };

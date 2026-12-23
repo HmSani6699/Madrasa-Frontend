@@ -77,7 +77,7 @@ export const CertificateRenderer = ({
   const issueDateStr = formatDateDisplay(issueDate, true);
 
   /* =========================
-     PORTRAIT OFFICIAL LETTERHEAD (প্রত্যয়ন পত্র / টিসি / অভিজ্ঞতা সনদ)
+     PORTRAIT OFFICIAL LETTERHEAD (প্রত্যয়ন পত্র / টিসি / অভিজ্ঞতা সার্টিফিকেট)
   ========================= */
   if (isLetterhead) {
     return (
@@ -337,7 +337,7 @@ export const CertificateRenderer = ({
         {/* Top Row: Serial + Institution + Date */}
         <div className="flex items-start justify-between gap-4">
           <div className="text-left text-[10px] font-bold text-slate-500">
-            <span className="block uppercase tracking-wider text-slate-400">সনদ নং</span>
+            <span className="block uppercase tracking-wider text-slate-400">সার্টিফিকেট নং</span>
             <span className="font-mono font-black text-slate-800">{certificateNo}</span>
           </div>
 
@@ -386,7 +386,7 @@ export const CertificateRenderer = ({
               border: `2px solid ${accent}`,
             }}
           >
-            {template.title || template.certificate_type || "প্রশংসাপত্র ও সনদ"}
+            {template.title || template.certificate_type || "প্রশংসাপত্র ও সার্টিফিকেট"}
           </div>
           {template.subtitle && (
             <p className="text-[10px] font-extrabold uppercase tracking-[0.28em]" style={{ color: accent }}>

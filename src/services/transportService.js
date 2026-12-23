@@ -4,14 +4,24 @@ const BASE = "/transport/v1";
 
 const transportService = {
   // Dashboard KPI & summary
-  getDashboard: async (date) => {
-    const res = await axiosInstance.get(`${BASE}/dashboard`, { params: date ? { date } : {} });
+  getDashboard: async (date, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/dashboard`, {
+      ...config,
+      params: date ? { date } : {},
+    });
+    return res.data;
+  },
+  getAnalytics: async (date, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/analytics`, {
+      ...config,
+      params: date ? { date } : {},
+    });
     return res.data;
   },
 
-  // Vehicles & Drivers
-  getVehicles: async (params = {}) => {
-    const res = await axiosInstance.get(`${BASE}/vehicles`, { params });
+  // Vehicles & Drivers (server-filtered & paginated)
+  getVehicles: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/vehicles`, { ...config, params });
     return res.data;
   },
   createVehicle: async (data) => {
@@ -27,9 +37,9 @@ const transportService = {
     return res.data;
   },
 
-  // Routes & Stoppages
-  getRoutes: async (params = {}) => {
-    const res = await axiosInstance.get(`${BASE}/routes`, { params });
+  // Routes & Stoppages (server-filtered & paginated)
+  getRoutes: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/routes`, { ...config, params });
     return res.data;
   },
   createRoute: async (data) => {
@@ -45,13 +55,20 @@ const transportService = {
     return res.data;
   },
 
-  // Admission & Transport Students
-  getAdmissionStudents: async (params = {}) => {
-    const res = await axiosInstance.get(`${BASE}/admission-students`, { params });
+  // Admission & Transport Students (server-filtered & paginated)
+  getAdmissionStudents: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/admission-students`, { ...config, params });
     return res.data;
   },
-  getTransportStudents: async (params = {}) => {
-    const res = await axiosInstance.get(`${BASE}/students`, { params });
+  getTransportStudents: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/students`, { ...config, params });
+    return res.data;
+  },
+  exportTransportStudentsCsv: async (params = {}) => {
+    const res = await axiosInstance.get(`${BASE}/students/export`, {
+      params,
+      responseType: "blob",
+    });
     return res.data;
   },
   enrollStudent: async (data) => {
@@ -71,9 +88,9 @@ const transportService = {
     return res.data;
   },
 
-  // Daily Pickup & Drop Roster
-  getDailyTrips: async (params = {}) => {
-    const res = await axiosInstance.get(`${BASE}/daily-trips`, { params });
+  // Daily Pickup & Drop Roster (server-filtered & paginated)
+  getDailyTrips: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/daily-trips`, { ...config, params });
     return res.data;
   },
   updateTripStatus: async (data) => {
@@ -85,9 +102,9 @@ const transportService = {
     return res.data;
   },
 
-  // Fuel & Maintenance Expenses
-  getExpenses: async (params = {}) => {
-    const res = await axiosInstance.get(`${BASE}/expenses`, { params });
+  // Fuel & Maintenance Expenses (server-filtered & paginated)
+  getExpenses: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/expenses`, { ...config, params });
     return res.data;
   },
   createExpense: async (data) => {
@@ -99,9 +116,9 @@ const transportService = {
     return res.data;
   },
 
-  // Monthly Transport Billing
-  getBills: async (params = {}) => {
-    const res = await axiosInstance.get(`${BASE}/bills`, { params });
+  // Monthly Transport Billing (server-filtered & paginated)
+  getBills: async (params = {}, config = {}) => {
+    const res = await axiosInstance.get(`${BASE}/bills`, { ...config, params });
     return res.data;
   },
   generateMonthlyBills: async (data) => {

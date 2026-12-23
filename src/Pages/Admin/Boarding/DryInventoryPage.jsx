@@ -5,7 +5,7 @@ import boardingService from "../../../services/boardingService";
 import { INVENTORY_UNITS, getTodayDateStr } from "./boardingConstants";
 import BoardingPageHeader from "./BoardingPageHeader";
 
-const DryInventoryPage = () => {
+const DryInventoryPage = ({ embedded = false, onRefreshDashboard }) => {
   const [loading, setLoading] = useState(true);
   const [inventory, setInventory] = useState([]);
   const [lowStockItems, setLowStockItems] = useState([]);
@@ -57,6 +57,7 @@ const DryInventoryPage = () => {
       toast.success("নতুন স্টক আইটেম যোগ হয়েছে");
       setNewItemForm({ item_name: "", current_stock: "", unit: "kg", min_alert_level: "10" });
       fetchInventory();
+      onRefreshDashboard?.();
     } catch (err) {
       toast.error(err.response?.data?.message || "আইটেম যোগ ব্যর্থ হয়েছে");
     } finally {
@@ -79,6 +80,7 @@ const DryInventoryPage = () => {
       setAdjustModal(null);
       setAdjustForm({ quantity: "", note: "" });
       fetchInventory();
+      onRefreshDashboard?.();
     } catch (err) {
       toast.error(err.response?.data?.message || "স্টক পরিবর্তন ব্যর্থ হয়েছে");
     } finally {
@@ -92,19 +94,22 @@ const DryInventoryPage = () => {
       await boardingService.deleteInventoryItem(id);
       toast.success("আইটেম মুছে ফেলা হয়েছে");
       fetchInventory();
+      onRefreshDashboard?.();
     } catch {
       toast.error("মুছতে সমস্যা হয়েছে");
     }
   };
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-500">
-      <BoardingPageHeader
-        title="শুকনো বাজার স্টক ও ইনভেন্টরি"
-        subtitle="চাল, ডাল, তেল, আটা ইত্যাদি বাল্ক স্টক পরিচালনা ও লো-স্টক সতর্কতা"
-        icon={Package}
-        lowStockCount={lowStockItems.length}
-      />
+    <div className={embedded ? "space-y-4" : "space-y-5 animate-in fade-in duration-500"}>
+      {!embedded && (
+        <BoardingPageHeader
+          title="শুকনো বাজার স্টক ও ইনভেন্টরি"
+          subtitle="চাল, ডাল, তেল, আটা ইত্যাদি বাল্ক স্টক পরিচালনা ও লো-স্টক সতর্কতা"
+          icon={Package}
+          lowStockCount={lowStockItems.length}
+        />
+      )}
 
       {lowStockItems.length > 0 && (
         <div className="bg-amber-50 border border-amber-300 rounded-[8px] p-4 flex items-start gap-3">
