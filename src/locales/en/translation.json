@@ -157,6 +157,7 @@
 
     "frontend": "Frontend",
     "library": "Library",
+    "sms": "SMS",
     "events": "Events",
     "events_notices": "Events & Notices",
     "boarding_management": "Boarding",

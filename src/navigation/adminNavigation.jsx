@@ -149,7 +149,7 @@ export const adminNavigation = [
     path: "/admin/transport",
   },
   {
-    name: "Message",
+    name: "SMS",
     icon: MessageSquare,
     path: "/admin/sms-portal",
   },

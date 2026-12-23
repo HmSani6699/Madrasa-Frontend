@@ -1,757 +1,642 @@
-import { useState, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Library,
-  Search,
-  Plus,
   BookOpen,
-  User,
-  Calendar,
+  BookMarked,
+  AlertTriangle,
+  Plus,
+  Search,
   ArrowRightLeft,
   SquarePen,
   Trash2,
-  X,
-  RotateCcw,
-  ArrowRight,
-  ArrowLeft,
+  RefreshCw,
+  Loader2,
+  Layers,
+  MapPin,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import InputField from "../../components/InputField";
-import SelectInputField from "../../components/SelectInputField";
+import libraryService from "../../services/libraryService";
+import useDebouncedValue from "../../hooks/useDebouncedValue";
+import FilterDropdown from "../../components/FilterDropdown";
+import ServerPagination from "../../components/ServerPagination";
+import { toBnNumber } from "../../utils/admissionHelpers";
+import BookFormModal from "./Library/BookFormModal";
+import IssueBookModal from "./Library/IssueBookModal";
+import ReturnRenewModal from "./Library/ReturnRenewModal";
+import CirculationTab from "./Library/CirculationTab";
 
-const INITIAL_BOOKS = [
-  {
-    id: 1,
-    title: "Kitab At-Tawheed",
-    author: "Shaykh Muhammad ibn Abd-al-Wahhab",
-    category: "Aqidah",
-    isbn: "978-0123456789",
-    status: "available",
-    location: "Shelf A-1",
-  },
-  {
-    id: 2,
-    title: "Principles of Jurisprudence",
-    author: "Dr. Ahmed Mansour",
-    category: "Fiqh",
-    isbn: "978-9876543210",
-    status: "borrowed",
-    dueDate: "2026-01-15",
-    borrower: "Abdullah Ali",
-    location: "Shelf B-2",
-  },
-  {
-    id: 3,
-    title: "History of Islam",
-    author: "Prof. Khalid Yahya",
-    category: "History",
-    isbn: "978-5544332211",
-    status: "available",
-    location: "Shelf C-4",
-  },
-  {
-    id: 4,
-    title: "Arabic Grammar Vol 1",
-    author: "Maulana Zafar",
-    category: "Language",
-    isbn: "978-1122334455",
-    status: "lost",
-    location: "N/A",
-  },
-];
-
-const CATEGORY_OPTIONS = [
-  { value: "General", label: "General" },
-  { value: "Aqidah", label: "Aqidah" },
-  { value: "Hadith", label: "Hadith" },
-  { value: "Fiqh", label: "Fiqh" },
-  { value: "History", label: "History" },
-  { value: "Language", label: "Language" },
-  { value: "Arabic", label: "Arabic" },
-];
-
-const STATUS_OPTIONS = [
-  { value: "available", label: "Available" },
-  { value: "borrowed", label: "Borrowed" },
-  { value: "reserved", label: "Reserved" },
-  { value: "lost", label: "Lost" },
-];
-
-const STATUS_BADGE = {
-  available: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  borrowed: "bg-amber-50 text-amber-700 border-amber-200",
-  reserved: "bg-blue-50 text-blue-700 border-blue-200",
-  lost: "bg-rose-50 text-rose-700 border-rose-200",
-};
-
-const STATUS_DOT = {
-  available: "bg-emerald-500",
-  borrowed: "bg-amber-500",
-  reserved: "bg-blue-500",
-  lost: "bg-rose-500",
-};
-
-const EMPTY_FORM = {
-  title: "",
-  author: "",
-  category: "General",
-  isbn: "",
-  location: "",
-  status: "available",
+const EMPTY_STATS = {
+  totalTitles: 0,
+  totalCopies: 0,
+  availableCopies: 0,
+  outOfStockTitles: 0,
+  totalCategories: 0,
+  activeIssued: 0,
+  overdueCount: 0,
+  returnedCount: 0,
+  lostCount: 0,
+  todayIssued: 0,
+  todayReturned: 0,
+  categories: [],
 };
 
 const LibraryManager = () => {
-  const [books, setBooks] = useState(INITIAL_BOOKS);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [activeTab, setActiveTab] = useState("catalog"); // "catalog" | "circulation"
+
+  // Server stats & catalog state
+  const [stats, setStats] = useState(EMPTY_STATS);
+  const [statsLoading, setStatsLoading] = useState(true);
+
+  const [books, setBooks] = useState([]);
+  const [booksLoading, setBooksLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Server-side filters & pagination
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [availabilityFilter, setAvailabilityFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("newest");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(12);
+  const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, totalPages: 1 });
 
-  // Add / Edit Modal
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalType, setModalType] = useState("add");
-  const [selectedBook, setSelectedBook] = useState(null);
-  const [formData, setFormData] = useState(EMPTY_FORM);
+  // Circulation tab refresh trigger
+  const [circulationRefresh, setCirculationRefresh] = useState(0);
 
-  // Issue / Return Modal
-  const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
-  const [issueBookId, setIssueBookId] = useState("");
-  const [borrowerName, setBorrowerName] = useState("");
-  const [dueDate, setDueDate] = useState("");
+  // Modals
+  const [formModal, setFormModal] = useState({ open: false, mode: "add", book: null });
+  const [savingBook, setSavingBook] = useState(false);
+  const [issueModal, setIssueModal] = useState({ open: false, book: null });
+  const [returnModal, setReturnModal] = useState({ issue: null, mode: "return" });
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
-  // Delete Modal
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [bookToDelete, setBookToDelete] = useState(null);
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, categoryFilter, availabilityFilter, sortBy]);
 
-  const categories = useMemo(() => {
-    const set = new Set([
-      ...CATEGORY_OPTIONS.map((c) => c.value),
-      ...books.map((b) => b.category).filter(Boolean),
-    ]);
-    return Array.from(set);
-  }, [books]);
+  const loadStats = useCallback(async () => {
+    setStatsLoading(true);
+    try {
+      const res = await libraryService.getStats();
+      if (res?.success && res.data) setStats(res.data);
+    } catch {
+      // silent fallback
+    } finally {
+      setStatsLoading(false);
+    }
+  }, []);
 
-  const filteredBooks = useMemo(() => {
-    const query = searchTerm.trim().toLowerCase();
-    return books.filter((book) => {
-      const matchesQuery =
-        !query ||
-        book.title.toLowerCase().includes(query) ||
-        book.author.toLowerCase().includes(query) ||
-        (book.isbn || "").toLowerCase().includes(query) ||
-        (book.borrower || "").toLowerCase().includes(query);
-      const matchesCategory =
-        categoryFilter === "all" || book.category === categoryFilter;
-      const matchesStatus =
-        statusFilter === "all" || book.status === statusFilter;
-      return matchesQuery && matchesCategory && matchesStatus;
-    });
-  }, [books, searchTerm, categoryFilter, statusFilter]);
+  const loadBooks = useCallback(async () => {
+    setBooksLoading(true);
+    try {
+      const res = await libraryService.getBooks({
+        page,
+        limit,
+        search: debouncedSearch || undefined,
+        category: categoryFilter !== "all" ? categoryFilter : undefined,
+        availability: availabilityFilter !== "all" ? availabilityFilter : undefined,
+        sort: sortBy,
+      });
+      if (res?.success) {
+        setBooks(res.data || []);
+        if (res.pagination) setPagination(res.pagination);
+      }
+    } catch {
+      toast.error("বইয়ের তালিকা লোড করা যায়নি");
+    } finally {
+      setBooksLoading(false);
+      setRefreshing(false);
+    }
+  }, [page, limit, debouncedSearch, categoryFilter, availabilityFilter, sortBy]);
 
-  const openAddModal = () => {
-    setFormData(EMPTY_FORM);
-    setSelectedBook(null);
-    setModalType("add");
-    setIsModalOpen(true);
+  useEffect(() => {
+    loadStats();
+  }, [loadStats]);
+
+  useEffect(() => {
+    loadBooks();
+  }, [loadBooks]);
+
+  const refreshAll = () => {
+    setRefreshing(true);
+    loadStats();
+    loadBooks();
+    setCirculationRefresh((n) => n + 1);
   };
 
-  const openEditModal = (book) => {
-    setSelectedBook(book);
-    setFormData({
-      title: book.title || "",
-      author: book.author || "",
-      category: book.category || "General",
-      isbn: book.isbn || "",
-      location: book.location || "",
-      status: book.status || "available",
-    });
-    setModalType("edit");
-    setIsModalOpen(true);
+  const handleSaveBook = async (payload) => {
+    try {
+      setSavingBook(true);
+      if (formModal.mode === "add") {
+        const res = await libraryService.createBook(payload);
+        if (res?.success) toast.success(res.message || "নতুন বই যুক্ত হয়েছে");
+      } else if (formModal.book) {
+        const res = await libraryService.updateBook(formModal.book.id, payload);
+        if (res?.success) toast.success(res.message || "বইয়ের তথ্য আপডেট হয়েছে");
+      }
+      setFormModal({ open: false, mode: "add", book: null });
+      refreshAll();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "বই সংরক্ষণ করা যায়নি");
+    } finally {
+      setSavingBook(false);
+    }
   };
 
-  const handleSaveBook = () => {
-    if (!formData.title.trim()) {
-      return toast.error("Please enter book title");
+  const handleDeleteBook = async () => {
+    if (!deleteTarget) return;
+    try {
+      setDeleting(true);
+      const res = await libraryService.deleteBook(deleteTarget.id);
+      if (res?.success) toast.success(res.message || "বই মুছে ফেলা হয়েছে");
+      setDeleteTarget(null);
+      refreshAll();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "বই মুছে ফেলা যায়নি");
+    } finally {
+      setDeleting(false);
     }
-    if (!formData.author.trim()) {
-      return toast.error("Please enter author name");
-    }
-
-    if (modalType === "add") {
-      const nextId =
-        books.length > 0 ? Math.max(...books.map((b) => b.id)) + 1 : 1;
-      const newBook = {
-        id: nextId,
-        title: formData.title.trim(),
-        author: formData.author.trim(),
-        category: formData.category || "General",
-        isbn: formData.isbn.trim() || "N/A",
-        location: formData.location.trim() || "N/A",
-        status: formData.status || "available",
-      };
-      setBooks((prev) => [newBook, ...prev]);
-      toast.success("Book added successfully");
-    } else if (selectedBook) {
-      setBooks((prev) =>
-        prev.map((b) =>
-          b.id === selectedBook.id
-            ? {
-              ...b,
-              title: formData.title.trim(),
-              author: formData.author.trim(),
-              category: formData.category || "General",
-              isbn: formData.isbn.trim() || "N/A",
-              location: formData.location.trim() || "N/A",
-              status: formData.status || "available",
-              ...(formData.status !== "borrowed"
-                ? { borrower: undefined, dueDate: undefined }
-                : {}),
-            }
-            : b
-        )
-      );
-      toast.success("Book updated successfully");
-    }
-    setIsModalOpen(false);
   };
 
-  const openIssueReturnModal = (book = null) => {
-    if (book) {
-      setIssueBookId(String(book.id));
-      setBorrowerName(book.borrower || "");
-      setDueDate(book.dueDate || "");
-    } else {
-      const firstActionable =
-        books.find((b) => b.status === "available" || b.status === "borrowed") ||
-        books[0];
-      setIssueBookId(firstActionable ? String(firstActionable.id) : "");
-      setBorrowerName(firstActionable?.borrower || "");
-      setDueDate(firstActionable?.dueDate || "");
-    }
-    setIsIssueModalOpen(true);
+  const activeFilterCount =
+    (categoryFilter !== "all" ? 1 : 0) +
+    (availabilityFilter !== "all" ? 1 : 0) +
+    (sortBy !== "newest" ? 1 : 0);
+
+  const resetFilters = () => {
+    setCategoryFilter("all");
+    setAvailabilityFilter("all");
+    setSortBy("newest");
   };
 
-  const selectedIssueBook = useMemo(
-    () => books.find((b) => String(b.id) === String(issueBookId)) || null,
-    [books, issueBookId]
-  );
-
-  const handleIssueReturnSubmit = () => {
-    if (!selectedIssueBook) {
-      return toast.error("Please select a book");
-    }
-
-    if (selectedIssueBook.status === "borrowed") {
-      setBooks((prev) =>
-        prev.map((b) =>
-          b.id === selectedIssueBook.id
-            ? { ...b, status: "available", borrower: undefined, dueDate: undefined }
-            : b
-        )
-      );
-      toast.success(`"${selectedIssueBook.title}" returned successfully`);
-      setIsIssueModalOpen(false);
-      return;
-    }
-
-    if (!borrowerName.trim()) {
-      return toast.error("Please enter borrower name");
-    }
-
-    setBooks((prev) =>
-      prev.map((b) =>
-        b.id === selectedIssueBook.id
-          ? {
-            ...b,
-            status: "borrowed",
-            borrower: borrowerName.trim(),
-            dueDate: dueDate || undefined,
-          }
-          : b
-      )
-    );
-    toast.success(`"${selectedIssueBook.title}" issued to ${borrowerName.trim()}`);
-    setIsIssueModalOpen(false);
-  };
-
-  const openDeleteModal = (book) => {
-    setBookToDelete(book);
-    setIsDeleteModalOpen(true);
-  };
-
-  const handleDelete = () => {
-    if (!bookToDelete) return;
-    setBooks((prev) => prev.filter((b) => b.id !== bookToDelete.id));
-    toast.success("Book deleted successfully");
-    setIsDeleteModalOpen(false);
-    setBookToDelete(null);
-  };
+  const kpiCards = [
+    {
+      label: "মোট বইয়ের শিরোনাম",
+      value: toBnNumber(stats.totalTitles),
+      sub: `${toBnNumber(stats.totalCategories)} টি ক্যাটাগরি`,
+      icon: Library,
+      iconBg: "#eaf4f0",
+      iconColor: "#1C7D5A",
+      onClick: () => {
+        setActiveTab("catalog");
+        resetFilters();
+      },
+    },
+    {
+      label: "উপলব্ধ / মোট কপি",
+      value: `${toBnNumber(stats.availableCopies)} / ${toBnNumber(stats.totalCopies)}`,
+      sub: `স্টক শেষ: ${toBnNumber(stats.outOfStockTitles)} টি`,
+      icon: BookOpen,
+      iconBg: "#e7f8ef",
+      iconColor: "#16a34a",
+      onClick: () => {
+        setActiveTab("catalog");
+        setAvailabilityFilter("available");
+      },
+    },
+    {
+      label: "চলমান ইস্যু বই",
+      value: toBnNumber(stats.activeIssued),
+      sub: `আজ ইস্যু: ${toBnNumber(stats.todayIssued)} • ফেরত: ${toBnNumber(stats.todayReturned)}`,
+      icon: BookMarked,
+      iconBg: "#fef6e4",
+      iconColor: "#d97706",
+      onClick: () => setActiveTab("circulation"),
+    },
+    {
+      label: "মেয়াদোত্তীর্ণ",
+      value: toBnNumber(stats.overdueCount),
+      sub: `মোট ফেরত: ${toBnNumber(stats.returnedCount)} • হারানো: ${toBnNumber(stats.lostCount)}`,
+      icon: AlertTriangle,
+      iconBg: "#feecec",
+      iconColor: "#e11d48",
+      onClick: () => setActiveTab("circulation"),
+    },
+  ];
 
   return (
-    <div className="animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 w-full">
-        <div>
-          <button
-            type="button"
-            className="flex items-center gap-2 text-[18px] font-semibold"
-          >
-            <ArrowLeft className="w-8 h-8 text-[#1C7D5A]" />
-            Library Catalog
-          </button>
-
+    <div className="space-y-5 pb-8 animate-in fade-in duration-300">
+      {/* Hero Banner (madrasa-theme) */}
+      <div className="relative rounded-2xl bg-gradient-to-br from-[#0e3f2d] via-[#176448] to-[#3a8d6b] px-6 py-7 sm:px-8 sm:py-8 shadow-[0_14px_30px_-14px_rgba(18,54,40,0.42)] overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+          <div className="absolute -top-20 -right-14 w-64 h-64 rounded-full bg-white/10 blur-2xl" />
+          <div className="absolute -bottom-24 left-1/3 w-72 h-72 rounded-full bg-[#F2B83B]/15 blur-3xl" />
         </div>
 
-        <div className="flex items-center gap-3 w-full md:w-auto">
+        <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-2.5">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15 text-[11px] font-bold text-white/95 backdrop-blur-xs">
+              <Library className="w-3.5 h-3.5 text-[#F2B83B]" />
+              কিতাবখানা ও লাইব্রেরি ব্যবস্থাপনা
+            </span>
+            <h1 className="text-2xl sm:text-[32px] font-extrabold text-white tracking-tight leading-tight">
+              লাইব্রেরি
+            </h1>
+            <p className="text-sm font-medium text-white/80 max-w-2xl">
+              বইয়ের ক্যাটালগ সংরক্ষণ, শেলফ ব্যবস্থাপনা, শিক্ষার্থী ও শিক্ষকদের মাঝে ইস্যু-ফেরত এবং মেয়াদোত্তীর্ণ বইয়ের হিসাব এক জায়গায়।
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={refreshAll}
+              className="h-10 px-4 bg-white/12 hover:bg-white/20 border border-white/20 text-white text-sm font-bold rounded-[8px] backdrop-blur-xs inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+              রিফ্রেশ
+            </button>
+            <button
+              type="button"
+              onClick={() => setIssueModal({ open: true, book: null })}
+              className="h-10 px-4 bg-white/12 hover:bg-white/20 border border-white/20 text-white text-sm font-bold rounded-[8px] backdrop-blur-xs inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <ArrowRightLeft className="w-4 h-4" />
+              বই ইস্যু করুন
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormModal({ open: true, mode: "add", book: null })}
+              className="h-10 px-4 bg-[#F2B83B] hover:bg-[#e5aa2b] text-[#123628] text-sm font-extrabold rounded-[8px] shadow-sm inline-flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              নতুন বই যুক্ত করুন
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* KPI Stat Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.label}
+              onClick={card.onClick}
+              className="bg-white rounded-2xl border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] p-4 sm:p-5 flex flex-col justify-between gap-3 cursor-pointer hover:border-[#1C7D5A]/40 hover:shadow-[0_12px_26px_-14px_rgba(28,125,90,0.28)] transition-all"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs font-bold text-slate-500 leading-snug">{card.label}</p>
+                <div
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: card.iconBg, color: card.iconColor }}
+                >
+                  <Icon className="w-4 h-4" />
+                </div>
+              </div>
+              <div>
+                <p className="text-2xl sm:text-[28px] font-black text-slate-900 tracking-tight leading-none">
+                  {statsLoading ? "—" : card.value}
+                </p>
+                <p className="text-[11px] font-semibold text-slate-400 mt-1.5">{card.sub}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Segmented Tabs */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="inline-flex p-1 rounded-full bg-[#f1f4f2] border border-slate-200/70">
           <button
             type="button"
-            onClick={() => openIssueReturnModal(null)}
-            className="flex-1 md:flex-none px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-[8px] cursor-pointer flex items-center justify-center gap-2 font-bold hover:bg-slate-50 transition-all shadow-sm"
+            onClick={() => setActiveTab("catalog")}
+            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === "catalog"
+                ? "bg-white text-[#123628] shadow-xs"
+                : "text-slate-600 hover:text-[#123628]"
+            }`}
           >
-            <ArrowRightLeft className="w-4 h-4 text-[#1C7D5A]" />
-            Issue/Return
+            <BookOpen className={`w-3.5 h-3.5 ${activeTab === "catalog" ? "text-[#1C7D5A]" : ""}`} />
+            বইয়ের তালিকা
           </button>
           <button
             type="button"
-            onClick={openAddModal}
-            className="flex-1 md:flex-none px-4 py-2 bg-[#1C7D5A] text-white rounded-[8px] cursor-pointer flex items-center justify-center gap-2 font-bold transition-all hover:bg-[#123628] active:scale-95 shadow-sm"
+            onClick={() => setActiveTab("circulation")}
+            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === "circulation"
+                ? "bg-white text-[#123628] shadow-xs"
+                : "text-slate-600 hover:text-[#123628]"
+            }`}
           >
-            <Plus className="w-4 h-4" />
-            Add New Book
+            <ArrowRightLeft className={`w-3.5 h-3.5 ${activeTab === "circulation" ? "text-[#1C7D5A]" : ""}`} />
+            ইস্যু ও ফেরত রেজিস্টার
+            {stats.overdueCount > 0 && (
+              <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white leading-none">
+                {toBnNumber(stats.overdueCount)}
+              </span>
+            )}
           </button>
         </div>
       </div>
 
-      {/* Library Table Section */}
-      <div className="overflow-hidden relative bg-white rounded-[8px] border border-gray-200">
-        <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-b-gray-200">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-[18px] font-semibold text-slate-800">Book List</h2>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#1C7D5A18] text-[#1C7D5A] text-xs font-bold">
-              {filteredBooks.length}
-            </span>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search by title, author, or ISBN..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full sm:w-64 pl-10 pr-4 py-2 bg-white border border-slate-200 text-slate-900 rounded-[8px] text-sm outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] transition-all"
-              />
+      {/* TAB 1: BOOK CATALOG */}
+      {activeTab === "catalog" && (
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-extrabold text-[#123628]">বইয়ের ক্যাটালগ</h2>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#e8f5f0] text-[#1C7D5A] text-[11px] font-extrabold">
+                {toBnNumber(pagination.total)} টি
+              </span>
             </div>
 
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-medium text-slate-700 outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] cursor-pointer"
-            >
-              <option value="all">All Categories</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative flex-1 sm:flex-none">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="নাম, লেখক, ISBN বা শেলফ..."
+                  className="h-10 w-full sm:w-64 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-[8px] text-sm font-medium outline-none focus:border-[#1C7D5A] focus:bg-white"
+                />
+              </div>
 
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-sm font-medium text-slate-700 outline-none focus:ring-1 focus:ring-[#1C7D5A] focus:border-[#1C7D5A] cursor-pointer"
-            >
-              <option value="all">All Status</option>
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead className="bg-[#1C7D5A18]">
-              <tr className="whitespace-nowrap">
-                <th className="px-5 py-3.5 text-left text-[12px] font-black uppercase tracking-wider text-slate-700 w-14">
-                  SL
-                </th>
-                <th className="px-5 py-3.5 text-left text-[12px] font-black uppercase tracking-wider text-slate-700">
-                  Book Title
-                </th>
-                <th className="px-5 py-3.5 text-left text-[12px] font-black uppercase tracking-wider text-slate-700">
-                  Author
-                </th>
-                <th className="px-5 py-3.5 text-center text-[12px] font-black uppercase tracking-wider text-slate-700">
-                  Category
-                </th>
-                <th className="px-5 py-3.5 text-left text-[12px] font-black uppercase tracking-wider text-slate-700">
-                  ISBN
-                </th>
-                <th className="px-5 py-3.5 text-left text-[12px] font-black uppercase tracking-wider text-slate-700">
-                  Location / Borrower
-                </th>
-                <th className="px-5 py-3.5 text-center text-[12px] font-black uppercase tracking-wider text-slate-700">
-                  Status
-                </th>
-                <th className="px-5 py-3.5 text-center text-[12px] font-black uppercase tracking-wider text-slate-700">
-                  Action
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredBooks.length > 0 ? (
-                filteredBooks.map((book, index) => (
-                  <tr
-                    key={book.id}
-                    className="whitespace-nowrap group hover:bg-[#1C7D5A]/5 transition-all duration-200"
+              <FilterDropdown activeCount={activeFilterCount} onReset={resetFilters}>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-600 block">ক্যাটাগরি</label>
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-[8px] text-xs font-bold text-slate-700 outline-none focus:border-[#1C7D5A]"
                   >
-                    <td className="px-5 py-3.5 text-sm font-bold text-slate-500">
-                      {index + 1}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-[#1C7D5A]/10 flex items-center justify-center shrink-0">
-                          <BookOpen className="w-4 h-4 text-[#1C7D5A]" />
-                        </div>
-                        <span
-                          onClick={() => openEditModal(book)}
-                          className="text-sm font-bold text-slate-800 cursor-pointer hover:text-[#1C7D5A] transition-colors"
-                        >
-                          {book.title}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3.5 text-sm font-medium text-slate-600">
-                      {book.author}
-                    </td>
-                    <td className="px-5 py-3.5 text-center">
-                      <span className="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">
-                        {book.category}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-xs font-mono font-semibold text-slate-600 whitespace-nowrap">
-                      {book.isbn}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      {book.status === "borrowed" ? (
-                        <div className="text-xs">
-                          <div className="font-bold text-amber-700 flex items-center gap-1.5">
-                            <User className="w-3.5 h-3.5" />
-                            {book.borrower || "Unknown"}
-                          </div>
-                          {book.dueDate && (
-                            <div className="text-slate-400 flex items-center gap-1.5 mt-0.5">
-                              <Calendar className="w-3 h-3" />
-                              Due: {book.dueDate}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-sm font-semibold text-slate-600">
-                          {book.location || "N/A"}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5 text-center">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${STATUS_BADGE[book.status] ||
-                          "bg-slate-100 text-slate-600 border-slate-200"
-                          }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[book.status] || "bg-slate-400"
-                            }`}
-                        />
-                        {book.status}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-2 justify-center">
-                        {(book.status === "available" ||
-                          book.status === "borrowed" ||
-                          book.status === "reserved") && (
-                            <button
-                              type="button"
-                              title={
-                                book.status === "borrowed"
-                                  ? "Return Book"
-                                  : "Issue Book"
-                              }
-                              onClick={() => openIssueReturnModal(book)}
-                              className={`cursor-pointer px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors ${book.status === "borrowed"
-                                ? "bg-amber-50 text-amber-700 hover:bg-amber-100"
-                                : "bg-[#1C7D5A]/10 text-[#1C7D5A] hover:bg-[#1C7D5A]/20"
-                                }`}
-                            >
-                              {book.status === "borrowed" ? (
-                                <>
-                                  <RotateCcw className="w-3.5 h-3.5" />
-                                  Return
-                                </>
-                              ) : (
-                                <>
-                                  <ArrowRightLeft className="w-3.5 h-3.5" />
-                                  Issue
-                                </>
-                              )}
-                            </button>
-                          )}
-                        <button
-                          type="button"
-                          title="Edit Book"
-                          onClick={() => openEditModal(book)}
-                          className="cursor-pointer p-1.5 hover:bg-emerald-50 rounded-lg transition-colors"
-                        >
-                          <SquarePen className="w-4 h-4 text-[#1C7D5A]" />
-                        </button>
-                        <button
-                          type="button"
-                          title="Delete Book"
-                          onClick={() => openDeleteModal(book)}
-                          className="cursor-pointer p-1.5 hover:bg-red-50 rounded-lg transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4 text-red-500" />
-                        </button>
-                      </div>
+                    <option value="all">সকল ক্যাটাগরি</option>
+                    {(stats.categories || []).map((cat) => (
+                      <option key={cat.name} value={cat.name}>
+                        {cat.name} ({toBnNumber(cat.count)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-600 block">প্রাপ্যতা</label>
+                  <select
+                    value={availabilityFilter}
+                    onChange={(e) => setAvailabilityFilter(e.target.value)}
+                    className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-[8px] text-xs font-bold text-slate-700 outline-none focus:border-[#1C7D5A]"
+                  >
+                    <option value="all">সব বই</option>
+                    <option value="available">উপলব্ধ আছে</option>
+                    <option value="issued">ইস্যুড কপি আছে</option>
+                    <option value="out_of_stock">স্টক শেষ</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-600 block">সাজানো (Sort)</label>
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-[8px] text-xs font-bold text-slate-700 outline-none focus:border-[#1C7D5A]"
+                  >
+                    <option value="newest">সর্বশেষ যুক্ত</option>
+                    <option value="title_asc">নাম (ক → হ / A–Z)</option>
+                    <option value="title_desc">নাম (হ → ক / Z–A)</option>
+                    <option value="qty_desc">মোট কপি (বেশি → কম)</option>
+                    <option value="avail_asc">কম উপলব্ধ কপি</option>
+                  </select>
+                </div>
+              </FilterDropdown>
+
+              <button
+                type="button"
+                onClick={refreshAll}
+                className="h-10 w-10 inline-flex items-center justify-center rounded-[8px] border border-slate-200 bg-slate-50 hover:bg-white text-slate-600 hover:text-[#1C7D5A] cursor-pointer"
+                aria-label="রিফ্রেশ"
+              >
+                <RefreshCw className={`w-4 h-4 ${booksLoading ? "animate-spin" : ""}`} />
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[#f8faf9] border-b border-slate-100">
+                <tr className="text-[11px] font-extrabold text-slate-500 whitespace-nowrap">
+                  <th className="px-5 py-3.5 w-12">ক্রম</th>
+                  <th className="px-5 py-3.5">বইয়ের নাম ও লেখক</th>
+                  <th className="px-5 py-3.5">ক্যাটাগরি</th>
+                  <th className="px-5 py-3.5">ISBN / শেলফ</th>
+                  <th className="px-5 py-3.5 text-center">মোট / উপলব্ধ</th>
+                  <th className="px-5 py-3.5 text-center">অবস্থা</th>
+                  <th className="px-5 py-3.5 text-center">পদক্ষেপ</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {booksLoading ? (
+                  <tr>
+                    <td colSpan={7} className="px-5 py-14 text-center text-slate-400 font-semibold">
+                      <Loader2 className="w-6 h-6 animate-spin text-[#1C7D5A] mx-auto mb-2" />
+                      বইয়ের তালিকা লোড হচ্ছে...
                     </td>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    colSpan="8"
-                    className="px-6 py-12 text-center text-slate-400 font-bold"
-                  >
-                    No books found matching your criteria.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Add / Edit Book Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-md z-[100] flex items-center justify-center p-6 sm:p-10">
-          <div className="bg-white rounded-[8px] w-full max-w-lg shadow-[0_32px_64px_-16px_rgba(0,0,0,0.2)] animate-in fade-in zoom-in duration-300 overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="p-5 border-b-2 border-slate-50 flex items-center justify-between bg-gradient-to-r from-white to-slate-50/50">
-              <h2 className="text-[20px] font-black text-slate-800 tracking-tight">
-                {modalType === "add" ? "Add New Book" : "Update Book"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="p-[2px] bg-slate-100 hover:bg-red-500 text-slate-500 hover:text-white rounded-2xl transition-all active:scale-90 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-5 flex flex-col gap-4 overflow-y-auto">
-              <InputField
-                title="Book Title"
-                required
-                placeholder="e.g. Sahih Al-Bukhari"
-                value={formData.title}
-                setValue={(val) => setFormData({ ...formData, title: val })}
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <InputField
-                  title="Author Name"
-                  required
-                  placeholder="e.g. Imam Bukhari"
-                  value={formData.author}
-                  setValue={(val) => setFormData({ ...formData, author: val })}
-                />
-                <SelectInputField
-                  title="Category"
-                  options={CATEGORY_OPTIONS}
-                  value={formData.category}
-                  setValue={(val) =>
-                    setFormData({ ...formData, category: val || "General" })
-                  }
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <InputField
-                  title="ISBN Number"
-                  placeholder="e.g. 978-0123456789"
-                  value={formData.isbn}
-                  setValue={(val) => setFormData({ ...formData, isbn: val })}
-                />
-                <InputField
-                  title="Storage Location"
-                  placeholder="e.g. Shelf B-2"
-                  value={formData.location}
-                  setValue={(val) =>
-                    setFormData({ ...formData, location: val })
-                  }
-                />
-              </div>
-
-              <SelectInputField
-                title="Status"
-                options={STATUS_OPTIONS}
-                value={formData.status}
-                setValue={(val) =>
-                  setFormData({ ...formData, status: val || "available" })
-                }
-              />
-
-              <div className="flex items-center justify-end gap-3 mt-4 pt-4 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-6 py-2.5 bg-slate-100 text-slate-600 rounded-[8px] font-bold hover:bg-slate-200 transition-all cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveBook}
-                  className="px-6 py-2.5 bg-[#1C7D5A] text-white rounded-[8px] font-bold hover:bg-[#123628] shadow-lg shadow-slate-200 transition-all active:scale-95 cursor-pointer"
-                >
-                  {modalType === "add" ? "Save Book" : "Update Book"}
-                </button>
-              </div>
-            </div>
+                ) : books.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-5 py-14 text-center">
+                      <Library className="w-8 h-8 text-slate-200 mx-auto mb-2" />
+                      <p className="text-sm font-bold text-slate-500">কোনো বই পাওয়া যায়নি</p>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        নতুন বই যুক্ত করতে উপরের &ldquo;নতুন বই যুক্ত করুন&rdquo; বাটনে ক্লিক করুন
+                      </p>
+                    </td>
+                  </tr>
+                ) : (
+                  books.map((book, idx) => {
+                    const isAvailable = book.available_quantity > 0;
+                    const serial = (pagination.page - 1) * pagination.limit + idx + 1;
+                    return (
+                      <tr key={book.id} className="hover:bg-slate-50/70 transition-colors whitespace-nowrap">
+                        <td className="px-5 py-3.5 font-bold text-slate-400">{toBnNumber(serial)}</td>
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-[#e8f5f0] text-[#1C7D5A] flex items-center justify-center shrink-0">
+                              <BookOpen className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setFormModal({ open: true, mode: "edit", book })}
+                                className="text-sm font-bold text-slate-800 hover:text-[#1C7D5A] transition-colors cursor-pointer text-left truncate max-w-xs block"
+                              >
+                                {book.title}
+                              </button>
+                              <p className="text-[11px] font-medium text-slate-400 truncate max-w-xs">
+                                {book.author}
+                                {book.publisher ? ` • ${book.publisher}` : ""}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#f4f8f6] text-[#123628] text-[11px] font-bold">
+                            <Layers className="w-3 h-3 text-[#1C7D5A]" />
+                            {book.category}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <p className="font-mono text-[11px] font-semibold text-slate-600">
+                            {book.isbn || "—"}
+                          </p>
+                          {book.shelf_location && (
+                            <p className="text-[11px] font-medium text-slate-400 inline-flex items-center gap-1 mt-0.5">
+                              <MapPin className="w-3 h-3" />
+                              {book.shelf_location}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 text-center">
+                          <p className="font-black text-slate-800">
+                            <span className={isAvailable ? "text-emerald-700" : "text-rose-600"}>
+                              {toBnNumber(book.available_quantity)}
+                            </span>
+                            <span className="text-slate-300 mx-1">/</span>
+                            <span>{toBnNumber(book.quantity)}</span>
+                          </p>
+                          {book.issued_count > 0 && (
+                            <p className="text-[10px] font-bold text-amber-600">
+                              ইস্যু: {toBnNumber(book.issued_count)}
+                              {book.overdue_count > 0 ? ` (বকেয়া: ${toBnNumber(book.overdue_count)})` : ""}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 text-center">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                              isAvailable
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                                : "bg-rose-50 text-rose-700 border-rose-200/80"
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                isAvailable ? "bg-emerald-500" : "bg-rose-500"
+                              }`}
+                            />
+                            {isAvailable ? "উপলব্ধ" : "স্টক শেষ"}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={!isAvailable}
+                              onClick={() => setIssueModal({ open: true, book })}
+                              title="বই ইস্যু করুন"
+                              className="px-2.5 py-1.5 rounded-[8px] bg-[#e8f5f0] hover:bg-[#d8ede4] text-[#123628] text-[11px] font-extrabold inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                            >
+                              <ArrowRightLeft className="w-3 h-3 text-[#1C7D5A]" />
+                              ইস্যু
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFormModal({ open: true, mode: "edit", book })}
+                              title="সম্পাদনা"
+                              className="p-1.5 rounded-[8px] hover:bg-emerald-50 text-[#1C7D5A] cursor-pointer transition-colors"
+                            >
+                              <SquarePen className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(book)}
+                              title="মুছে ফেলুন"
+                              className="p-1.5 rounded-[8px] hover:bg-rose-50 text-rose-500 cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
+
+          <ServerPagination
+            page={pagination.page}
+            limit={pagination.limit}
+            total={pagination.total}
+            totalPages={pagination.totalPages}
+            onPageChange={setPage}
+            onLimitChange={(next) => {
+              setLimit(next);
+              setPage(1);
+            }}
+            limitOptions={[12, 24, 50]}
+            itemLabel="টি বই"
+          />
         </div>
       )}
 
-      {/* Issue / Return Modal */}
-      {isIssueModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-md z-[100] flex items-center justify-center p-6 sm:p-10">
-          <div className="bg-white rounded-[8px] w-full max-w-md shadow-[0_32px_64px_-16px_rgba(0,0,0,0.2)] animate-in fade-in zoom-in duration-300 overflow-hidden">
-            <div className="p-5 border-b-2 border-slate-50 flex items-center justify-between">
-              <h2 className="text-[20px] font-black text-slate-800 tracking-tight">
-                {selectedIssueBook?.status === "borrowed"
-                  ? "Return Book"
-                  : "Issue Book"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsIssueModalOpen(false)}
-                className="p-[2px] bg-slate-100 hover:bg-red-500 text-slate-500 hover:text-white rounded-2xl transition-all active:scale-90 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-5 flex flex-col gap-4">
-              <SelectInputField
-                title="Select Book"
-                required
-                options={books.map((b) => ({
-                  value: String(b.id),
-                  label: `${b.title} (${b.status})`,
-                }))}
-                value={issueBookId}
-                setValue={(val) => {
-                  setIssueBookId(val);
-                  const found = books.find((b) => String(b.id) === String(val));
-                  setBorrowerName(found?.borrower || "");
-                  setDueDate(found?.dueDate || "");
-                }}
-              />
-
-              {selectedIssueBook?.status === "borrowed" ? (
-                <div className="p-4 rounded-[8px] bg-amber-50 border border-amber-200 text-sm space-y-1">
-                  <p className="font-bold text-amber-800">
-                    Currently borrowed by:{" "}
-                    {selectedIssueBook.borrower || "Unknown"}
-                  </p>
-                  {selectedIssueBook.dueDate && (
-                    <p className="text-xs text-amber-700">
-                      Due Date: {selectedIssueBook.dueDate}
-                    </p>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <InputField
-                    title="Borrower Name"
-                    required
-                    placeholder="Enter student or teacher name"
-                    value={borrowerName}
-                    setValue={setBorrowerName}
-                  />
-                  <InputField
-                    title="Due Date"
-                    type="date"
-                    value={dueDate}
-                    setValue={setDueDate}
-                  />
-                </>
-              )}
-
-              <div className="flex items-center justify-end gap-3 mt-4 pt-4 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setIsIssueModalOpen(false)}
-                  className="px-6 py-2.5 bg-slate-100 text-slate-600 rounded-[8px] font-bold hover:bg-slate-200 transition-all cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleIssueReturnSubmit}
-                  className="px-6 py-2.5 bg-[#1C7D5A] text-white rounded-[8px] font-bold hover:bg-[#123628] shadow-lg shadow-slate-200 transition-all active:scale-95 cursor-pointer"
-                >
-                  {selectedIssueBook?.status === "borrowed"
-                    ? "Confirm Return"
-                    : "Issue Book"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* TAB 2: CIRCULATION REGISTER */}
+      {activeTab === "circulation" && (
+        <CirculationTab
+          refreshSignal={circulationRefresh}
+          onReturnOrRenew={(issue, mode) => setReturnModal({ issue, mode })}
+        />
       )}
+
+      {/* Modals */}
+      <BookFormModal
+        isOpen={formModal.open}
+        mode={formModal.mode}
+        book={formModal.book}
+        categories={stats.categories || []}
+        saving={savingBook}
+        onClose={() => setFormModal({ open: false, mode: "add", book: null })}
+        onSave={handleSaveBook}
+      />
+
+      <IssueBookModal
+        isOpen={issueModal.open}
+        initialBook={issueModal.book}
+        onClose={() => setIssueModal({ open: false, book: null })}
+        onIssued={refreshAll}
+      />
+
+      <ReturnRenewModal
+        issue={returnModal.issue}
+        mode={returnModal.mode}
+        onClose={() => setReturnModal({ issue: null, mode: "return" })}
+        onDone={refreshAll}
+      />
 
       {/* Delete Confirmation Modal */}
-      {isDeleteModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-md z-[100] flex items-center justify-center p-6">
-          <div className="bg-white rounded-[8px] w-full max-w-md shadow-2xl animate-in fade-in zoom-in duration-300 overflow-hidden">
-            <div className="p-8 text-center space-y-6">
-              <div className="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto">
-                <Trash2 className="w-8 h-8" />
-              </div>
-              <div className="space-y-2">
-                <h2 className="text-xl font-bold text-slate-800">
-                  Confirm Deletion
-                </h2>
-                <p className="text-slate-500">
-                  Are you sure you want to delete{" "}
-                  <span className="font-bold text-slate-700">
-                    {bookToDelete?.title}
-                  </span>
-                  ?
-                </p>
-                <p className="text-xs text-red-400">
-                  This action cannot be undone.
-                </p>
-              </div>
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsDeleteModalOpen(false)}
-                  className="flex-1 py-2.5 bg-slate-100 text-slate-600 rounded-[8px] font-bold hover:bg-slate-200 cursor-pointer transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  className="flex-1 py-2.5 bg-red-500 text-white rounded-[8px] font-bold hover:bg-red-600 shadow-lg shadow-red-100 cursor-pointer transition-all active:scale-95"
-                >
-                  Delete Now
-                </button>
-              </div>
+      {deleteTarget && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl p-6 text-center space-y-5 animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-14 h-14 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mx-auto">
+              <Trash2 className="w-7 h-7" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-extrabold text-slate-900">বই মুছে ফেলবেন?</h3>
+              <p className="text-xs font-medium text-slate-500">
+                <strong className="text-slate-800">{deleteTarget.title}</strong> ক্যাটালগ থেকে স্থায়ীভাবে মুছে যাবে।
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="flex-1 h-10 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-[8px] cursor-pointer"
+              >
+                বাতিল
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteBook}
+                className="flex-1 h-10 bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold rounded-[8px] inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              >
+                {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
+                মুছে ফেলুন
+              </button>
             </div>
           </div>
         </div>
