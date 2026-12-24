@@ -511,8 +511,8 @@ const GuardianProfile = () => {
                     <div className="flex flex-wrap gap-2 mt-4 pt-3 border-t border-border">
                       {[
                         { label: "উপস্থিতি", to: "/guardian/attendance", icon: CalendarCheck },
-                        { label: "ফি ও বকেয়া", to: "/guardian/finance/fees", icon: Wallet },
-                        { label: "ফলাফল", to: "/guardian/examination/results", icon: Award },
+                        { label: "ফি ও বকেয়া", to: "/guardian/finance?tab=dues", icon: Wallet },
+                        { label: "ফলাফল", to: "/guardian/exams?tab=results", icon: Award },
                         { label: "হিফজ খাতা", to: "/guardian/hifz", icon: BookOpen },
                       ].map((link) => {
                         const LIcon = link.icon;

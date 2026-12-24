@@ -57,7 +57,7 @@ const normalizeDayKey = (day) => {
   return matched ? matched.key : cleaned;
 };
 
-const GuardianClassRoutine = () => {
+const GuardianClassRoutine = ({ embedded = false }) => {
   const { activeChild, currentMadrasa } = useAuth();
   const [routines, setRoutines] = useState([]);
   const [childInfo, setChildInfo] = useState(null);
@@ -219,6 +219,7 @@ const GuardianClassRoutine = () => {
       />
 
       {/* Main Site Branded Header Banner */}
+      {!embedded ? (
       <div className="print:hidden bg-gradient-to-r from-[#123628] via-[#175740] to-[#1C7D5A] rounded-[6px] p-5 md:p-6 text-white shadow-sm relative overflow-hidden">
         <div className="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-[#EAB33C]/15 blur-2xl pointer-events-none" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -296,11 +297,56 @@ const GuardianClassRoutine = () => {
           </div>
         </div>
       </div>
+      ) : (
+        <div className="print:hidden flex flex-wrap items-center justify-end gap-2">
+          <div className="flex bg-[#f1f4f2] p-1 rounded-[8px] border border-slate-200/70">
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-bold transition-colors cursor-pointer ${
+                viewMode === "list" ? "bg-white text-[#123628] shadow-xs" : "text-slate-600"
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              তালিকা
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-bold transition-colors cursor-pointer ${
+                viewMode === "grid" ? "bg-white text-[#123628] shadow-xs" : "text-slate-600"
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              গ্রিড
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+          >
+            <Printer className="w-4 h-4 text-[#1C7D5A]" />
+            প্রিন্ট
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadPDF}
+            disabled={exporting || loading || stats.totalPeriods === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#1C7D5A] hover:bg-[#16674a] disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer"
+          >
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            PDF ডাউনলোড
+          </button>
+        </div>
+      )}
 
       {/* Multi-Child Selector */}
-      <div className="print:hidden">
-        <ChildSelectorBar compact />
-      </div>
+      {!embedded && (
+        <div className="print:hidden">
+          <ChildSelectorBar compact />
+        </div>
+      )}
 
       {/* Dynamic Summary Stats */}
       {!loading && stats.totalPeriods > 0 && (

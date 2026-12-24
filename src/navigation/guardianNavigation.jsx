@@ -1,73 +1,56 @@
 import {
   LayoutDashboard,
-  Users,
-  CreditCard,
-  BarChart3,
-  CalendarCheck,
-  Bell,
-  UserCircle,
-  MessageSquare,
-  FileText,
   GraduationCap,
-  ClipboardList,
-  BookOpen
+  CalendarCheck,
+  Award,
+  BookOpen,
+  Wallet,
+  MessageSquare,
+  UserCircle,
 } from "lucide-react";
 
+/**
+ * Minimized, industry-standard flat Guardian Portal sidebar (8 single-click hubs,
+ * zero nested dropdown hassle). Sub-features live as crisp segmented tabs inside each hub.
+ */
 export const guardianNavigation = [
   {
-    name: "Guardian Dashboard",
+    name: "ড্যাশবোর্ড",
     path: "/guardian/dashboard",
     icon: LayoutDashboard,
   },
   {
-    name: "Academic",
+    name: "পড়াশোনা ও রুটিন",
+    path: "/guardian/academics",
     icon: GraduationCap,
-    children: [
-      { name: "Subject List", path: "/guardian/academic/subjects" },
-      { name: "Class Routine", path: "/guardian/academic/routine" },
-    ],
   },
   {
-    name: "Examination",
-    icon: ClipboardList,
-    children: [
-      { name: "Exam Schedule", path: "/guardian/examination/schedule" },
-      { name: "Exam Result", path: "/guardian/examination/results" },
-    ],
-  },
-  {
-    name: "Hifz Tothyo Khata",
-    icon: BookOpen,
-    path: "/guardian/hifz",
-  },
-  {
-    name: "Finance",
-    icon: CreditCard,
-    children: [
-      { name: "Fees & Dues", path: "/guardian/finance/fees" },
-      { name: "Payment History", path: "/guardian/finance/history" },
-    ],
-  },
-  {
-    name: "Attendance",
-    icon: CalendarCheck,
+    name: "উপস্থিতি ও ছুটি",
     path: "/guardian/attendance",
+    icon: CalendarCheck,
   },
   {
-    name: "Leave Application",
-    icon: FileText,
-    path: "/guardian/leave-application",
+    name: "পরীক্ষা ও ফলাফল",
+    path: "/guardian/exams",
+    icon: Award,
   },
   {
-    name: "Communication",
+    name: "হিফজ খাতা",
+    path: "/guardian/hifz",
+    icon: BookOpen,
+  },
+  {
+    name: "ফি ও সেবা",
+    path: "/guardian/finance",
+    icon: Wallet,
+  },
+  {
+    name: "যোগাযোগ ও নোটিশ",
+    path: "/guardian/connect",
     icon: MessageSquare,
-    children: [
-      { name: "School Notices", path: "/guardian/notice" },
-      { name: "Teacher Connect", path: "/guardian/message" },
-    ],
   },
   {
-    name: "Parent Profile",
+    name: "অভিভাবক প্রোফাইল",
     path: "/guardian/profile",
     icon: UserCircle,
   },

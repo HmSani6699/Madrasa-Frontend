@@ -156,18 +156,13 @@ import SalaryManagement from "../Pages/Admin/SalaryManagement";
 
 
 // Guardian Pages
-import FeesAndDues from "../Pages/Guardian/FeesAndDues";
-import PaymentHistory from "../Pages/Guardian/PaymentHistory";
-import GuardianAttendance from "../Pages/Guardian/Attendance";
-import GuardianProfile from "../Pages/Guardian/Profile";
 import GuardianDashboard from "../Pages/Guardian/Dashboard";
-import LeaveApplication from "../Pages/Guardian/LeaveApplication";
-import GuardianNoticeBoard from "../Pages/Guardian/NoticeBoard";
-import GuardianCommunication from "../Pages/Guardian/Communication";
-import GuardianSubjectList from "../Pages/Guardian/SubjectList";
-import GuardianClassRoutine from "../Pages/Guardian/ClassRoutine";
-import GuardianExamSchedule from "../Pages/Guardian/ExamSchedule";
-import GuardianExamResults from "../Pages/Guardian/ExamResults";
+import AcademicsHub from "../Pages/Guardian/AcademicsHub";
+import AttendanceHub from "../Pages/Guardian/AttendanceHub";
+import ExamsHub from "../Pages/Guardian/ExamsHub";
+import FinanceHub from "../Pages/Guardian/FinanceHub";
+import ConnectHub from "../Pages/Guardian/ConnectHub";
+import GuardianProfile from "../Pages/Guardian/Profile";
 
 // Student Pages
 import StudentSchedule from "../Pages/Students/Schedule";
@@ -504,25 +499,15 @@ const flattenRoutes = (navItems) => {
         element = <TeacherProfile />;
       }
 
-      // Guardian Routes Mapping
+      // Guardian Routes Mapping (8 flat hubs)
       if (item.path === "/guardian/dashboard") element = <GuardianDashboard />;
-      if (item.path === "/guardian/finance/fees") element = <FeesAndDues />;
-      if (item.path === "/guardian/finance/history")
-        element = <PaymentHistory />;
-      if (item.path === "/guardian/attendance")
-        element = <GuardianAttendance />;
-      if (item.path === "/guardian/leave-application")
-        element = <LeaveApplication />;
-      if (item.path === "/guardian/notice") element = <GuardianNoticeBoard />;
-      if (item.path === "/guardian/message") element = <GuardianCommunication />;
-      if (item.path === "/guardian/profile") element = <GuardianProfile />;
-
-      // New Academic & Examination Routes
-      if (item.path === "/guardian/academic/subjects") element = <GuardianSubjectList />;
-      if (item.path === "/guardian/academic/routine") element = <GuardianClassRoutine />;
-      if (item.path === "/guardian/examination/schedule") element = <GuardianExamSchedule />;
-      if (item.path === "/guardian/examination/results") element = <GuardianExamResults />;
+      if (item.path === "/guardian/academics") element = <AcademicsHub />;
+      if (item.path === "/guardian/attendance") element = <AttendanceHub />;
+      if (item.path === "/guardian/exams") element = <ExamsHub />;
       if (item.path === "/guardian/hifz") element = <GuardianHifzKhata mode="guardian" />;
+      if (item.path === "/guardian/finance") element = <FinanceHub />;
+      if (item.path === "/guardian/connect") element = <ConnectHub />;
+      if (item.path === "/guardian/profile") element = <GuardianProfile />;
 
       // Student Routes Mapping
       if (item.path === "/student/dashboard") element = <StudentsDashboard />;
@@ -1058,6 +1043,16 @@ const router = createBrowserRouter([
                 path: "/guardian",
                 element: <Navigate to="/guardian/dashboard" replace />,
               },
+              // Legacy route redirects so old links/bookmarks keep working seamlessly
+              { path: "/guardian/academic/subjects", element: <Navigate to="/guardian/academics?tab=subjects" replace /> },
+              { path: "/guardian/academic/routine", element: <Navigate to="/guardian/academics?tab=routine" replace /> },
+              { path: "/guardian/examination/schedule", element: <Navigate to="/guardian/exams?tab=schedule" replace /> },
+              { path: "/guardian/examination/results", element: <Navigate to="/guardian/exams?tab=results" replace /> },
+              { path: "/guardian/finance/fees", element: <Navigate to="/guardian/finance?tab=dues" replace /> },
+              { path: "/guardian/finance/history", element: <Navigate to="/guardian/finance?tab=history" replace /> },
+              { path: "/guardian/leave-application", element: <Navigate to="/guardian/attendance?tab=leave" replace /> },
+              { path: "/guardian/notice", element: <Navigate to="/guardian/connect?tab=notices" replace /> },
+              { path: "/guardian/message", element: <Navigate to="/guardian/connect?tab=messages" replace /> },
               ...guardianRoutes,
             ],
           },

@@ -12,7 +12,7 @@ const hasSyllabusContent = (html) => {
   return plain.length > 0;
 };
 
-const GuardianSubjectList = () => {
+const GuardianSubjectList = ({ embedded = false }) => {
   const { activeChild } = useAuth();
   const [subjects, setSubjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,20 +54,22 @@ const GuardianSubjectList = () => {
   }, [subjects, searchQuery]);
 
   return (
-    <div className="space-y-5 pb-10 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-[20px] font-black text-slate-800 dark:text-fg-main flex items-center gap-3">
-            <BookOpen className="w-7 h-7 text-[#1C7D5A]" />
-            পাঠ্যবিষয় তালিকা
-          </h1>
-          <p className="text-[13px] text-slate-500 dark:text-fg-muted font-bold mt-1">
-            {activeChild
-              ? `${activeChild.name} • ${activeChild.class || "শ্রেণি"} (${subjects.length}টি বিষয়)`
-              : "নির্ধারিত একাডেমিক বিষয়সমূহ"}
-          </p>
-        </div>
+    <div className="space-y-4 animate-in fade-in duration-300">
+      {/* Header / Filter Bar */}
+      <div className={`flex flex-col sm:flex-row sm:items-center ${embedded ? "justify-end" : "justify-between"} gap-4`}>
+        {!embedded && (
+          <div>
+            <h1 className="text-[20px] font-black text-slate-800 dark:text-fg-main flex items-center gap-3">
+              <BookOpen className="w-7 h-7 text-[#1C7D5A]" />
+              পাঠ্যবিষয় তালিকা
+            </h1>
+            <p className="text-[13px] text-slate-500 dark:text-fg-muted font-bold mt-1">
+              {activeChild
+                ? `${activeChild.name} • ${activeChild.class || "শ্রেণি"} (${subjects.length}টি বিষয়)`
+                : "নির্ধারিত একাডেমিক বিষয়সমূহ"}
+            </p>
+          </div>
+        )}
 
         <div className="relative w-full sm:w-72">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -82,7 +84,7 @@ const GuardianSubjectList = () => {
       </div>
 
       {/* Multi-Child Selector */}
-      <ChildSelectorBar compact />
+      {!embedded && <ChildSelectorBar compact />}
 
       {/* Table */}
       <div className="bg-white dark:bg-surface rounded-[8px] shadow-xl shadow-slate-100/50 dark:shadow-none overflow-hidden relative">
