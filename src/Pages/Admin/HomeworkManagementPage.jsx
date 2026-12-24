@@ -844,7 +844,7 @@ const HomeworkManagementPage = ({ defaultTab = "list" }) => {
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[860px]">
                       <thead className="bg-[#f4f8f6]">
-                        <tr>
+                        <tr className="whitespace-nowrap">
                           <th className="px-4 py-3 text-left text-xs font-extrabold text-slate-600 w-14">
                             ক্রম
                           </th>
@@ -875,7 +875,7 @@ const HomeworkManagementPage = ({ defaultTab = "list" }) => {
                           return (
                             <tr
                               key={hw.id}
-                              className="hover:bg-slate-50/70 transition-colors"
+                              className="hover:bg-slate-50/70 whitespace-nowrap transition-colors"
                             >
                               <td className="px-4 py-3.5 text-xs font-extrabold text-slate-500">
                                 {toBnNumber(serial)}

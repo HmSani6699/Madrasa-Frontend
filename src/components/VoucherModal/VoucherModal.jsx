@@ -218,9 +218,9 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
                 img.complete
                     ? Promise.resolve()
                     : new Promise((resolve) => {
-                          img.onload = resolve;
-                          img.onerror = resolve;
-                      })
+                        img.onload = resolve;
+                        img.onerror = resolve;
+                    })
             )
         ).then(runOnce);
 
@@ -302,10 +302,10 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
                         </div>
                         <div>
                             <h2 className="text-base sm:text-lg font-black text-[#123628] leading-tight">
-                                {activeTab === 'voucher' ? 'ভর্তি ভাউচার (Admission Voucher)' : 'পূর্ণ ভর্তি ফর্ম (Admission Form)'}
+                                {activeTab === 'voucher' ? 'ভর্তি ভাউচার ' : 'পূর্ণ ভর্তি ফর্ম'}
                             </h2>
                             <p className="text-xs font-semibold text-slate-500">
-                                ভাউচার #{voucherNo} • {formData?.students?.[0]?.firstName || 'শিক্ষার্থী'}
+                                ভাউচার #{voucherNo}
                             </p>
                         </div>
                     </div>
@@ -315,11 +315,10 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
                         <button
                             type="button"
                             onClick={() => setActiveTab('voucher')}
-                            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                                activeTab === 'voucher'
-                                    ? 'bg-[#1C7D5A] text-white shadow-sm'
-                                    : 'text-[#123628] hover:bg-white/70'
-                            }`}
+                            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeTab === 'voucher'
+                                ? 'bg-[#1C7D5A] text-white shadow-sm'
+                                : 'text-[#123628] hover:bg-white/70'
+                                }`}
                         >
                             <Receipt className="w-4 h-4" />
                             <span>ভাউচার</span>
@@ -327,14 +326,13 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
                         <button
                             type="button"
                             onClick={() => setActiveTab('form')}
-                            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                                activeTab === 'form'
-                                    ? 'bg-[#1C7D5A] text-white shadow-sm'
-                                    : 'text-[#123628] hover:bg-white/70'
-                            }`}
+                            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition-all cursor-pointer ${activeTab === 'form'
+                                ? 'bg-[#1C7D5A] text-white shadow-sm'
+                                : 'text-[#123628] hover:bg-white/70'
+                                }`}
                         >
                             <FileText className="w-4 h-4" />
-                            <span>পূর্ণ ফর্ম (স্বাক্ষরের জন্য)</span>
+                            <span>পূর্ণ ফর্ম </span>
                         </button>
                     </div>
 
@@ -351,8 +349,8 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
                                 {downloading
                                     ? 'ডাউনলোড হচ্ছে...'
                                     : activeTab === 'voucher'
-                                      ? 'ভাউচার ডাউনলোড'
-                                      : 'ফর্ম ডাউনলোড'}
+                                        ? 'ভাউচার ডাউনলোড'
+                                        : 'ফর্ম ডাউনলোড'}
                             </span>
                         </button>
                         <button
@@ -383,13 +381,8 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
                             style={{ width: '794px', minHeight: '1123px' }}
                             className="bg-[#f8fcfa] relative z-0 flex flex-col shrink-0 shadow-lg border border-[#1C7D5A]/25 overflow-hidden"
                         >
-                            {/* Top Brand Accent Bar */}
-                            <div
-                                className="h-2 w-full shrink-0"
-                                style={{
-                                    background: 'linear-gradient(90deg, #123628 0%, #1C7D5A 65%, #EAB33C 100%)',
-                                }}
-                            />
+
+
 
                             {/* Full Page Watermark */}
                             <div className="absolute inset-0 flex items-center justify-center opacity-[0.045] pointer-events-none z-0 overflow-hidden">
@@ -414,9 +407,9 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
 
                             <div className="p-8 flex-1 flex flex-col relative z-10">
                                 {/* Institutional Header */}
-                                <div className="flex justify-between items-center border-b-[3px] border-[#1C7D5A] pb-4 mb-3 relative min-h-[106px]">
+                                <div className="flex justify-center items-center border-b-[3px] border-[#1C7D5A] pb-4 mb-3 relative min-h-[106px]">
                                     {safeHeaderBanner ? (
-                                        <div className="flex-1 min-w-0 pr-28 flex items-center justify-center">
+                                        <div className="flex-1 min-w-0  flex items-center justify-center">
                                             <img
                                                 src={safeHeaderBanner}
                                                 alt={branding.name}
@@ -462,22 +455,11 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
                                         </div>
                                     )}
 
-                                    <div className="absolute right-0 top-[-32px]">
-                                        <div className="bg-[#1C7D5A] text-white w-[94px] pt-6 pb-8 flex flex-col items-center justify-center relative clip-voucher-badge shadow-md border-t-4 border-[#EAB33C]">
-                                            <div className="border border-[#EAB33C]/70 bg-white/10 p-1.5 mb-1.5 rounded">
-                                                <QrCode className="w-8 h-8 text-[#fef8eb]" />
-                                            </div>
-                                            <span className="text-[10.5px] font-black uppercase text-center leading-tight tracking-wide">
-                                                Admission
-                                                <br />
-                                                Voucher
-                                            </span>
-                                        </div>
-                                    </div>
+
                                 </div>
 
                                 {/* Meta Strip */}
-                                <div className="flex justify-between items-center bg-[#e8f5f0] border border-[#1C7D5A]/20 rounded-lg px-4 py-2 text-[11.5px] font-bold text-[#123628] mb-6 uppercase tracking-wider">
+                                <div className="flex justify-between items-center  text-[11.5px] font-bold text-[#123628] mb-6 uppercase tracking-wider">
                                     <span>Voucher No: #{voucherNo}</span>
                                     <span>
                                         Date: {formData?.admissionDate || new Date().toISOString().split('T')[0]}
@@ -486,7 +468,7 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
                                 </div>
 
                                 {/* Guardian & Academic Summary */}
-                                <div className="flex items-stretch justify-between mb-7 px-4 py-4 bg-white rounded-xl border border-[#1C7D5A]/20 shadow-xs">
+                                <div className="flex items-stretch justify-between mb-7 px-4 py-4 bg-white rounded-[8px] border border-[#1C7D5A]/20 shadow-xs">
                                     {/* Guardian Info Card */}
                                     <div className="w-5/12 text-center flex flex-col justify-center">
                                         <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#1C7D5A] mb-1.5">
@@ -603,8 +585,8 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
                                                                             {s.boarding.residential_type === 'Lillah'
                                                                                 ? 'লিল্লাহ (ফ্রি)'
                                                                                 : s.boarding.residential_type === 'Non-Residential'
-                                                                                  ? 'অনাবাসিক মিল'
-                                                                                  : 'আবাসিক'}
+                                                                                    ? 'অনাবাসিক মিল'
+                                                                                    : 'আবাসিক'}
                                                                         </span>
                                                                     )}
                                                                     {s.transport?.required && (
