@@ -16,14 +16,12 @@ import {
   FileText,
   Award,
   Eye,
-  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import axiosInstance from "../../api/axiosInstance";
 import teacherService from "../../services/teacherService";
 import StudentAvatar from "../../components/StudentAvatar";
 import PrintLetterhead from "../../components/PrintLetterhead";
-import { enrichEvaluationStudentsWithPhotos } from "../../utils/studentPhoto";
+import { TeacherHero } from "../../components/Teacher/TeacherUI";
 
 const EVAL_STATUSES = [
   {
@@ -74,6 +72,25 @@ const formatDateBn = (dateVal) => {
 };
 
 const summarizeHomeworkEvaluations = (hw) => {
+  if (hw?.counts && typeof hw.counts === "object") {
+    const Submitted = Number(hw.counts.Submitted || 0);
+    const Checked = Number(hw.counts.Checked || 0);
+    const Late = Number(hw.counts.Late || 0);
+    const Incomplete = Number(hw.counts.Incomplete || 0);
+    const total = Number(hw.totalStudents || 0);
+    const completed = Number(hw.completedCount ?? Submitted + Checked + Late);
+    const pending = Number(
+      hw.counts.Pending ?? Math.max(0, total - (completed + Incomplete))
+    );
+    const rate =
+      hw.completionRate !== undefined
+        ? Number(hw.completionRate)
+        : total > 0
+          ? Math.round((completed / total) * 100)
+          : 0;
+    return { Submitted, Checked, Late, Incomplete, Pending: pending, total, completed, rate };
+  }
+
   const evals = Array.isArray(hw.evaluations) ? hw.evaluations : [];
   const counts = { Submitted: 0, Checked: 0, Late: 0, Incomplete: 0, Pending: 0 };
   evals.forEach((ev) => {
@@ -113,14 +130,18 @@ const HomeworkEvaluation = () => {
   const fetchMetaAndHomeworks = useCallback(async () => {
     try {
       setLoading(true);
-      const [hwRes, classRes, subjectRes] = await Promise.all([
-        teacherService.getHomework({ class_id: filterClass, subject_id: filterSubject }),
-        axiosInstance.get("/v1/classes"),
-        axiosInstance.get("/v1/subjects"),
-      ]);
-      if (hwRes?.success) setHomeworks(hwRes.data || []);
-      if (classRes.data?.success) setClasses(classRes.data.data || []);
-      if (subjectRes.data?.success) setSubjects(subjectRes.data.data || []);
+      const hwRes = await teacherService.getHomework({
+        class_id: filterClass,
+        subject_id: filterSubject,
+        includeMeta: true,
+      });
+      if (hwRes?.success) {
+        setHomeworks(hwRes.data || []);
+        if (hwRes.meta) {
+          setClasses(hwRes.meta.classes || []);
+          setSubjects(hwRes.meta.subjects || []);
+        }
+      }
     } catch (err) {
       console.error("Failed to load evaluation metadata:", err);
       toast.error("বাড়ির কাজের তথ্য লোড করতে সমস্যা হয়েছে");
@@ -152,18 +173,14 @@ const HomeworkEvaluation = () => {
     [homeworks, selectedHwId]
   );
 
-  const fetchStudentEvaluation = useCallback(async (hwId, classId) => {
+  const fetchStudentEvaluation = useCallback(async (hwId) => {
     if (!hwId) return;
     try {
       setEvalLoading(true);
       const res = await teacherService.getHomeworkEvaluation(hwId);
       if (res?.success) {
         setEvalHomework(res.data.homework || null);
-        const enriched = await enrichEvaluationStudentsWithPhotos(
-          res.data.students || [],
-          classId
-        );
-        setEvalRows(enriched);
+        setEvalRows(res.data.students || []);
         setHasChanges(false);
       }
     } catch (err) {
@@ -350,70 +367,66 @@ const HomeworkEvaluation = () => {
   };
 
   return (
-    <div className="space-y-5 pb-10 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 print:hidden">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <ArrowLeft className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-lg md:text-xl font-bold text-fg-main">বাড়ির কাজ মূল্যায়ন ও রিপোর্ট</h1>
+    <div className="space-y-5 pb-8 animate-in fade-in duration-300">
+      <TeacherHero
+        eyebrow="শিক্ষক প্যানেল • বাড়ির কাজ"
+        title="বাড়ির কাজ মূল্যায়ন ও রিপোর্ট"
+        subtitle="শিক্ষার্থীভিত্তিক মূল্যায়ন সংরক্ষণ এবং সামগ্রিক জমার হারের রিপোর্ট"
+        icon={ClipboardCheck}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex p-1 rounded-full bg-white/12 border border-white/20 backdrop-blur-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("student");
+                  setSearchQuery("");
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === "student"
+                    ? "bg-white text-[#123628] shadow-xs"
+                    : "text-white/90 hover:text-white"
+                }`}
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                শিক্ষার্থীভিত্তিক
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("summary");
+                  setSearchQuery("");
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === "summary"
+                    ? "bg-white text-[#123628] shadow-xs"
+                    : "text-white/90 hover:text-white"
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                সামগ্রিক রিপোর্ট
+              </button>
+            </div>
 
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* View Tabs */}
-          <div className="inline-flex p-1 rounded-full bg-surface border border-border">
             <button
               type="button"
-              onClick={() => {
-                setActiveTab("student");
-                setSearchQuery("");
-              }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${activeTab === "student"
-                ? "bg-[#1C7D5A] text-white shadow-xs"
-                : "text-fg-muted hover:text-fg-main"
-                }`}
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border border-white/20 bg-white/12 hover:bg-white/20 text-xs font-bold text-white backdrop-blur-xs cursor-pointer"
             >
-              <ClipboardCheck className="w-3.5 h-3.5" />
-              শিক্ষার্থীভিত্তিক মূল্যায়ন
+              <Printer className="w-4 h-4" />
+              প্রিন্ট
             </button>
             <button
               type="button"
-              onClick={() => {
-                setActiveTab("summary");
-                setSearchQuery("");
-              }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${activeTab === "summary"
-                ? "bg-[#1C7D5A] text-white shadow-xs"
-                : "text-fg-muted hover:text-fg-main"
-                }`}
+              onClick={handleExportCSV}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#F2B83B] hover:bg-[#e5aa2b] text-[#123628] text-xs font-extrabold shadow-sm cursor-pointer"
             >
-              <FileText className="w-3.5 h-3.5" />
-              সামগ্রিক রিপোর্ট
+              <Download className="w-4 h-4" />
+              CSV ডাউনলোড
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border border-border bg-surface hover:border-[#1C7D5A] text-xs font-bold text-fg-main cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            প্রিন্ট
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            CSV ডাউনলোড
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Print-only Heading */}
       <PrintLetterhead

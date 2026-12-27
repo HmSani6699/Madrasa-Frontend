@@ -6,11 +6,10 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import axiosInstance from "../../api/axiosInstance";
 import teacherService from "../../services/teacherService";
+import { TeacherHero } from "../../components/Teacher/TeacherUI";
 
 const Gradebook = () => {
   const [exams, setExams] = useState([]);
@@ -34,19 +33,15 @@ const Gradebook = () => {
   useEffect(() => {
     const fetchInitial = async () => {
       try {
-        const [examRes, classRes] = await Promise.all([
-          axiosInstance.get("/v1/exam-names"),
-          axiosInstance.get("/v1/classes"),
-        ]);
-        if (examRes.data?.success) {
-          const exList = examRes.data.data || [];
+        const res = await teacherService.getGradebookMeta();
+        if (res?.success && res.data) {
+          const exList = res.data.exams || [];
+          const clList = res.data.classes || [];
           setExams(exList);
-          if (exList.length > 0) setSelectedExam(exList[0]._id);
-        }
-        if (classRes.data?.success) {
-          const clList = classRes.data.data || [];
           setClasses(clList);
-          if (clList.length > 0) setSelectedClass(clList[0]._id);
+          setGrades(res.data.grades || []);
+          if (exList.length > 0) setSelectedExam(String(exList[0].id));
+          if (clList.length > 0) setSelectedClass(String(clList[0].id));
         }
       } catch (err) {
         console.error("Failed to load exam/class metadata:", err);
@@ -66,11 +61,11 @@ const Gradebook = () => {
     }
     const fetchSubjects = async () => {
       try {
-        const res = await axiosInstance.get(`/v1/subjects?class_id=${selectedClass}`);
-        if (res.data?.success) {
-          const list = res.data.data || [];
+        const res = await teacherService.getGradebookMeta({ class_id: selectedClass });
+        if (res?.success && res.data) {
+          const list = res.data.subjects || [];
           setSubjects(list);
-          setSelectedSubject(list[0]?._id || "");
+          setSelectedSubject(list[0]?.id ? String(list[0].id) : "");
         }
       } catch (err) {
         console.error("Failed to load subjects:", err);
@@ -177,31 +172,24 @@ const Gradebook = () => {
   const enteredCount = rows.filter((r) => r.marks_obtained !== "" && r.marks_obtained !== null).length;
 
   return (
-    <div className="space-y-5 pb-12 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex items-center justify-between ">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <ArrowLeft className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-lg md:text-xl font-bold text-fg-main">পরীক্ষার নম্বর এন্ট্রি</h1>
-            <p className="text-xs text-fg-muted">
-              পরীক্ষা, শ্রেণি ও বিষয় নির্বাচন করে শিক্ষার্থীদের প্রাপ্ত নম্বর সংরক্ষণ করুন
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleSaveMarks}
-          disabled={saving || rows.length === 0}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 self-start sm:self-auto"
-        >
-          {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-          নম্বর সংরক্ষণ করুন
-        </button>
-      </div>
+    <div className="space-y-5 pb-10 animate-in fade-in duration-300">
+      <TeacherHero
+        eyebrow="শিক্ষক প্যানেল • পরীক্ষা ব্যবস্থাপনা"
+        title="পরীক্ষার নম্বর এন্ট্রি"
+        subtitle="পরীক্ষা, শ্রেণি ও বিষয় নির্বাচন করে শিক্ষার্থীদের প্রাপ্ত নম্বর সংরক্ষণ করুন"
+        icon={GraduationCap}
+        actions={
+          <button
+            type="button"
+            onClick={handleSaveMarks}
+            disabled={saving || rows.length === 0}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[8px] bg-[#F2B83B] hover:bg-[#e5aa2b] text-[#123628] text-xs sm:text-sm font-extrabold shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            নম্বর সংরক্ষণ করুন
+          </button>
+        }
+      />
 
       {/* Filters */}
       <div className="bg-surface border border-border rounded-2xl p-5 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -215,8 +203,8 @@ const Gradebook = () => {
           >
             {exams.length === 0 && <option value="">কোনো পরীক্ষা নেই</option>}
             {exams.map((ex) => (
-              <option key={ex._id} value={ex._id}>
-                {ex.name}
+              <option key={ex.id || ex._id} value={ex.id || ex._id}>
+                {ex.academic_year ? `${ex.name} (${ex.academic_year})` : ex.name}
               </option>
             ))}
           </select>

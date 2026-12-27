@@ -12,12 +12,10 @@ import {
   RotateCcw,
   Loader2,
   MessageSquare,
-  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import teacherService from "../../services/teacherService";
-import portalService from "../../services/portalService";
-import axiosInstance from "../../api/axiosInstance";
+import { TeacherHero } from "../../components/Teacher/TeacherUI";
 
 const STATUS_OPTIONS = [
   {
@@ -63,103 +61,76 @@ const MarkAttendance = () => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  const [smsSettings, setSmsSettings] = useState(null);
+  const [smsEnabled, setSmsEnabled] = useState(false);
   const [sendAutoSms, setSendAutoSms] = useState(true);
-
-  useEffect(() => {
-    const fetchInitial = async () => {
-      try {
-        const [classesRes, sectionsRes, smsRes] = await Promise.all([
-          axiosInstance.get("/v1/classes"),
-          axiosInstance.get("/v1/sections"),
-          portalService.getSmsSettings().catch(() => null),
-        ]);
-        if (classesRes.data?.success) {
-          const list = classesRes.data.data || [];
-          setClasses(list);
-          if (list.length > 0) setSelectedClassId(list[0]._id);
-        }
-        if (sectionsRes.data?.success) {
-          setSections(sectionsRes.data.data || []);
-        }
-        if (smsRes?.success && smsRes?.data?.settings) {
-          setSmsSettings(smsRes.data.settings);
-        }
-      } catch (err) {
-        console.error("Failed to load classes/sections:", err);
-        toast.error("শ্রেণি ও শাখার তথ্য লোড করতে সমস্যা হয়েছে");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchInitial();
-  }, []);
 
   const filteredSections = useMemo(() => {
     if (!selectedClassId) return [];
-    return sections.filter(
-      (s) => String(s.class_id || s.classId?._id || s.classId || "") === String(selectedClassId)
-    );
+    return sections.filter((s) => String(s.class_id || "") === String(selectedClassId));
   }, [sections, selectedClassId]);
 
-  useEffect(() => {
-    if (filteredSections.length > 0) {
-      if (!filteredSections.find((s) => s._id === selectedSectionId)) {
-        setSelectedSectionId(filteredSections[0]._id);
-      }
-    } else {
-      setSelectedSectionId("");
-    }
-  }, [filteredSections, selectedSectionId]);
-
-  const fetchStudentsAndAttendance = useCallback(async () => {
-    if (!selectedClassId) return;
-    try {
-      setLoading(true);
-      const studentParams = { class_id: selectedClassId, limit: 500 };
-      if (selectedSectionId) studentParams.section_id = selectedSectionId;
-
-      const attParams = {
-        date: selectedDate,
-        class_id: selectedClassId,
-        type: "student",
-      };
-      if (selectedSectionId) attParams.section_id = selectedSectionId;
-
-      const [studentsRes, attendanceRes] = await Promise.all([
-        axiosInstance.get("/v1/students", { params: studentParams }),
-        teacherService.getStudentAttendance(attParams),
-      ]);
-
-      const studentList = studentsRes.data?.success ? studentsRes.data.data || [] : [];
-      setStudents(studentList);
-
-      const statusMap = {};
-      if (attendanceRes?.success && Array.isArray(attendanceRes.data)) {
-        attendanceRes.data.forEach((r) => {
-          const sid = String(r.student_id?._id || r.student_id || "");
-          if (sid) statusMap[sid] = String(r.status || "present").toLowerCase();
+  const fetchSheet = useCallback(
+    async (overrides = {}) => {
+      try {
+        setLoading(true);
+        const res = await teacherService.getAttendanceSheet({
+          date: overrides.date ?? selectedDate,
+          class_id: overrides.class_id ?? (selectedClassId || undefined),
+          section_id:
+            overrides.section_id !== undefined
+              ? overrides.section_id || undefined
+              : selectedSectionId || undefined,
         });
+        if (res?.success && res.data) {
+          const d = res.data;
+          setClasses(d.classes || []);
+          setSections(d.sections || []);
+          setSmsEnabled(Boolean(d.smsEnabled));
+          if (d.selectedClassId && String(d.selectedClassId) !== String(selectedClassId)) {
+            setSelectedClassId(String(d.selectedClassId));
+          }
+          const nextSec = d.selectedSectionId ? String(d.selectedSectionId) : "";
+          if (nextSec !== String(selectedSectionId)) {
+            setSelectedSectionId(nextSec);
+          }
+          const list = d.students || [];
+          setStudents(list);
+          const nextAtt = {};
+          list.forEach((s) => {
+            nextAtt[s.id] = s.status || "present";
+          });
+          setAttendance(nextAtt);
+        }
+      } catch (err) {
+        console.error("Failed to fetch attendance sheet:", err);
+        toast.error("হাজিরা শিট লোড করতে সমস্যা হয়েছে");
+      } finally {
+        setLoading(false);
       }
-
-      const initialAttendance = {};
-      studentList.forEach((s) => {
-        initialAttendance[s._id] = statusMap[s._id] || "present";
-      });
-      setAttendance(initialAttendance);
-    } catch (err) {
-      console.error("Failed to fetch students/attendance:", err);
-      toast.error("শিক্ষার্থীর তালিকা লোড করতে সমস্যা হয়েছে");
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedClassId, selectedSectionId, selectedDate]);
+    },
+    [selectedClassId, selectedSectionId, selectedDate]
+  );
 
   useEffect(() => {
-    if (selectedClassId) {
-      fetchStudentsAndAttendance();
-    }
-  }, [selectedClassId, selectedSectionId, selectedDate, fetchStudentsAndAttendance]);
+    fetchSheet();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleClassChange = (nextClassId) => {
+    setSelectedClassId(nextClassId);
+    setSelectedSectionId("");
+    fetchSheet({ class_id: nextClassId, section_id: "" });
+  };
+
+  const handleSectionChange = (nextSectionId) => {
+    setSelectedSectionId(nextSectionId);
+    fetchSheet({ section_id: nextSectionId });
+  };
+
+  const handleDateChange = (nextDate) => {
+    setSelectedDate(nextDate);
+    fetchSheet({ date: nextDate });
+  };
 
   const handleStatusChange = (studentId, status) => {
     setAttendance((prev) => ({ ...prev, [studentId]: status }));
@@ -168,7 +139,7 @@ const MarkAttendance = () => {
   const handleBatchMark = (status) => {
     const next = {};
     students.forEach((s) => {
-      next[s._id] = status;
+      next[s.id] = status;
     });
     setAttendance(next);
   };
@@ -177,23 +148,20 @@ const MarkAttendance = () => {
     if (!selectedClassId || students.length === 0) return;
     try {
       setSubmitting(true);
-      const records = students.map((s) => {
-        const st = attendance[s._id] || "present";
-        return {
-          student_id: s._id,
-          status: st.charAt(0).toUpperCase() + st.slice(1),
-        };
-      });
+      const records = students.map((s) => ({
+        student_id: s.id,
+        status: attendance[s.id] || "present",
+      }));
 
       const payload = {
         class_id: selectedClassId,
         date: selectedDate,
         records,
-        sendSms: smsSettings?.attendance ? sendAutoSms : false,
+        sendSms: smsEnabled ? sendAutoSms : false,
       };
       if (selectedSectionId) payload.section_id = selectedSectionId;
 
-      const res = await teacherService.markAttendance(payload);
+      const res = await teacherService.saveAttendance(payload);
       if (res?.smsSummary?.sentCount > 0) {
         toast.success(`হাজিরা সংরক্ষণ ও ${res.smsSummary.sentCount} জন অভিভাবককে SMS পাঠানো হয়েছে`);
       } else if (res?.smsSummary?.skippedReason === "insufficient_balance") {
@@ -201,7 +169,7 @@ const MarkAttendance = () => {
       } else {
         toast.success("দৈনিক উপস্থিতি সফলভাবে সংরক্ষণ করা হয়েছে");
       }
-      fetchStudentsAndAttendance();
+      fetchSheet();
     } catch (err) {
       toast.error(err?.response?.data?.message || "উপস্থিতি সংরক্ষণ করতে সমস্যা হয়েছে");
     } finally {
@@ -213,11 +181,11 @@ const MarkAttendance = () => {
     if (!searchQuery.trim()) return students;
     const q = searchQuery.toLowerCase();
     return students.filter((s) => {
-      const fullName = [s.firstName, s.lastName].filter(Boolean).join(" ").trim() || s.name || "";
-      const roll = String(s.roll_number || s.roll || "");
-      const code = String(s.student_id || "");
+      const name = String(s.name || "");
+      const roll = String(s.roll || "");
+      const code = String(s.student_code || "");
       return (
-        fullName.toLowerCase().includes(q) ||
+        name.toLowerCase().includes(q) ||
         roll.toLowerCase().includes(q) ||
         code.toLowerCase().includes(q)
       );
@@ -235,45 +203,38 @@ const MarkAttendance = () => {
   }, [attendance]);
 
   return (
-    <div className="space-y-5 pb-12 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex items-center justify-between ">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <ArrowLeft className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-lg md:text-xl font-bold text-fg-main">দৈনিক শিক্ষার্থী উপস্থিতি</h1>
-            <p className="text-xs text-fg-muted">
-              শ্রেণি, শাখা ও তারিখ নির্বাচন করে হাজিরা গ্রহণ ও সংরক্ষণ করুন
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {smsSettings?.attendance && (
-            <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-background border border-border text-xs font-semibold text-fg-main cursor-pointer">
-              <input
-                type="checkbox"
-                checked={sendAutoSms}
-                onChange={(e) => setSendAutoSms(e.target.checked)}
-                className="accent-[#1C7D5A] w-3.5 h-3.5"
-              />
-              <MessageSquare className="w-3.5 h-3.5 text-[#1C7D5A]" />
-              অভিভাবক অটো SMS
-            </label>
-          )}
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={submitting || students.length === 0}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            হাজিরা সংরক্ষণ করুন
-          </button>
-        </div>
-      </div>
+    <div className="space-y-5 pb-10 animate-in fade-in duration-300">
+      <TeacherHero
+        eyebrow="শিক্ষক প্যানেল • উপস্থিতি"
+        title="দৈনিক শিক্ষার্থী উপস্থিতি"
+        subtitle="শ্রেণি, শাখা ও তারিখ নির্বাচন করে হাজিরা গ্রহণ ও সংরক্ষণ করুন"
+        icon={UserCheck}
+        actions={
+          <>
+            {smsEnabled && (
+              <label className="inline-flex items-center gap-2 px-3 py-2 rounded-[8px] bg-white/12 border border-white/20 text-xs font-bold text-white backdrop-blur-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sendAutoSms}
+                  onChange={(e) => setSendAutoSms(e.target.checked)}
+                  className="accent-[#F2B83B] w-3.5 h-3.5"
+                />
+                <MessageSquare className="w-3.5 h-3.5 text-[#F2B83B]" />
+                অটো SMS
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={submitting || students.length === 0}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[8px] bg-[#F2B83B] hover:bg-[#e5aa2b] text-[#123628] text-xs sm:text-sm font-extrabold shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              হাজিরা সংরক্ষণ করুন
+            </button>
+          </>
+        }
+      />
 
       {/* Filters & Controls */}
       <div className="bg-surface border border-border rounded-2xl p-5 shadow-xs space-y-4">
@@ -284,12 +245,12 @@ const MarkAttendance = () => {
             </label>
             <select
               value={selectedClassId}
-              onChange={(e) => setSelectedClassId(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
+              onChange={(e) => handleClassChange(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-[8px] border border-border bg-background text-sm font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
             >
               {classes.length === 0 && <option value="">কোনো শ্রেণি নেই</option>}
               {classes.map((c) => (
-                <option key={c._id} value={c._id}>
+                <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
@@ -302,14 +263,14 @@ const MarkAttendance = () => {
             </label>
             <select
               value={selectedSectionId}
-              onChange={(e) => setSelectedSectionId(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
+              onChange={(e) => handleSectionChange(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-[8px] border border-border bg-background text-sm font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
             >
               {filteredSections.length === 0 ? (
                 <option value="">সকল শাখা</option>
               ) : (
                 filteredSections.map((s) => (
-                  <option key={s._id} value={s._id}>
+                  <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
                 ))
@@ -324,8 +285,8 @@ const MarkAttendance = () => {
             <input
               type="date"
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
+              onChange={(e) => handleDateChange(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-[8px] border border-border bg-background text-sm font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
             />
           </div>
         </div>
@@ -338,7 +299,7 @@ const MarkAttendance = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="নাম বা রোল দিয়ে শিক্ষার্থী খুঁজুন..."
-              className="w-full pl-10 pr-4 py-2 rounded-xl border border-border bg-background text-xs font-medium text-fg-main outline-none focus:border-[#1C7D5A]"
+              className="w-full pl-10 pr-4 py-2 rounded-[8px] border border-border bg-background text-xs font-medium text-fg-main outline-none focus:border-[#1C7D5A]"
             />
           </div>
 
@@ -346,21 +307,21 @@ const MarkAttendance = () => {
             <button
               type="button"
               onClick={() => handleBatchMark("present")}
-              className="px-3.5 py-2 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 hover:bg-[#1C7D5A] text-[#1C7D5A] hover:text-white text-xs font-bold transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-[8px] bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 hover:bg-[#1C7D5A] text-[#1C7D5A] hover:text-white text-xs font-bold transition-colors cursor-pointer"
             >
               সবাই উপস্থিত
             </button>
             <button
               type="button"
               onClick={() => handleBatchMark("absent")}
-              className="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-[8px] bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
             >
               সবাই অনুপস্থিত
             </button>
             <button
               type="button"
-              onClick={fetchStudentsAndAttendance}
-              className="p-2 rounded-xl border border-border bg-background hover:border-[#1C7D5A] text-fg-muted hover:text-[#1C7D5A] transition-colors cursor-pointer"
+              onClick={() => fetchSheet()}
+              className="p-2 rounded-[8px] border border-border bg-background hover:border-[#1C7D5A] text-fg-muted hover:text-[#1C7D5A] transition-colors cursor-pointer"
               title="রিসেট করুন"
             >
               <RotateCcw className="w-4 h-4" />
@@ -371,19 +332,19 @@ const MarkAttendance = () => {
 
       {/* Live Summary Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-surface border border-border rounded-xl p-3.5 flex items-center justify-between">
+        <div className="bg-surface border border-border rounded-[8px] p-3.5 flex items-center justify-between">
           <span className="text-xs font-semibold text-fg-muted">উপস্থিত</span>
           <span className="text-lg font-bold text-emerald-600">{counts.present}</span>
         </div>
-        <div className="bg-surface border border-border rounded-xl p-3.5 flex items-center justify-between">
+        <div className="bg-surface border border-border rounded-[8px] p-3.5 flex items-center justify-between">
           <span className="text-xs font-semibold text-fg-muted">অনুপস্থিত</span>
           <span className="text-lg font-bold text-rose-600">{counts.absent}</span>
         </div>
-        <div className="bg-surface border border-border rounded-xl p-3.5 flex items-center justify-between">
+        <div className="bg-surface border border-border rounded-[8px] p-3.5 flex items-center justify-between">
           <span className="text-xs font-semibold text-fg-muted">বিলম্বিত</span>
           <span className="text-lg font-bold text-amber-600">{counts.late}</span>
         </div>
-        <div className="bg-surface border border-border rounded-xl p-3.5 flex items-center justify-between">
+        <div className="bg-surface border border-border rounded-[8px] p-3.5 flex items-center justify-between">
           <span className="text-xs font-semibold text-fg-muted">ছুটি</span>
           <span className="text-lg font-bold text-blue-600">{counts.leave}</span>
         </div>
@@ -402,20 +363,17 @@ const MarkAttendance = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredStudents.map((student) => {
-            const fullName =
-              [student.firstName, student.lastName].filter(Boolean).join(" ").trim() ||
-              student.name ||
-              "শিক্ষার্থী";
-            const roll = student.roll_number || student.roll || "—";
-            const currentStatus = attendance[student._id] || "present";
+            const fullName = student.name || "শিক্ষার্থী";
+            const roll = student.roll || "—";
+            const currentStatus = attendance[student.id] || "present";
 
             return (
               <div
-                key={student._id}
+                key={student.id}
                 className="bg-surface border border-border rounded-2xl p-4 shadow-xs space-y-3.5"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] text-[#1C7D5A] flex items-center justify-center font-bold text-sm overflow-hidden shrink-0">
                     {student.photo ? (
                       <img src={student.photo} alt={fullName} className="w-full h-full object-cover" />
                     ) : (
@@ -426,7 +384,7 @@ const MarkAttendance = () => {
                     <h4 className="text-sm font-bold text-fg-main truncate">{fullName}</h4>
                     <p className="text-[11px] text-fg-muted">
                       রোল: {roll}
-                      {student.student_id ? ` • আইডি: ${student.student_id}` : ""}
+                      {student.student_code ? ` • আইডি: ${student.student_code}` : ""}
                     </p>
                   </div>
                 </div>
@@ -439,7 +397,7 @@ const MarkAttendance = () => {
                       <button
                         key={opt.key}
                         type="button"
-                        onClick={() => handleStatusChange(student._id, opt.key)}
+                        onClick={() => handleStatusChange(student.id, opt.key)}
                         className={`py-2 px-1 rounded-xl border text-[11px] font-bold flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${active ? opt.activeCls : opt.idleCls
                           }`}
                       >

@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import teacherService from "../../services/teacherService";
+import { toBnNumber } from "../../utils/admissionHelpers";
+import { TeacherHero } from "../../components/Teacher/TeacherUI";
 
 const TeacherMessages = () => {
   const [searchParams] = useSearchParams();
@@ -97,6 +99,16 @@ const TeacherMessages = () => {
       category: msg.category || "Academic",
       subject: msg.subject ? `Re: ${msg.subject}` : "",
     }));
+    if (!msg.isRead && msg.sender !== "teacher" && msg.id) {
+      teacherService
+        .markMessageRead(msg.id)
+        .then(() => {
+          setMessages((prev) =>
+            prev.map((item) => (item.id === msg.id ? { ...item, isRead: true, is_read: true } : item))
+          );
+        })
+        .catch(() => {});
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -121,20 +133,21 @@ const TeacherMessages = () => {
     }
   };
 
+  const unreadCount = useMemo(
+    () => messages.filter((m) => m.sender !== "teacher" && !m.isRead).length,
+    [messages]
+  );
+
   return (
-    <div className="space-y-5 pb-10 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="bg-surface border border-border rounded-2xl p-5 flex items-center gap-3.5 shadow-xs">
-        <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-          <MessageSquare className="w-5 h-5" />
-        </div>
-        <div>
-          <h1 className="text-lg md:text-xl font-bold text-fg-main">অভিভাবক বার্তা ও যোগাযোগ</h1>
-          <p className="text-xs text-fg-muted">
-            অভিভাবকদের পাঠানো বার্তা দেখুন এবং সরাসরি উত্তর ও পরামর্শ পাঠান
-          </p>
-        </div>
-      </div>
+    <div className="space-y-5 pb-8 animate-in fade-in duration-300">
+      <TeacherHero
+        eyebrow="শিক্ষক প্যানেল • যোগাযোগ কেন্দ্র"
+        title="অভিভাবক বার্তা ও যোগাযোগ"
+        subtitle={`অভিভাবকদের পাঠানো বার্তা দেখুন এবং সরাসরি উত্তর ও পরামর্শ পাঠান${
+          unreadCount > 0 ? ` • ${toBnNumber(unreadCount)}টি অপঠিত বার্তা` : ""
+        }`}
+        icon={MessageSquare}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Guardian Directory */}

@@ -401,7 +401,7 @@ const AdmissionFormPdfTemplate = React.forwardRef(
                     value={guardian.localGuardianName}
                   />
                   <FieldRow
-                    label="পেশা"
+                    label="মোবাইল নম্বর"
                     value={guardian.localGuardianOccupation}
                   />
                   <FieldRow

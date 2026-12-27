@@ -4,82 +4,66 @@ import {
   UserCheck,
   BookOpen,
   GraduationCap,
+  FileSpreadsheet,
   Users,
   MessageSquare,
-  Settings,
-  ClipboardCheck,
-  FileSpreadsheet,
+  Wallet,
+  UserCircle,
 } from "lucide-react";
 
+/**
+ * Clean, sharp, single-click flat Teacher Panel sidebar (10 focused hubs,
+ * zero nested dropdown clutter). Sub-features open as crisp segmented tabs inside each hub.
+ */
 export const teacherNavigation = [
   {
-    name: "Dashboard",
+    name: "ড্যাশবোর্ড",
     path: "/teacher",
     icon: LayoutDashboard,
   },
   {
-    name: "My Academic",
+    name: "রুটিন ও বিষয়",
+    path: "/teacher/academics",
     icon: CalendarDays,
-    children: [
-      { name: "My Schedule", path: "/teacher/academic/schedule" },
-      { name: "My Subjects", path: "/teacher/academic/subjects" },
-    ],
   },
   {
-    name: "Attendance",
+    name: "উপস্থিতি",
+    path: "/teacher/attendance",
     icon: UserCheck,
-    children: [
-      { name: "Daily Attendance", path: "/teacher/attendance/daily" },
-      { name: "Attendance Report", path: "/teacher/attendance/report" },
-    ],
   },
   {
-    name: "Homework",
+    name: "বাড়ির কাজ",
+    path: "/teacher/homework",
     icon: BookOpen,
-    children: [
-      { name: "Add Homework", path: "/teacher/homework/add" },
-      { name: "Evaluation", path: "/teacher/homework/evaluation" },
-    ],
   },
   {
-    name: "Examinations",
+    name: "পরীক্ষা ও নম্বর",
+    path: "/teacher/exams",
     icon: GraduationCap,
-    children: [
-      { name: "Exam Schedule", path: "/teacher/exam/schedule" },
-      { name: "Mark Entries", path: "/teacher/exam/marks" },
-    ],
   },
   {
-    name: "Hifz Tothyo Khata",
+    name: "হিফজ খাতা",
     path: "/teacher/hifz",
     icon: FileSpreadsheet,
   },
   {
-    name: "Students",
+    name: "শিক্ষার্থী ও ছুটি",
+    path: "/teacher/students",
     icon: Users,
-    children: [
-      { name: "Student List", path: "/teacher/student/list" },
-      { name: "Leave Requests", path: "/teacher/student/leave" },
-    ],
   },
   {
-    name: "Communication",
+    name: "নোটিশ ও বার্তা",
+    path: "/teacher/connect",
     icon: MessageSquare,
-    children: [
-      { name: "Notice Board", path: "/teacher/notice" },
-      { name: "Guardian Messages", path: "/teacher/message" },
-    ],
   },
   {
-    name: "Finance",
-    icon: ClipboardCheck,
-    children: [
-      { name: "My Salary", path: "/teacher/finance/salary" },
-    ],
+    name: "আমার বেতন",
+    path: "/teacher/salary",
+    icon: Wallet,
   },
   {
-    name: "My Profile",
+    name: "আমার প্রোফাইল",
     path: "/teacher/profile",
-    icon: Settings,
+    icon: UserCircle,
   },
 ];

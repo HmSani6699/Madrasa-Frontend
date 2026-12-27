@@ -8,7 +8,6 @@ import {
   Printer,
   Loader2,
   User,
-  ArrowLeft,
 } from "lucide-react";
 import { toPng } from "html-to-image";
 import jsPDF from "jspdf";
@@ -16,6 +15,8 @@ import { toast } from "react-hot-toast";
 import teacherService from "../../services/teacherService";
 import PrintLetterhead from "../../components/PrintLetterhead";
 import { printHtmlReport } from "../../utils/reportExport";
+import { toBnNumber } from "../../utils/admissionHelpers";
+import { TeacherHero } from "../../components/Teacher/TeacherUI";
 
 const DAYS_ORDER = [
   { key: "Saturday", bn: "শনিবার" },
@@ -157,79 +158,73 @@ const MySchedule = () => {
         subtitle={`${selectedTeacherName} • মোট ${periods.length}টি পিরিয়ড`}
       />
 
-      {/* Header */}
-      <div className="flex items-center justify-between gap-4 print:hidden">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <ArrowLeft className="w-5 h-5" />
+      <TeacherHero
+        eyebrow="শিক্ষক প্যানেল • একাডেমিক"
+        title="আমার ক্লাস রুটিন"
+        subtitle={`সাপ্তাহিক পাঠদান সময়সূচী • মোট ${toBnNumber(periods.length)}টি পিরিয়ড`}
+        icon={Clock}
+        actions={
+          <>
+            {teachers.length > 0 && (
+              <select
+                value={selectedTeacherId}
+                onChange={(e) => {
+                  setSelectedTeacherId(e.target.value);
+                  setScope("mine");
+                }}
+                className="px-3 py-2 rounded-[8px] border border-white/25 bg-white/12 text-xs font-bold text-white outline-none backdrop-blur-xs cursor-pointer [&>option]:text-slate-900"
+              >
+                <option value="">আমার রুটিন</option>
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            )}
 
-          </div>
-          <div>
-            <h1 className="text-lg md:text-xl font-bold text-fg-main">আমার ক্লাস রুটিন</h1>
-            <p className="text-xs text-fg-muted">
-              সাপ্তাহিক পাঠদান সময়সূচী ({periods.length}টি পিরিয়ড)
-            </p>
-          </div>
-        </div>
+            <div className="flex bg-white/12 p-1 rounded-full border border-white/20 backdrop-blur-xs">
+              <button
+                type="button"
+                onClick={() => setScope("mine")}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  scope === "mine" ? "bg-white text-[#123628]" : "text-white/90 hover:text-white"
+                }`}
+              >
+                আমার রুটিন
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope("all")}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                  scope === "all" ? "bg-white text-[#123628]" : "text-white/90 hover:text-white"
+                }`}
+              >
+                সকল ক্লাস
+              </button>
+            </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {teachers.length > 0 && (
-            <select
-              value={selectedTeacherId}
-              onChange={(e) => {
-                setSelectedTeacherId(e.target.value);
-                setScope("mine");
-              }}
-              className="px-3 py-2 rounded-full border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
-            >
-              <option value="">আমার রুটিন</option>
-              {teachers.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <div className="flex bg-background p-1 rounded-full border border-border">
             <button
               type="button"
-              onClick={() => setScope("mine")}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${scope === "mine" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-fg-main"
-                }`}
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border border-white/20 bg-white/12 hover:bg-white/20 text-xs font-bold text-white backdrop-blur-xs transition-colors cursor-pointer"
             >
-              আমার রুটিন
+              <Printer className="w-4 h-4" />
+              প্রিন্ট
             </button>
+
             <button
               type="button"
-              onClick={() => setScope("all")}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${scope === "all" ? "bg-[#1C7D5A] text-white" : "text-fg-muted hover:text-fg-main"
-                }`}
+              onClick={handleDownloadPDF}
+              disabled={exporting || loading || periods.length === 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#F2B83B] hover:bg-[#e5aa2b] text-[#123628] text-xs font-extrabold shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              মাদ্রাসার সকল ক্লাস
+              {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              PDF
             </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border border-border bg-background hover:border-[#1C7D5A] text-xs font-bold text-fg-main transition-colors cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            প্রিন্ট
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDownloadPDF}
-            disabled={exporting || loading || periods.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            PDF
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Routine List */}
       {loading ? (

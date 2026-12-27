@@ -28,22 +28,18 @@ import AccountingDashboard from "../Pages/Accounting/Dashboard";
 import TeachersDashboard from "../Pages/Teachers/Dashboard";
 import StudentsDashboard from "../Pages/Students/Dashboard";
 import StaffDashboard from "../Pages/Staff/Dashboard";
-import MySchedule from "../Pages/Teachers/MySchedule";
-import MarkAttendance from "../Pages/Teachers/MarkAttendance";
-import HomeworkManager from "../Pages/Teachers/HomeworkManager";
-import HomeworkEvaluation from "../Pages/Teachers/HomeworkEvaluation";
-import Gradebook from "../Pages/Teachers/Gradebook";
-import MySubjects from "../Pages/Teachers/MySubjects";
-import TeacherStudentList from "../Pages/Teachers/StudentList";
-import NoticeBoard from "../Pages/Teachers/NoticeBoard";
+import {
+  TeacherAcademicsHub,
+  TeacherAttendanceHub,
+  TeacherHomeworkHub,
+  TeacherExamsHub,
+  TeacherStudentsHub,
+  TeacherConnectHub,
+} from "../Pages/Teachers/TeacherHubs";
 import PanelNoticeBoard from "../Pages/Common/PanelNoticeBoard";
 import PanelProfilePage from "../Pages/Common/PanelProfilePage";
 import TeacherProfile from "../Pages/Teachers/Profile";
-import TeacherExamSchedule from "../Pages/Teachers/ExamSchedule";
 import TeacherPayroll from "../Pages/Teachers/TeacherPayroll";
-import TeacherAttendanceReport from "../Pages/Teachers/AttendanceReport";
-import TeacherLeaveRequests from "../Pages/Teachers/LeaveRequests";
-import TeacherMessages from "../Pages/Teachers/TeacherMessages";
 import FrontendManager from "../Pages/Admin/FrontendManager";
 import OnlineAdmissionList from "../Pages/Admin/OnlineAdmissionList";
 import CreateAdmission from "../Pages/Admin/CreateAdmission";
@@ -447,57 +443,16 @@ const flattenRoutes = (navItems) => {
         element = <SmsPortal />;
       }
 
-      // Teacher Routes Mapping
-      if (item.path === "/teacher/academic/schedule") {
-        element = <MySchedule />;
-      }
-      if (item.path === "/teacher/attendance/daily") {
-        element = <MarkAttendance />;
-      }
-      if (item.path === "/teacher/homework/evaluation") {
-        element = <HomeworkEvaluation />;
-      } else if (item.path?.startsWith("/teacher/homework")) {
-        element = <HomeworkManager />;
-      }
-      if (item.path === "/teacher/exam/marks") {
-        element = <Gradebook />;
-      }
-
-      if (item.path === "/teacher/academic/subjects") {
-        element = <MySubjects />;
-      }
-      if (item.path === "/teacher/student/leave") {
-        element = <TeacherLeaveRequests />;
-      }
-      if (item.path === "/teacher/student/list") {
-        element = <TeacherStudentList />;
-      }
-      if (item.path?.startsWith("/teacher/notice")) {
-        element = <NoticeBoard />;
-      }
-
-      if (item.path === "/teacher/exam/schedule") {
-        element = <TeacherExamSchedule />;
-      }
-      if (item.path === "/teacher/hifz") {
-        element = <HifzManagementPage basePath="/teacher/hifz" />;
-      }
-      if (item.path === "/teacher/attendance/report") {
-        element = <TeacherAttendanceReport />;
-      }
-
-      // Secondary/Shared Teacher Routes
-      if (item.path?.startsWith("/teacher/message")) {
-        element = <TeacherMessages />;
-      }
-
-      if (item.path === "/teacher/finance/salary") {
-        element = <TeacherPayroll />;
-      }
-
-      if (item.path === "/teacher/profile") {
-        element = <TeacherProfile />;
-      }
+      // Teacher Routes Mapping (10 clean flat hubs)
+      if (item.path === "/teacher/academics") element = <TeacherAcademicsHub />;
+      if (item.path === "/teacher/attendance") element = <TeacherAttendanceHub />;
+      if (item.path === "/teacher/homework") element = <TeacherHomeworkHub />;
+      if (item.path === "/teacher/exams") element = <TeacherExamsHub />;
+      if (item.path === "/teacher/hifz") element = <HifzManagementPage basePath="/teacher/hifz" />;
+      if (item.path === "/teacher/students") element = <TeacherStudentsHub />;
+      if (item.path === "/teacher/connect") element = <TeacherConnectHub />;
+      if (item.path === "/teacher/salary") element = <TeacherPayroll />;
+      if (item.path === "/teacher/profile") element = <TeacherProfile />;
 
       // Guardian Routes Mapping (8 flat hubs)
       if (item.path === "/guardian/dashboard") element = <GuardianDashboard />;
@@ -988,6 +943,20 @@ const router = createBrowserRouter([
             ),
             children: [
               { path: "/teacher", element: <TeachersDashboard /> },
+              // Legacy teacher route redirects so old links/bookmarks keep working seamlessly
+              { path: "/teacher/academic/schedule", element: <Navigate to="/teacher/academics?tab=schedule" replace /> },
+              { path: "/teacher/academic/subjects", element: <Navigate to="/teacher/academics?tab=subjects" replace /> },
+              { path: "/teacher/attendance/daily", element: <Navigate to="/teacher/attendance?tab=daily" replace /> },
+              { path: "/teacher/attendance/report", element: <Navigate to="/teacher/attendance?tab=report" replace /> },
+              { path: "/teacher/homework/add", element: <Navigate to="/teacher/homework?tab=manage" replace /> },
+              { path: "/teacher/homework/evaluation", element: <Navigate to="/teacher/homework?tab=evaluation" replace /> },
+              { path: "/teacher/exam/schedule", element: <Navigate to="/teacher/exams?tab=schedule" replace /> },
+              { path: "/teacher/exam/marks", element: <Navigate to="/teacher/exams?tab=marks" replace /> },
+              { path: "/teacher/student/list", element: <Navigate to="/teacher/students?tab=list" replace /> },
+              { path: "/teacher/student/leave", element: <Navigate to="/teacher/students?tab=leave" replace /> },
+              { path: "/teacher/notice", element: <Navigate to="/teacher/connect?tab=notices" replace /> },
+              { path: "/teacher/message", element: <Navigate to="/teacher/connect?tab=messages" replace /> },
+              { path: "/teacher/finance/salary", element: <Navigate to="/teacher/salary" replace /> },
               {
                 path: "/teacher/hifz/dashboard",
                 element: <Navigate to="/teacher/hifz" replace />,

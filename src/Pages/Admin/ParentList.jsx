@@ -1098,13 +1098,14 @@ const ParentFormModal = ({ parent = null, onClose, onSave, title, saving }) => {
                 </div>
                 <div>
                   <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
-                    স্থানীয় অভিভাবকের পেশা
+                    স্থানীয় অভিভাবকের মোবাইল নম্বর
                   </label>
                   <input
+                    type="tel"
                     value={formData.localGuardianOccupation}
                     onChange={(e) => setFormData((p) => ({ ...p, localGuardianOccupation: e.target.value }))}
-                    placeholder="পেশা"
-                    className="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A]"
+                    placeholder="01XXXXXXXXX"
+                    className="w-full px-3.5 py-2 text-sm rounded-lg border border-slate-200 bg-[#fbfcfb] focus:bg-white focus:outline-none focus:border-[#1C7D5A] font-outfit"
                   />
                 </div>
                 <div>

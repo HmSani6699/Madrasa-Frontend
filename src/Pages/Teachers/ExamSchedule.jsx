@@ -7,7 +7,6 @@ import {
   Printer,
   FileText,
   Loader2,
-  ArrowLeft,
 } from "lucide-react";
 import { toPng } from "html-to-image";
 import jsPDF from "jspdf";
@@ -15,6 +14,7 @@ import { toast } from "react-hot-toast";
 import teacherService from "../../services/teacherService";
 import PrintLetterhead from "../../components/PrintLetterhead";
 import { printHtmlReport } from "../../utils/reportExport";
+import { TeacherHero } from "../../components/Teacher/TeacherUI";
 
 const TeacherExamSchedule = () => {
   const [schedules, setSchedules] = useState([]);
@@ -125,67 +125,60 @@ const TeacherExamSchedule = () => {
     <div className="space-y-5 pb-10 animate-in fade-in duration-500">
       <PrintLetterhead title="পরীক্ষার সময়সূচী" subtitle={filterSubtitle} />
 
-      {/* Header */}
-      <div className="flex items-center justify-between print:hidden">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <ArrowLeft className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-lg md:text-xl font-bold text-fg-main">পরীক্ষার সময়সূচী</h1>
-            {/* <p className="text-xs text-fg-muted">
-              {currentMadrasa?.name || "মাদ্রাসা"} • নির্ধারিত পরীক্ষার রুটিন ও কক্ষ বিন্যাস
-            </p> */}
-          </div>
-        </div>
+      <TeacherHero
+        eyebrow="শিক্ষক প্যানেল • পরীক্ষা ব্যবস্থাপনা"
+        title="পরীক্ষার সময়সূচী"
+        subtitle={filterSubtitle}
+        icon={Calendar}
+        actions={
+          <>
+            <select
+              value={selectedExam}
+              onChange={(e) => setSelectedExam(e.target.value)}
+              className="px-3 py-2 rounded-[8px] border border-white/25 bg-white/12 text-xs font-bold text-white outline-none backdrop-blur-xs cursor-pointer [&>option]:text-slate-900"
+            >
+              <option value="all">সকল পরীক্ষা</option>
+              {examNames.map((ex) => (
+                <option key={ex.id} value={ex.id}>
+                  {ex.name}
+                </option>
+              ))}
+            </select>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={selectedExam}
-            onChange={(e) => setSelectedExam(e.target.value)}
-            className="px-3 py-2 rounded-[8px] border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
-          >
-            <option value="all">সকল পরীক্ষা</option>
-            {examNames.map((ex) => (
-              <option key={ex.id} value={ex.id}>
-                {ex.name}
-              </option>
-            ))}
-          </select>
+            <select
+              value={selectedClass}
+              onChange={(e) => setSelectedClass(e.target.value)}
+              className="px-3 py-2 rounded-[8px] border border-white/25 bg-white/12 text-xs font-bold text-white outline-none backdrop-blur-xs cursor-pointer [&>option]:text-slate-900"
+            >
+              <option value="all">সকল শ্রেণি</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
 
-          <select
-            value={selectedClass}
-            onChange={(e) => setSelectedClass(e.target.value)}
-            className="px-3 py-2 rounded-[8px] border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
-          >
-            <option value="all">সকল শ্রেণি</option>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border border-white/20 bg-white/12 hover:bg-white/20 text-xs font-bold text-white backdrop-blur-xs cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              প্রিন্ট
+            </button>
 
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-[8px] border border-border bg-background hover:border-[#1C7D5A] text-xs font-bold text-fg-main cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            প্রিন্ট
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDownloadPDF}
-            disabled={exporting || loading || schedules.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            PDF
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={handleDownloadPDF}
+              disabled={exporting || loading || schedules.length === 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#F2B83B] hover:bg-[#e5aa2b] text-[#123628] text-xs font-extrabold shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              PDF
+            </button>
+          </>
+        }
+      />
 
       {/* Table */}
       <div className="bg-surface border border-border rounded-[8px] shadow-xs overflow-hidden">

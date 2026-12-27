@@ -328,7 +328,7 @@ const TeacherProfile = () => {
           </div>
 
           <Link
-            to="/teacher/finance/salary"
+            to="/teacher/salary"
             className="px-6 py-4 flex items-center justify-between hover:bg-background/60 transition-colors"
           >
             <div>

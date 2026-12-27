@@ -36,36 +36,52 @@ const isProtectedRoute = () => {
   );
 };
 
-// Response Interceptor: Global Error Handling and Token Refresh
+let refreshPromise = null;
+
+// Response Interceptor: Global Error Handling and Queued Token Refresh
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
 
-    // Handle 401 Unauthorized errors
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // Handle 401 Unauthorized errors (skip refresh endpoint itself)
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !String(originalRequest.url || '').includes('/auth/v1/refresh-token') &&
+      !String(originalRequest.url || '').includes('/auth/v1/login')
+    ) {
       originalRequest._retry = true;
 
       const refreshToken = localStorage.getItem('refreshToken');
       if (refreshToken) {
         try {
-          // Attempt to refresh the token
-          // Note: using axios directly to avoid interceptor loop if refresh-token returns 401
-          const response = await axios.post(`${import.meta.env.VITE_API_URL}/auth/v1/refresh-token`, {
-            refreshToken,
-          });
-
-          if (response.data.success && response.data.accessToken) {
-            const newAccessToken = response.data.accessToken;
-            localStorage.setItem('accessToken', newAccessToken);
-
-            // Update the original request's authorization header and retry
-            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-            return axiosInstance(originalRequest);
+          if (!refreshPromise) {
+            refreshPromise = axios
+              .post(`${import.meta.env.VITE_API_URL}/auth/v1/refresh-token`, {
+                refreshToken,
+              })
+              .then((res) => {
+                if (res.data?.success && res.data?.accessToken) {
+                  localStorage.setItem('accessToken', res.data.accessToken);
+                  if (res.data.refreshToken) {
+                    localStorage.setItem('refreshToken', res.data.refreshToken);
+                  }
+                  return res.data.accessToken;
+                }
+                throw new Error('Refresh response missing accessToken');
+              })
+              .finally(() => {
+                refreshPromise = null;
+              });
           }
+
+          const newAccessToken = await refreshPromise;
+          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+          return axiosInstance(originalRequest);
         } catch (refreshError) {
           console.error('Token refresh failed:', refreshError);
-          // If refresh fails, clear tokens
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
           localStorage.removeItem('user');
@@ -74,11 +90,8 @@ axiosInstance.interceptors.response.use(
           }
         }
       } else {
-        // No refresh token available, clear any stale auth
         localStorage.removeItem('accessToken');
         localStorage.removeItem('user');
-        // Only redirect to login if user is attempting to browse a protected route
-        // Public pages (Home, Packages, Free Demo, Madrasa Portal, etc.) must stay accessible!
         if (isProtectedRoute()) {
           window.location.href = '/login';
         }

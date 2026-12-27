@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   BookOpen,
   BookMarked,
@@ -9,10 +9,11 @@ import {
   X,
   Save,
   Loader2,
-  ArrowLeft,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import teacherService from "../../services/teacherService";
+import { toBnNumber } from "../../utils/admissionHelpers";
+import { TeacherHero } from "../../components/Teacher/TeacherUI";
 
 const MySubjects = () => {
   const [subjects, setSubjects] = useState([]);
@@ -28,12 +29,15 @@ const MySubjects = () => {
   const fetchSubjects = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await teacherService.getSubjects();
+      const res = await teacherService.getSubjects({
+        scope: filterMode,
+        ...(searchQuery.trim() ? { search: searchQuery.trim() } : {}),
+      });
       if (res?.success) {
         setSubjects(res.data.subjects || []);
         const hasAssigned = Boolean(res.data.hasAssignedFilter);
         setHasAssignedFilter(hasAssigned);
-        if (!hasAssigned) setFilterMode("all");
+        if (!hasAssigned && filterMode === "mine") setFilterMode("all");
       }
     } catch (err) {
       console.error("Failed to load subjects:", err);
@@ -41,28 +45,14 @@ const MySubjects = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filterMode, searchQuery]);
 
   useEffect(() => {
-    fetchSubjects();
-  }, [fetchSubjects]);
+    const timer = setTimeout(fetchSubjects, searchQuery ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [fetchSubjects, searchQuery]);
 
-  const filteredSubjects = useMemo(() => {
-    let list = subjects;
-    if (filterMode === "mine" && hasAssignedFilter) {
-      list = list.filter((s) => s.isAssignedToMe);
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter(
-        (s) =>
-          (s.name || "").toLowerCase().includes(q) ||
-          (s.code || "").toLowerCase().includes(q) ||
-          (s.className || "").toLowerCase().includes(q)
-      );
-    }
-    return list;
-  }, [subjects, filterMode, hasAssignedFilter, searchQuery]);
+  const filteredSubjects = subjects;
 
   const openSyllabusModal = (sub) => {
     setSyllabusModal(sub);
@@ -92,59 +82,50 @@ const MySubjects = () => {
   };
 
   return (
-    <div className="space-y-5 pb-10 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex items-center justify-between ">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <ArrowLeft className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-lg md:text-xl font-bold text-fg-main">আমার পাঠ্যবিষয়সমূহ</h1>
-            <p className="text-xs text-fg-muted">
-              শ্রেণিভিত্তিক নির্ধারিত বিষয়, সাপ্তাহিক পিরিয়ড ও সিলেবাস পরিচালনা
-            </p>
-          </div>
-        </div>
+    <div className="space-y-5 pb-8 animate-in fade-in duration-300">
+      <TeacherHero
+        eyebrow="শিক্ষক প্যানেল • একাডেমিক"
+        title="আমার পাঠ্যবিষয়সমূহ"
+        subtitle={`শ্রেণিভিত্তিক নির্ধারিত বিষয়, সাপ্তাহিক পিরিয়ড ও সিলেবাস পরিচালনা (${toBnNumber(filteredSubjects.length)}টি বিষয়)`}
+        icon={BookMarked}
+        actions={
+          <>
+            {hasAssignedFilter && (
+              <div className="flex bg-white/12 p-1 rounded-full border border-white/20 backdrop-blur-xs">
+                <button
+                  type="button"
+                  onClick={() => setFilterMode("mine")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                    filterMode === "mine" ? "bg-white text-[#123628]" : "text-white/90 hover:text-white"
+                  }`}
+                >
+                  আমার বিষয়
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterMode("all")}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
+                    filterMode === "all" ? "bg-white text-[#123628]" : "text-white/90 hover:text-white"
+                  }`}
+                >
+                  সকল বিষয়
+                </button>
+              </div>
+            )}
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {hasAssignedFilter && (
-            <div className="flex bg-background p-1 rounded-xl border border-border">
-              <button
-                type="button"
-                onClick={() => setFilterMode("mine")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${filterMode === "mine"
-                  ? "bg-[#1C7D5A] text-white"
-                  : "text-fg-muted hover:text-fg-main"
-                  }`}
-              >
-                আমার বিষয়
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterMode("all")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${filterMode === "all"
-                  ? "bg-[#1C7D5A] text-white"
-                  : "text-fg-muted hover:text-fg-main"
-                  }`}
-              >
-                সকল বিষয়
-              </button>
+            <div className="relative w-full sm:w-56">
+              <Search className="w-4 h-4 text-white/70 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="বিষয় বা শ্রেণি খুঁজুন..."
+                className="w-full pl-9 pr-3 py-2 rounded-[8px] border border-white/20 bg-white/12 text-xs font-semibold text-white placeholder:text-white/70 outline-none focus:bg-white/20 backdrop-blur-xs"
+              />
             </div>
-          )}
-
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-fg-muted absolute left-3.5 top-2.5" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="বিষয় বা শ্রেণি খুঁজুন..."
-              className="w-full pl-10 pr-4 py-2 rounded-full border border-border bg-background text-xs font-medium text-fg-main outline-none focus:border-[#1C7D5A]"
-            />
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Subjects Grid */}
       {loading ? (

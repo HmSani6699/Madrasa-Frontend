@@ -12,15 +12,13 @@ import {
   ClipboardCheck,
   Loader2,
   Save,
-  ArrowLeft,
   Filter,
   ChevronDown,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import axiosInstance from "../../api/axiosInstance";
 import teacherService from "../../services/teacherService";
 import StudentAvatar from "../../components/StudentAvatar";
-import { enrichEvaluationStudentsWithPhotos } from "../../utils/studentPhoto";
+import { TeacherHero } from "../../components/Teacher/TeacherUI";
 
 const EVAL_STATUSES = [
   { value: "Submitted", label: "জমা দিয়েছে", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
@@ -89,16 +87,19 @@ const HomeworkManager = () => {
   const fetchMetaAndHomework = useCallback(async () => {
     try {
       setLoading(true);
-      const [hwRes, classRes, sectionRes, subjectRes] = await Promise.all([
-        teacherService.getHomework({ class_id: filterClass, subject_id: filterSubject }),
-        axiosInstance.get("/v1/classes"),
-        axiosInstance.get("/v1/sections"),
-        axiosInstance.get("/v1/subjects"),
-      ]);
-      if (hwRes?.success) setHomeworks(hwRes.data || []);
-      if (classRes.data?.success) setClasses(classRes.data.data || []);
-      if (sectionRes.data?.success) setSections(sectionRes.data.data || []);
-      if (subjectRes.data?.success) setSubjects(subjectRes.data.data || []);
+      const hwRes = await teacherService.getHomework({
+        class_id: filterClass,
+        subject_id: filterSubject,
+        includeMeta: true,
+      });
+      if (hwRes?.success) {
+        setHomeworks(hwRes.data || []);
+        if (hwRes.meta) {
+          setClasses(hwRes.meta.classes || []);
+          setSections(hwRes.meta.sections || []);
+          setSubjects(hwRes.meta.subjects || []);
+        }
+      }
     } catch (err) {
       console.error("Failed to fetch homework data:", err);
       toast.error("বাড়ির কাজের তথ্য লোড করতে সমস্যা হয়েছে");
@@ -189,11 +190,7 @@ const HomeworkManager = () => {
     try {
       const res = await teacherService.getHomeworkEvaluation(hw.id);
       if (res?.success) {
-        const enriched = await enrichEvaluationStudentsWithPhotos(
-          res.data.students || [],
-          hw.class_id
-        );
-        setEvalRows(enriched);
+        setEvalRows(res.data.students || []);
       }
     } catch (err) {
       toast.error("শিক্ষার্থীদের তালিকা লোড করা যায়নি");
@@ -231,71 +228,122 @@ const HomeworkManager = () => {
   };
 
   return (
-    <div className="space-y-5 pb-10 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <ArrowLeft className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-lg md:text-xl font-bold text-fg-main">
-              {isEvaluationRoute ? "বাড়ির কাজ মূল্যায়ন" : "বাড়ির কাজ ব্যবস্থাপনা"}
-            </h1>
-            <p className="text-xs text-fg-muted">
-              {isEvaluationRoute
-                ? "শিক্ষার্থীদের বাড়ির কাজ জমা ও মূল্যায়নের অবস্থা হালনাগাদ করুন"
-                : "শ্রেণি ও বিষয়ভিত্তিক নতুন বাড়ির কাজ প্রদান ও মূল্যায়ন করুন"}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={openAddModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            নতুন বাড়ির কাজ দিন
-          </button>
-
-          <div className="sm:relative" ref={filterRef}>
+    <div className="space-y-5 pb-8 animate-in fade-in duration-300">
+      <TeacherHero
+        eyebrow="শিক্ষক প্যানেল • বাড়ির কাজ"
+        title={isEvaluationRoute ? "বাড়ির কাজ মূল্যায়ন" : "বাড়ির কাজ ব্যবস্থাপনা"}
+        subtitle={
+          isEvaluationRoute
+            ? "শিক্ষার্থীদের বাড়ির কাজ জমা ও মূল্যায়নের অবস্থা হালনাগাদ করুন"
+            : "শ্রেণি ও বিষয়ভিত্তিক নতুন বাড়ির কাজ প্রদান ও মূল্যায়ন করুন"
+        }
+        icon={BookOpen}
+        actions={
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setIsFilterOpen((prev) => !prev)}
-              aria-expanded={isFilterOpen}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] text-xs font-bold border transition-all cursor-pointer ${isFilterOpen || activeFilterCount > 0
-                ? "bg-[#1C7D5A] text-white border-[#1C7D5A] hover:bg-[#123628]"
-                : "bg-surface text-fg-main border-border hover:border-[#1C7D5A]"
-                }`}
+              onClick={openAddModal}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] bg-[#F2B83B] hover:bg-[#e5aa2b] text-[#123628] text-xs font-extrabold shadow-sm transition-colors cursor-pointer"
             >
-              <Filter className="w-4 h-4" />
-              <span>Filter</span>
-              {activeFilterCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] font-black leading-none">
-                  {activeFilterCount}
-                </span>
-              )}
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-200 ${isFilterOpen ? "rotate-180" : ""
-                  }`}
-              />
+              <Plus className="w-4 h-4" />
+              নতুন বাড়ির কাজ দিন
             </button>
 
-            {isFilterOpen && (
-              <div className="absolute left-0 right-0 sm:left-auto sm:right-0 top-full mt-2 sm:w-[340px] bg-surface border border-border rounded-2xl shadow-2xl p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="flex items-center justify-between pb-3 mb-3.5 border-b border-border">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 flex items-center justify-center">
-                      <Filter className="w-3.5 h-3.5 text-[#1C7D5A]" />
+            <div className="sm:relative" ref={filterRef}>
+              <button
+                type="button"
+                onClick={() => setIsFilterOpen((prev) => !prev)}
+                aria-expanded={isFilterOpen}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[8px] text-xs font-bold border border-white/20 bg-white/12 hover:bg-white/20 text-white backdrop-blur-xs transition-all cursor-pointer"
+              >
+                <Filter className="w-4 h-4" />
+                <span>Filter</span>
+                {activeFilterCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#F2B83B] text-[#123628] text-[10px] font-black leading-none">
+                    {activeFilterCount}
+                  </span>
+                )}
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${isFilterOpen ? "rotate-180" : ""
+                    }`}
+                />
+              </button>
+
+              {isFilterOpen && (
+                <div className="absolute left-0 right-0 sm:left-auto sm:right-0 top-full mt-2 sm:w-[340px] bg-white border border-slate-200 rounded-2xl shadow-2xl p-4 z-50 text-slate-800 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="flex items-center justify-between pb-3 mb-3.5 border-b border-border">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 flex items-center justify-center">
+                        <Filter className="w-3.5 h-3.5 text-[#1C7D5A]" />
+                      </div>
+                      <div>
+                        <h3 className="text-xs font-bold text-fg-main">ফিল্টার করুন</h3>
+                        <p className="text-[11px] text-fg-muted">শ্রেণি ও বিষয় অনুযায়ী খুঁজুন</p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="text-xs font-bold text-fg-main">ফিল্টার করুন</h3>
-                      <p className="text-[11px] text-fg-muted">শ্রেণি ও বিষয় অনুযায়ী খুঁজুন</p>
+                    <div className="flex items-center gap-2">
+                      {activeFilterCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFilterClass("all");
+                            setFilterSubject("all");
+                          }}
+                          className="text-[11px] font-bold text-[#1C7D5A] hover:underline cursor-pointer"
+                        >
+                          রিসেট
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setIsFilterOpen(false)}
+                        className="p-1 rounded-md text-fg-muted hover:text-fg-main hover:bg-background transition-colors cursor-pointer"
+                        title="বন্ধ করুন"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+
+                  <div className="space-y-3.5">
+                    <div>
+                      <label className="text-xs font-semibold text-fg-muted block mb-1.5">
+                        শ্রেণি ফিল্টার
+                      </label>
+                      <select
+                        value={filterClass}
+                        onChange={(e) => setFilterClass(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
+                      >
+                        <option value="all">সকল শ্রেণি</option>
+                        {classes.map((c) => (
+                          <option key={c._id} value={c._id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-fg-muted block mb-1.5">
+                        বিষয় ফিল্টার
+                      </label>
+                      <select
+                        value={filterSubject}
+                        onChange={(e) => setFilterSubject(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
+                      >
+                        <option value="all">সকল বিষয়</option>
+                        {subjects.map((s) => (
+                          <option key={s._id} value={s._id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 pt-3 border-t border-border flex items-center justify-end gap-2">
                     {activeFilterCount > 0 && (
                       <button
                         type="button"
@@ -303,86 +351,25 @@ const HomeworkManager = () => {
                           setFilterClass("all");
                           setFilterSubject("all");
                         }}
-                        className="text-[11px] font-bold text-[#1C7D5A] hover:underline cursor-pointer"
+                        className="px-3 py-1.5 rounded-[8px] border border-border text-xs font-bold text-fg-muted hover:text-fg-main hover:bg-background transition-colors cursor-pointer"
                       >
-                        রিসেট
+                        সব মুছুন
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => setIsFilterOpen(false)}
-                      className="p-1 rounded-md text-fg-muted hover:text-fg-main hover:bg-background transition-colors cursor-pointer"
-                      title="বন্ধ করুন"
+                      className="px-4 py-1.5 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer"
                     >
-                      <X className="w-4 h-4" />
+                      সম্পন্ন
                     </button>
                   </div>
                 </div>
-
-                <div className="space-y-3.5">
-                  <div>
-                    <label className="text-xs font-semibold text-fg-muted block mb-1.5">
-                      শ্রেণি ফিল্টার
-                    </label>
-                    <select
-                      value={filterClass}
-                      onChange={(e) => setFilterClass(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
-                    >
-                      <option value="all">সকল শ্রেণি</option>
-                      {classes.map((c) => (
-                        <option key={c._id} value={c._id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-semibold text-fg-muted block mb-1.5">
-                      বিষয় ফিল্টার
-                    </label>
-                    <select
-                      value={filterSubject}
-                      onChange={(e) => setFilterSubject(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-xs font-semibold text-fg-main outline-none focus:border-[#1C7D5A]"
-                    >
-                      <option value="all">সকল বিষয়</option>
-                      {subjects.map((s) => (
-                        <option key={s._id} value={s._id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-border flex items-center justify-end gap-2">
-                  {activeFilterCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFilterClass("all");
-                        setFilterSubject("all");
-                      }}
-                      className="px-3 py-1.5 rounded-[8px] border border-border text-xs font-bold text-fg-muted hover:text-fg-main hover:bg-background transition-colors cursor-pointer"
-                    >
-                      সব মুছুন
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setIsFilterOpen(false)}
-                    className="px-4 py-1.5 rounded-[8px] bg-[#1C7D5A] hover:bg-[#123628] text-white text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    সম্পন্ন
-                  </button>
-                </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Homework Table */}
       <div className="bg-surface border border-border rounded-[8px] shadow-xs overflow-hidden">
@@ -584,7 +571,7 @@ const HomeworkManager = () => {
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     placeholder="যেমন: আরবি ব্যাকরণ অনুশীলন..."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-xs font-medium text-fg-main outline-none focus:border-[#1C7D5A]"
+                    className="w-full px-3.5 py-2.5 rounded-[8px] border border-border bg-background text-xs font-medium text-fg-main outline-none focus:border-[#1C7D5A]"
                   />
                 </div>
                 <div>

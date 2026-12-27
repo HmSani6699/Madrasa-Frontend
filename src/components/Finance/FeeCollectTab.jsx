@@ -393,13 +393,21 @@ const FeeCollectTab = ({
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs shrink-0 ${getAvatarTone(
-                        stuId
-                      )}`}
-                    >
-                      {getStudentInitials(stu.full_name)}
-                    </div>
+                    {stu.photo ? (
+                      <img
+                        src={stu.photo}
+                        alt={stu.full_name}
+                        className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                      />
+                    ) : (
+                      <div
+                        className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-xs shrink-0 ${getAvatarTone(
+                          stuId
+                        )}`}
+                      >
+                        {getStudentInitials(stu.full_name)}
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <p className="text-sm font-extrabold text-slate-800 truncate">
                         {stu.full_name}
@@ -471,13 +479,21 @@ const FeeCollectTab = ({
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
-                <div
-                  className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-base shrink-0 ${getAvatarTone(
-                    selectedStudent.id || selectedStudent.student_id
-                  )}`}
-                >
-                  {getStudentInitials(selectedStudent.full_name || selectedStudent.student_name)}
-                </div>
+                {selectedStudent.photo ? (
+                  <img
+                    src={selectedStudent.photo}
+                    alt={selectedStudent.full_name || selectedStudent.student_name}
+                    className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                  />
+                ) : (
+                  <div
+                    className={`w-12 h-12 rounded-xl flex items-center justify-center font-black text-base shrink-0 ${getAvatarTone(
+                      selectedStudent.id || selectedStudent.student_id
+                    )}`}
+                  >
+                    {getStudentInitials(selectedStudent.full_name || selectedStudent.student_name)}
+                  </div>
+                )}
                 <div className="min-w-0">
                   <h3 className="text-base sm:text-lg font-extrabold text-[#123628] truncate">
                     {selectedStudent.full_name || selectedStudent.student_name}

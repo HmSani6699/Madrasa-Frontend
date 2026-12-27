@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Wallet,
   Calendar,
@@ -9,7 +9,6 @@ import {
   FileText,
   AlertCircle,
   Loader2,
-  ArrowLeft,
   Download,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -17,6 +16,8 @@ import { useAuth } from "../../context/AuthContext";
 import teacherService from "../../services/teacherService";
 import PayslipPrintModal from "../../components/PayslipPrintModal";
 import { exportToCSV } from "../../utils/reportExport";
+import { toBnNumber } from "../../utils/admissionHelpers";
+import { TeacherHero, TeacherKpiCard } from "../../components/Teacher/TeacherUI";
 
 const MONTHS_BN = [
   "জানুয়ারি",
@@ -45,7 +46,10 @@ const TeacherPayroll = () => {
   const fetchSalary = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await teacherService.getSalary(selectedYear);
+      const res = await teacherService.getSalary({
+        year: selectedYear,
+        ...(selectedMonth !== "all" ? { month: selectedMonth } : {}),
+      });
       if (res?.success) {
         setSalaryData(res.data);
       }
@@ -55,7 +59,7 @@ const TeacherPayroll = () => {
     } finally {
       setLoading(false);
     }
-  }, [selectedYear]);
+  }, [selectedYear, selectedMonth]);
 
   useEffect(() => {
     fetchSalary();
@@ -68,11 +72,7 @@ const TeacherPayroll = () => {
 
   const yearOptions = [currentYear, currentYear - 1, currentYear - 2].map(String);
 
-  const filteredRecords = useMemo(() => {
-    const records = salaryData?.records || [];
-    if (selectedMonth === "all") return records;
-    return records.filter((rec) => String(rec.month) === String(selectedMonth));
-  }, [salaryData, selectedMonth]);
+  const filteredRecords = salaryData?.records || [];
 
   const handleExport = () => {
     if (filteredRecords.length === 0) {
@@ -123,118 +123,99 @@ const TeacherPayroll = () => {
   };
 
   return (
-    <div className="space-y-5 pb-10 animate-in fade-in duration-500">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A] flex items-center justify-center shrink-0">
-            <ArrowLeft className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-lg md:text-xl font-bold text-fg-main">আমার বেতন ও ভাতা</h1>
-            <p className="text-xs text-fg-muted">
-              মাসিক বেতন কাঠামো, পরিশোধের ইতিহাস ও পে-স্লিপ ডাউনলোড
-            </p>
-          </div>
-        </div>
+    <div className="space-y-5 pb-8 animate-in fade-in duration-300">
+      <TeacherHero
+        eyebrow="শিক্ষক প্যানেল • আর্থিক হিসাব"
+        title="আমার বেতন ও ভাতা"
+        subtitle="মাসিক বেতন কাঠামো, পরিশোধের ইতিহাস ও পে-স্লিপ ডাউনলোড"
+        icon={Wallet}
+        actions={
+          <>
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              aria-label="মাস নির্বাচন করুন"
+              className="px-3.5 py-2 rounded-[8px] border border-white/25 bg-white/12 text-xs font-bold text-white outline-none backdrop-blur-xs cursor-pointer [&>option]:text-slate-900"
+            >
+              <option value="all">সকল মাস</option>
+              {MONTHS_BN.map((month, idx) => (
+                <option key={idx + 1} value={String(idx + 1)}>
+                  {month}
+                </option>
+              ))}
+            </select>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            aria-label="মাস নির্বাচন করুন"
-            className="px-4 py-2 rounded-[8px] border border-border bg-background text-xs font-bold text-fg-main outline-none focus:border-[#1C7D5A] w-fit cursor-pointer"
-          >
-            <option value="all">সকল মাস</option>
-            {MONTHS_BN.map((month, idx) => (
-              <option key={idx + 1} value={String(idx + 1)}>
-                {month}
-              </option>
-            ))}
-          </select>
+            <select
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(e.target.value)}
+              aria-label="সাল নির্বাচন করুন"
+              className="px-3.5 py-2 rounded-[8px] border border-white/25 bg-white/12 text-xs font-bold text-white outline-none backdrop-blur-xs cursor-pointer [&>option]:text-slate-900"
+            >
+              {yearOptions.map((y) => (
+                <option key={y} value={y}>
+                  {toBnNumber(y)} সাল
+                </option>
+              ))}
+            </select>
 
-          <select
-            value={selectedYear}
-            onChange={(e) => setSelectedYear(e.target.value)}
-            aria-label="সাল নির্বাচন করুন"
-            className="px-4 py-2 rounded-[8px] border border-border bg-background text-xs font-bold text-fg-main outline-none focus:border-[#1C7D5A] w-fit cursor-pointer"
-          >
-            {yearOptions.map((y) => (
-              <option key={y} value={y}>
-                {y} সাল
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            onClick={handleExport}
-            disabled={loading || filteredRecords.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#1C7D5A] hover:bg-[#156347] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Export
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={handleExport}
+              disabled={loading || filteredRecords.length === 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#F2B83B] hover:bg-[#e5aa2b] disabled:opacity-50 disabled:cursor-not-allowed text-[#123628] text-xs font-extrabold shadow-sm transition-colors cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export
+            </button>
+          </>
+        }
+      />
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-surface border border-border rounded-2xl p-5 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-fg-muted">নির্ধারিত মাসিক বেতন</p>
-            <h3 className="text-2xl font-bold text-[#1C7D5A] mt-1">
-              ৳ {Number(summary.netSalary || 0).toLocaleString()}
-            </h3>
-            <p className="text-[11px] text-fg-muted mt-1">মূল বেতন ও ভাতাসহ</p>
-          </div>
-          <div className="p-3 rounded-xl bg-[#e8f5f0] dark:bg-[#1C7D5A]/20 text-[#1C7D5A]">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="bg-surface border border-border rounded-2xl p-5 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-fg-muted">এ বছর মোট প্রাপ্ত ({selectedYear})</p>
-            <h3 className="text-2xl font-bold text-fg-main mt-1">
-              ৳ {Number(summary.totalEarnedYear || 0).toLocaleString()}
-            </h3>
-            <p className="text-[11px] text-fg-muted mt-1">
-              {summary.lastPaymentDate
-                ? `সর্বশেষ: ${new Date(summary.lastPaymentDate).toLocaleDateString("bn-BD")}`
-                : "পেমেন্ট তথ্য নেই"}
-            </p>
-          </div>
-          <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="bg-surface border border-border rounded-2xl p-5 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-fg-muted">বকেয়া প্রাপ্য</p>
-            <h3 className="text-2xl font-bold text-amber-600 mt-1">
-              ৳ {Number(summary.totalPending || 0).toLocaleString()}
-            </h3>
-            <p className="text-[11px] text-fg-muted mt-1">চলতি বছরের বকেয়া</p>
-          </div>
-          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-600">
-            <Clock className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="bg-surface border border-border rounded-2xl p-5 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold text-fg-muted">অগ্রিম সমন্বয় বাকি</p>
-            <h3 className="text-2xl font-bold text-rose-600 mt-1">
-              ৳ {Number(advanceBalance || 0).toLocaleString()}
-            </h3>
-            <p className="text-[11px] text-fg-muted mt-1">অগ্রিম গ্রহণ ব্যালেন্স</p>
-          </div>
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600">
-            <AlertCircle className="w-5 h-5" />
-          </div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <TeacherKpiCard
+          label="নির্ধারিত মাসিক বেতন"
+          value={`৳ ${toBnNumber(Number(summary.netSalary || 0).toLocaleString())}`}
+          sub="মূল বেতন ও ভাতাসহ"
+          icon={TrendingUp}
+          iconCls="text-[#1C7D5A] bg-[#e8f5f0]"
+          valueCls="text-[#1C7D5A]"
+          loading={loading}
+          formatBn={false}
+        />
+        <TeacherKpiCard
+          label={`এ বছর মোট প্রাপ্ত (${toBnNumber(selectedYear)})`}
+          value={`৳ ${toBnNumber(Number(summary.totalEarnedYear || 0).toLocaleString())}`}
+          sub={
+            summary.lastPaymentDate
+              ? `সর্বশেষ: ${new Date(summary.lastPaymentDate).toLocaleDateString("bn-BD")}`
+              : "পেমেন্ট তথ্য নেই"
+          }
+          icon={CheckCircle2}
+          iconCls="text-[#16a34a] bg-[#e7f8ef]"
+          loading={loading}
+          formatBn={false}
+        />
+        <TeacherKpiCard
+          label="বকেয়া প্রাপ্য"
+          value={`৳ ${toBnNumber(Number(summary.totalPending || 0).toLocaleString())}`}
+          sub="চলতি বছরের বকেয়া"
+          icon={Clock}
+          iconCls="text-[#d97706] bg-[#fef6e4]"
+          valueCls="text-amber-600"
+          loading={loading}
+          formatBn={false}
+        />
+        <TeacherKpiCard
+          label="অগ্রিম সমন্বয় বাকি"
+          value={`৳ ${toBnNumber(Number(advanceBalance || 0).toLocaleString())}`}
+          sub="অগ্রিম গ্রহণ ব্যালেন্স"
+          icon={AlertCircle}
+          iconCls="text-[#e11d48] bg-[#feecec]"
+          valueCls="text-rose-600"
+          loading={loading}
+          formatBn={false}
+        />
       </div>
 
       {/* Salary Breakdown Card */}
@@ -261,17 +242,19 @@ const TeacherPayroll = () => {
       )}
 
       {/* Payment History Table */}
-      <div className="bg-surface border border-border rounded-[8px] shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-border flex items-center justify-between">
-          <h2 className="text-sm font-bold text-fg-main flex items-center gap-2">
+      <div className="bg-white border border-slate-100 rounded-2xl shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] overflow-hidden">
+        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+          <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
             <Calendar className="w-4 h-4 text-[#1C7D5A]" />
             বেতন পরিশোধের ইতিহাস (
             {selectedMonth !== "all"
-              ? `${MONTHS_BN[Number(selectedMonth) - 1]}, ${selectedYear}`
-              : selectedYear}
+              ? `${MONTHS_BN[Number(selectedMonth) - 1]}, ${toBnNumber(selectedYear)}`
+              : toBnNumber(selectedYear)}
             )
           </h2>
-          <span className="text-xs text-fg-muted">{filteredRecords.length}টি রেকর্ড</span>
+          <span className="px-2.5 py-0.5 rounded-full bg-[#e8f5f0] text-[#1C7D5A] text-xs font-bold">
+            {toBnNumber(filteredRecords.length)}টি রেকর্ড
+          </span>
         </div>
 
         {loading ? (
@@ -288,7 +271,7 @@ const TeacherPayroll = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-[#e8f5f0]/60 dark:bg-[#123628]/40 text-xs font-bold text-fg-muted border-b border-border">
+              <thead className="bg-[#f4f8f6] text-xs font-extrabold text-slate-600 border-b border-slate-100">
                 <tr>
                   <th className="px-4 py-3 text-left">মাস</th>
                   <th className="px-4 py-3 text-right">মোট বেতন</th>
