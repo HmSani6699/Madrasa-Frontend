@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { compressImageFile } from "../../utils/imageUpload";
 import {
   User,
   Users,
@@ -157,13 +158,18 @@ const CreateEmployee = () => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleImageUpload = (file) => {
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        handleInputChange("photo", reader.result);
-      };
-      reader.readAsDataURL(file);
+  const handleImageUpload = async (file) => {
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file, {
+        maxWidth: 900,
+        maxHeight: 900,
+        quality: 0.82,
+        maxBytes: 350 * 1024,
+      });
+      handleInputChange("photo", compressed);
+    } catch (err) {
+      toast.error(err?.message || "ছবি আপলোড করতে সমস্যা হয়েছে");
     }
   };
 

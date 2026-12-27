@@ -7,6 +7,7 @@ import { usePortalSettings } from "../../context/PortalSettingsContext";
 import axiosInstance from "../../api/axiosInstance";
 import { toast } from "react-hot-toast";
 import { useParams } from "react-router";
+import { compressImageFile } from "../../utils/imageUpload";
 
 const OnlineAdmissionForm = () => {
     const { settings, loading: settingsLoading } = usePortalSettings();
@@ -97,21 +98,17 @@ const OnlineAdmissionForm = () => {
         setStudents(updatedStudents);
     };
 
-    const convertToBase64 = (file) => {
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.readAsDataURL(file);
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = (error) => reject(error);
-        });
-    };
-
     const handleFileChange = async (e, field, type, index = null) => {
         const file = e.target.files[0];
         if (!file) return;
 
         try {
-            const base64 = await convertToBase64(file);
+            const base64 = await compressImageFile(file, {
+                maxWidth: 1000,
+                maxHeight: 1000,
+                quality: 0.82,
+                maxBytes: 350 * 1024,
+            });
             if (type === "guardian") {
                 setGuardianData({ ...guardianData, [field]: base64 });
             } else if (type === "student" && index !== null) {

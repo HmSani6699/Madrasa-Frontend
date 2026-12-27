@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { resolveMediaInPayload, stripMediaInPayload } from '../utils/imageUpload';
 
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -7,12 +8,15 @@ const axiosInstance = axios.create({
   },
 });
 
-// Request Interceptor: Attach JWT Token
+// Request Interceptor: Attach JWT Token & normalize `/uploads/...` paths
 axiosInstance.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('accessToken');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    if (config.data && !(config.data instanceof FormData)) {
+      config.data = stripMediaInPayload(config.data);
     }
     return config;
   },
@@ -38,9 +42,14 @@ const isProtectedRoute = () => {
 
 let refreshPromise = null;
 
-// Response Interceptor: Global Error Handling and Queued Token Refresh
+// Response Interceptor: Resolve `/uploads/...` URLs for live & handle global errors
 axiosInstance.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response?.data && typeof response.data === 'object') {
+      response.data = resolveMediaInPayload(response.data);
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
 

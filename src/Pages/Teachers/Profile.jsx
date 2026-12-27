@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-hot-toast";
+import { compressImageFile } from "../../utils/imageUpload";
 import {
   User,
   Phone,
@@ -104,17 +105,23 @@ const TeacherProfile = () => {
     fetchProfile();
   }, [fetchProfile]);
 
-  const handlePhotoUpload = (file) => {
+  const handlePhotoUpload = async (file) => {
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("ছবির সাইজ ২ মেগাবাইটের কম হতে হবে");
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("ছবির সাইজ ৫ মেগাবাইটের কম হতে হবে");
       return;
     }
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setFormData((prev) => ({ ...prev, photo: reader.result }));
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageFile(file, {
+        maxWidth: 900,
+        maxHeight: 900,
+        quality: 0.82,
+        maxBytes: 350 * 1024,
+      });
+      setFormData((prev) => ({ ...prev, photo: compressed }));
+    } catch (err) {
+      toast.error(err?.message || "ছবি প্রক্রিয়াকরণে সমস্যা হয়েছে");
+    }
   };
 
   const handleSaveSignature = async (nextSig) => {

@@ -106,3 +106,98 @@ export const compressImageFile = async (file, options = {}) => {
 
   return compressImageDataUrl(rawDataUrl, options);
 };
+
+/**
+ * Derives the backend origin (e.g. `https://api.madrasasheba.com` or `http://localhost:3001`)
+ * from `VITE_MEDIA_URL` or `VITE_API_URL` so relative `/uploads/...` paths load on live.
+ */
+export const getBackendOrigin = () => {
+  const raw =
+    import.meta.env.VITE_MEDIA_URL ||
+    import.meta.env.VITE_API_URL ||
+    "";
+  const trimmed = String(raw).trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  return trimmed.replace(/\/api$/i, "");
+};
+
+/**
+ * Resolves a stored media URL (`/uploads/...`) to the live backend origin.
+ * Leaves `data:`, `blob:`, and external `http(s)://` URLs intact.
+ */
+export const resolveMediaUrl = (url) => {
+  if (typeof url !== "string") return url;
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return trimmed;
+
+  const origin = getBackendOrigin();
+  if (trimmed.startsWith("/uploads/")) {
+    return origin ? `${origin}${trimmed}` : trimmed;
+  }
+  if (trimmed.startsWith("uploads/")) {
+    return origin ? `${origin}/${trimmed}` : `/${trimmed}`;
+  }
+
+  // If a local dev URL accidentally leaked into stored data, rewrite it to the active backend origin
+  const localMatch = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(\/uploads\/.+)$/i.exec(trimmed);
+  if (localMatch && origin) {
+    return `${origin}${localMatch[1]}`;
+  }
+
+  return trimmed;
+};
+
+/**
+ * Strips the backend origin from `/uploads/...` URLs before sending payloads back to the API,
+ * keeping database values portable (`/uploads/...`).
+ */
+export const stripMediaOrigin = (url) => {
+  if (typeof url !== "string") return url;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return url;
+
+  const origin = getBackendOrigin();
+  if (origin && trimmed.startsWith(`${origin}/uploads/`)) {
+    return trimmed.slice(origin.length);
+  }
+  return url;
+};
+
+const isPlainDataNode = (val) => {
+  if (!val || typeof val !== "object") return false;
+  if (Array.isArray(val)) return true;
+  const proto = Object.getPrototypeOf(val);
+  return proto === Object.prototype || proto === null;
+};
+
+const mapMediaStrings = (data, mapper, depth = 0) => {
+  if (depth > 12 || data === null || data === undefined) return data;
+  if (typeof data === "string") {
+    return data.includes("/uploads/") || data.startsWith("uploads/") ? mapper(data) : data;
+  }
+  if (!isPlainDataNode(data)) return data;
+
+  if (Array.isArray(data)) {
+    let changed = false;
+    const next = data.map((item) => {
+      const mapped = mapMediaStrings(item, mapper, depth + 1);
+      if (mapped !== item) changed = true;
+      return mapped;
+    });
+    return changed ? next : data;
+  }
+
+  let changed = false;
+  const next = {};
+  for (const key of Object.keys(data)) {
+    const val = data[key];
+    const mapped = mapMediaStrings(val, mapper, depth + 1);
+    if (mapped !== val) changed = true;
+    next[key] = mapped;
+  }
+  return changed ? next : data;
+};
+
+export const resolveMediaInPayload = (data) => mapMediaStrings(data, resolveMediaUrl);
+export const stripMediaInPayload = (data) => mapMediaStrings(data, stripMediaOrigin);

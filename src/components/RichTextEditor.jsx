@@ -1,5 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { Bold, Italic, Underline, List, ListOrdered, Link, Undo, Redo, Image as ImageIcon } from 'lucide-react';
+import { compressImageFile } from '../utils/imageUpload';
 
 const RichTextEditor = ({ title, value, setValue, placeholder }) => {
   const editorRef = useRef(null);
@@ -46,13 +47,17 @@ const RichTextEditor = ({ title, value, setValue, placeholder }) => {
     };
   }, []);
 
-  const handleImageUpload = (e) => {
+  const handleImageUpload = async (e) => {
     const file = e.target.files[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        executeCommand('insertImage', e.target.result);
-        // Find the inserted image and add a helpful title
+      try {
+        const compressed = await compressImageFile(file, {
+          maxWidth: 1000,
+          maxHeight: 1000,
+          quality: 0.8,
+          maxBytes: 300 * 1024,
+        });
+        executeCommand('insertImage', compressed);
         if (editorRef.current) {
           const images = editorRef.current.getElementsByTagName('img');
           const lastImage = images[images.length - 1];
@@ -62,8 +67,9 @@ const RichTextEditor = ({ title, value, setValue, placeholder }) => {
             handleInput();
           }
         }
-      };
-      reader.readAsDataURL(file);
+      } catch (err) {
+        console.error('Image compression failed:', err);
+      }
     }
     // Reset file input
     if (fileInputRef.current) {
