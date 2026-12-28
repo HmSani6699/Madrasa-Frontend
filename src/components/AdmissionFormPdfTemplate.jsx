@@ -114,17 +114,23 @@ const AdmissionFormPdfTemplate = React.forwardRef(
     const safeStudentPhoto = useSafeImageSrc(primaryStudent.photo);
 
     const resolveClassName = (classId) => {
-      const id = typeof classId === "object" ? classId?._id : classId;
-      return classes.find((c) => c._id === id)?.name || "";
+      if (!classId) return "";
+      if (typeof classId === "object" && classId?.name) return classId.name;
+      const id = typeof classId === "object" ? classId?._id ?? classId?.id : classId;
+      if (id === undefined || id === null || id === "") return "";
+      return classes.find((c) => String(c._id ?? c.id) === String(id))?.name || "";
     };
 
     const resolveSectionName = (sectionId) => {
-      const id = typeof sectionId === "object" ? sectionId?._id : sectionId;
-      return sections.find((s) => s._id === id)?.name || "";
+      if (!sectionId) return "";
+      if (typeof sectionId === "object" && sectionId?.name) return sectionId.name;
+      const id = typeof sectionId === "object" ? sectionId?._id ?? sectionId?.id : sectionId;
+      if (id === undefined || id === null || id === "") return "";
+      return sections.find((s) => String(s._id ?? s.id) === String(id))?.name || "";
     };
 
-    const className = resolveClassName(primaryStudent.class_id);
-    const sectionName = resolveSectionName(primaryStudent.section_id);
+    const className = primaryStudent.class || resolveClassName(primaryStudent.class_id);
+    const sectionName = primaryStudent.section || resolveSectionName(primaryStudent.section_id);
 
     const activeFees = Object.entries(primaryStudent.fees || {}).filter(
       ([, amt]) => amt !== undefined && amt !== ""
@@ -308,8 +314,13 @@ const AdmissionFormPdfTemplate = React.forwardRef(
                 <FieldRow
                   label="বোর্ডিং অবস্থা"
                   value={
-                    primaryStudent.boarding?.enrolled
-                      ? getBoardingLabel(primaryStudent.boarding)
+                    primaryStudent.boarding || primaryStudent.residentialType
+                      ? getBoardingLabel(
+                          primaryStudent.boarding || {
+                            enrolled: primaryStudent.residentialType !== "Non-Residential",
+                            residential_type: primaryStudent.residentialType,
+                          }
+                        )
                       : ""
                   }
                 />

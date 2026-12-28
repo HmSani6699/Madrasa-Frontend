@@ -119,15 +119,28 @@ const VoucherModal = ({ formData, madrasa, classes = [], sections = [], onClose 
 
     const resolveClassName = (student) => {
         if (student?.class) return student.class;
-        const id = typeof student?.class_id === 'object' ? student.class_id?._id : student?.class_id;
-        return classes.find((c) => c._id === id)?.name || 'N/A';
+        if (typeof student?.class_id === 'object' && student.class_id?.name) {
+            return student.class_id.name;
+        }
+        const id =
+            typeof student?.class_id === 'object'
+                ? student.class_id?._id ?? student.class_id?.id
+                : student?.class_id;
+        if (id === undefined || id === null || id === '') return 'N/A';
+        return classes.find((c) => String(c._id ?? c.id) === String(id))?.name || 'N/A';
     };
 
     const resolveSectionName = (student) => {
         if (student?.section) return student.section;
+        if (typeof student?.section_id === 'object' && student.section_id?.name) {
+            return student.section_id.name;
+        }
         const id =
-            typeof student?.section_id === 'object' ? student.section_id?._id : student?.section_id;
-        return sections.find((s) => s._id === id)?.name || '';
+            typeof student?.section_id === 'object'
+                ? student.section_id?._id ?? student.section_id?.id
+                : student?.section_id;
+        if (id === undefined || id === null || id === '') return '';
+        return sections.find((s) => String(s._id ?? s.id) === String(id))?.name || '';
     };
 
     const handlePrint = () => {
