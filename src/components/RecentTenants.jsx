@@ -83,47 +83,10 @@ const RecentTenants = ({
                 {formatBnNumber(filteredTenants.length)}টি
               </span>
             </div>
-            <p className="text-xs text-fg-muted mt-0.5">
-              নতুন যুক্ত হওয়া প্রতিষ্ঠান, শিক্ষার্থী ব্যবহার ও সাবস্ক্রিপশন অবস্থা
-            </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Status Pills */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100/80 dark:bg-background border border-border">
-            {[
-              { key: "All", label: "সব" },
-              { key: "Active", label: "সক্রিয়" },
-              { key: "Suspended", label: "স্থগিত" },
-              { key: "Blocked", label: "ব্লকড" },
-            ].map((tab) => (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setStatusFilter(tab.key)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                  statusFilter === tab.key
-                    ? "bg-[#123628] text-white shadow-xs dark:bg-[#1C7D5A]"
-                    : "text-fg-muted hover:text-fg-main"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-fg-muted" />
-            <input
-              type="text"
-              value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
-              placeholder="নাম, কোড বা অ্যাডমিন..."
-              className="pl-8 pr-3 py-1.5 text-xs rounded-xl border border-border bg-background text-fg-main outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15 transition-all w-44 sm:w-52"
-            />
-          </div>
 
           <Link
             to="/super-admin/madrasas"
@@ -233,13 +196,12 @@ const RecentTenants = ({
                         </div>
                         <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-all duration-500 ${
-                              usagePct > 90
-                                ? "bg-rose-500"
-                                : usagePct > 75
-                                  ? "bg-[#EAB33C]"
-                                  : "bg-[#1C7D5A]"
-                            }`}
+                            className={`h-full rounded-full transition-all duration-500 ${usagePct > 90
+                              ? "bg-rose-500"
+                              : usagePct > 75
+                                ? "bg-[#EAB33C]"
+                                : "bg-[#1C7D5A]"
+                              }`}
                             style={{ width: `${usagePct}%` }}
                           />
                         </div>

@@ -123,22 +123,7 @@ export const KpiCard = ({
           </div>
         )}
 
-        {trendPercent !== null && (
-          <div className="flex items-center gap-1 pt-1 text-[11px] font-semibold">
-            {isPositiveTrend ? (
-              <span className="inline-flex items-center gap-0.5 text-[#1C7D5A] dark:text-[#1c7d5a]">
-                <ArrowUpRight className="w-3.5 h-3.5" />
-                {formatBnNumber(Math.abs(trendPercent))}%
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-700">
-                <ArrowDownRight className="w-3.5 h-3.5" />
-                {formatBnNumber(Math.abs(trendPercent))}%
-              </span>
-            )}
-            <span className="text-fg-muted">{trendLabel || "গত মাসের তুলনায়"}</span>
-          </div>
-        )}
+
 
         {footerPill && (
           <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-[#f8faf9] dark:bg-slate-800/60 border border-border text-[11px]">
@@ -189,9 +174,8 @@ export const DashboardPagination = ({
 
   return (
     <div
-      className={`flex items-center justify-between gap-2 pt-3 mt-3 border-t border-border/80 ${
-        compact ? "text-[10px]" : "text-[11px]"
-      }`}
+      className={`flex items-center justify-between gap-2 pt-3 mt-3 border-t border-border/80 ${compact ? "text-[10px]" : "text-[11px]"
+        }`}
     >
       <span className="text-fg-muted font-semibold inline-flex items-center gap-1.5">
         {loading && <Loader2 className="w-3 h-3 animate-spin text-[#1C7D5A]" />}

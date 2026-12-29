@@ -140,30 +140,14 @@ const SubscriptionConfigSection = ({
   };
 
   return (
-    <div className="bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-slate-200/70 space-y-4">
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <h3
-          className={
-            isBn
-              ? "text-sm font-semibold text-slate-700 flex items-center gap-2"
-              : "text-xs font-semibold text-gray-400 uppercase tracking-wider"
-          }
-        >
-          {isBn && <Activity className="w-4 h-4 text-primary" />}
-          {labels.sectionTitle}
-        </h3>
-        {plansLoading && (
-          <span className="text-[11px] text-slate-400">
-            {labels.loadingPlans}
-          </span>
-        )}
-      </div>
+    <div className=" space-y-4">
+
 
       {/* Plan Tier & Billing Cycle */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="text-sm font-medium text-slate-700 mb-1.5 flex items-center gap-1.5">
-            <Activity className="w-3.5 h-3.5 text-primary" />{" "}
+
             {labels.packageLabel}
           </label>
           <select

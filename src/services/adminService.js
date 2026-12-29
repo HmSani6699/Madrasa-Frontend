@@ -112,6 +112,16 @@ const adminService = {
     return response.data;
   },
 
+  getPlanOffer: async () => {
+    const response = await axiosInstance.get(endpoints.admin.planOffer);
+    return response.data;
+  },
+
+  updatePlanOffer: async (offerData) => {
+    const response = await axiosInstance.put(endpoints.admin.planOffer, offerData);
+    return response.data;
+  },
+
   createPlan: async (planData) => {
     const response = await axiosInstance.post(endpoints.admin.plans, planData);
     return response.data;

@@ -83,11 +83,10 @@ const ServerPagination = ({
               key={p}
               type="button"
               onClick={() => onPageChange(p)}
-              className={`min-w-8 h-8 px-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                p === safePage
-                  ? "bg-[#1C7D5A] border-[#1C7D5A] text-white shadow-xs"
-                  : "bg-white border-slate-200 text-slate-600 hover:border-[#1C7D5A] hover:text-[#1C7D5A]"
-              }`}
+              className={`min-w-8 h-8 px-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${p === safePage
+                ? "bg-[#1C7D5A] border-[#1C7D5A] text-white shadow-xs"
+                : "bg-white border-slate-200 text-slate-600 hover:border-[#1C7D5A] hover:text-[#1C7D5A]"
+                }`}
             >
               {toBnNumber(p)}
             </button>

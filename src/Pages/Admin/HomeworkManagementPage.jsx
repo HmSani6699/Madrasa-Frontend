@@ -544,9 +544,9 @@ const HomeworkManagementPage = ({ defaultTab = "list" }) => {
       </div>
 
       {/* ================= MAIN UNIFIED CARD ================= */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)]">
+      <div className="">
         {/* Segmented Pill Tabs Header */}
-        <div className="px-5 py-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className=" py-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="inline-flex items-center p-1 rounded-full bg-[#f1f4f2] border border-slate-200/70 overflow-x-auto max-w-full">
             {[
               { id: "list", label: "বাড়ির কাজের তালিকা", icon: BookOpen },
@@ -601,11 +601,11 @@ const HomeworkManagementPage = ({ defaultTab = "list" }) => {
                   aria-expanded={isFilterOpen}
                   aria-haspopup="true"
                   className={`px-4 py-2.5 rounded-[8px] border text-xs font-extrabold inline-flex items-center gap-2 transition-all cursor-pointer ${isFilterOpen || activeDropdownFilterCount > 0 || sortBy !== "newest"
-                    ? "bg-[#e8f5f0] border-[#1C7D5A]/40 text-[#123628]"
-                    : "bg-white border-slate-200 text-slate-700 hover:border-[#1C7D5A] hover:text-[#1C7D5A]"
+                    ? "bg-[#1C7D5A] hover:bg-[#16674a] text-white"
+                    : "bg-[#1C7D5A] hover:bg-[#16674a] text-white hover:text-[#1C7D5A]"
                     }`}
                 >
-                  <Filter className="w-3.5 h-3.5 text-[#1C7D5A]" />
+                  <Filter className="w-3.5 h-3.5 text-[#ffffff]" />
                   <span>ফিল্টার</span>
                   {activeDropdownFilterCount > 0 && (
                     <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#1C7D5A] text-white text-[10px] font-black inline-flex items-center justify-center">
@@ -804,13 +804,13 @@ const HomeworkManagementPage = ({ defaultTab = "list" }) => {
         </div>
 
         {/* Tab Content */}
-        <div className="p-5">
+        <div className="py-5">
           {activeTab === "list" && (
             <div className="space-y-4">
 
 
               {/* Table */}
-              <div className="rounded-xl border border-slate-100 overflow-hidden bg-white">
+              <div className="rounded-[8px] border border-slate-100 overflow-hidden bg-white">
                 {loading ? (
                   <div className="py-20 flex flex-col items-center justify-center gap-2 text-slate-400">
                     <Loader2 className="w-7 h-7 animate-spin text-[#1C7D5A]" />

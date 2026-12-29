@@ -152,7 +152,6 @@ const REPORT_CATEGORIES = [
     key: "finance",
     label: "আর্থিক ও হিসাব",
     shortLabel: "আর্থিক",
-    description: "ফি আদায়, বকেয়া, আয়-ব্যয়, অ্যাকাউন্ট লেজার, বেতন ও অনুদান রিপোর্ট",
     icon: Wallet,
     tone: "bg-[#e8f5f0] text-[#1C7D5A] border-[#1C7D5A]/20",
   },
@@ -160,7 +159,6 @@ const REPORT_CATEGORIES = [
     key: "students",
     label: "শিক্ষার্থী ও ভর্তি",
     shortLabel: "শিক্ষার্থী",
-    description: "ভর্তি তালিকা, শিক্ষার্থী তথ্য ও একাডেমিক অগ্রগতি রিপোর্ট",
     icon: GraduationCap,
     tone: "bg-[#fef6e4] text-[#b47b12] border-[#EAB33C]/30",
   },
@@ -168,7 +166,6 @@ const REPORT_CATEGORIES = [
     key: "attendance",
     label: "হাজিরা",
     shortLabel: "হাজিরা",
-    description: "মাসিক ছাত্র, শিক্ষক-স্টাফ ও পরীক্ষার হল হাজিরা রিপোর্ট",
     icon: CalendarCheck,
     tone: "bg-emerald-50 text-emerald-700 border-emerald-200/70",
   },
@@ -176,7 +173,6 @@ const REPORT_CATEGORIES = [
     key: "academic",
     label: "একাডেমিক ও পরীক্ষা",
     shortLabel: "একাডেমিক",
-    description: "ফলাফল ও মেধা তালিকা, হিফজ মাসিক খাতা, বাড়ির কাজ ও রুটিন",
     icon: BookOpen,
     tone: "bg-blue-50 text-blue-700 border-blue-200/70",
   },
@@ -184,7 +180,6 @@ const REPORT_CATEGORIES = [
     key: "boarding",
     label: "বোর্ডিং",
     shortLabel: "বোর্ডিং",
-    description: "দৈনিক কিচেন সামারি স্লিপ ও মাসিক বোর্ডিং খরচ-বিল রিপোর্ট",
     icon: UtensilsCrossed,
     tone: "bg-amber-50 text-amber-700 border-amber-200/70",
   },
@@ -708,26 +703,6 @@ const ReportsCenterPage = () => {
             </div>
           </div>
 
-          {/* Real Live Snapshot Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {kpiItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.label}
-                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#0d291e]/40 border border-white/12 backdrop-blur-xs"
-                >
-                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${item.iconCls}`}>
-                    <Icon className="w-4.5 h-4.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-white/75 truncate">{item.label}</p>
-                    <p className="text-sm sm:text-base font-black text-white truncate">{item.value}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </div>
       </div>
 
@@ -806,47 +781,7 @@ const ReportsCenterPage = () => {
       {/* OVERVIEW MODE: All Reports Hub Grid */}
       {isOverview ? (
         <div className="space-y-6">
-          {/* Recently Used Reports Quick Strip */}
-          {!normalizedQuery && recentReports.length > 0 && (
-            <div className="bg-surface border border-border rounded-2xl p-4 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.12)]">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="w-7 h-7 rounded-lg bg-[#fef6e4] text-[#b47b12] flex items-center justify-center">
-                  <History className="w-4 h-4" />
-                </span>
-                <h2 className="text-sm font-extrabold text-[#123628] dark:text-fg-main">
-                  সম্প্রতি দেখা রিপোর্ট
-                </h2>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {recentReports.map((rep) => {
-                  const Icon = rep.icon;
-                  return (
-                    <button
-                      key={rep.key}
-                      type="button"
-                      onClick={() => openReport(rep.key)}
-                      className="flex items-center justify-between gap-2.5 p-3 rounded-xl bg-[#f8faf9] dark:bg-background border border-slate-100 dark:border-border hover:border-[#1C7D5A]/40 hover:bg-[#e8f5f0]/60 transition-all text-left cursor-pointer group"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-8 h-8 rounded-lg bg-[#e8f5f0] text-[#1C7D5A] flex items-center justify-center shrink-0">
-                          <Icon className="w-4 h-4" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-extrabold text-[#123628] dark:text-fg-main truncate">
-                            {rep.title}
-                          </p>
-                          <p className="text-[10px] font-semibold text-slate-500 truncate">
-                            {CATEGORY_MAP[rep.category]?.label}
-                          </p>
-                        </div>
-                      </div>
-                      <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#1C7D5A] shrink-0 transition-colors" />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+
 
           {/* Grouped Report Cards */}
           {totalMatches === 0 ? (

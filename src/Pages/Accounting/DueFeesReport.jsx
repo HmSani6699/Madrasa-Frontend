@@ -242,11 +242,9 @@ const DueFeesReport = () => {
         <div>
           <h1 className="text-xl md:text-2xl font-black text-slate-800 flex items-center gap-3">
             <AlertCircle className="w-7 h-7 text-rose-600" />
-            বকেয়া ফি রিপোর্ট (Due Fees Report)
+            বকেয়া ফি রিপোর্ট
           </h1>
-          <p className="text-sm text-slate-500 font-semibold mt-1">
-            একাডেমিক ফি, বোর্ডিং ও ট্রান্সপোর্ট মিলিয়ে বকেয়া থাকা শিক্ষার্থীদের তালিকা
-          </p>
+
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -273,7 +271,7 @@ const DueFeesReport = () => {
 
       {/* KPI Cards (Server-Aggregated) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
+        <div className="bg-white rounded-[8px] p-4 shadow-sm flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">বকেয়া শিক্ষার্থী</p>
             <p className="text-xl font-black text-slate-800 mt-1">{summary.students} জন</p>
@@ -283,7 +281,7 @@ const DueFeesReport = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
+        <div className="bg-white rounded-[8px] p-4 shadow-sm flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">একাডেমিক / টিউশন</p>
             <p className="text-xl font-black text-amber-600 mt-1">{formatBDT(summary.tuition)}</p>
@@ -293,7 +291,7 @@ const DueFeesReport = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
+        <div className="bg-white rounded-[8px] p-4 shadow-sm flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">বোর্ডিং বকেয়া</p>
             <p className="text-xl font-black text-indigo-600 mt-1">{formatBDT(summary.boarding)}</p>
@@ -303,7 +301,7 @@ const DueFeesReport = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center justify-between">
+        <div className="bg-white rounded-[8px] p-4 shadow-sm flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-slate-400">ট্রান্সপোর্ট বকেয়া</p>
             <p className="text-xl font-black text-sky-600 mt-1">{formatBDT(summary.transport)}</p>
@@ -313,7 +311,7 @@ const DueFeesReport = () => {
           </div>
         </div>
 
-        <div className="bg-[#123628] text-white rounded-2xl p-4 shadow-sm border border-[#1C7D5A] flex items-center justify-between">
+        <div className="bg-[#123628] text-white rounded-[8px] p-4  border-[#1C7D5A] flex items-center justify-between">
           <div>
             <p className="text-xs font-bold text-white/75">সর্বমোট বকেয়া</p>
             <p className="text-xl font-black text-[#F2B83B] mt-1">{formatBDT(summary.grandTotal)}</p>
@@ -443,7 +441,23 @@ const DueFeesReport = () => {
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => navigate("/admin/accounting/fees?tab=collect")}
+                            onClick={() => {
+                              const stuId = row.student_id || row.id || row._id;
+                              navigate("/admin/accounting/fees?tab=collect", {
+                                state: {
+                                  preselectedStudent: {
+                                    id: stuId,
+                                    student_id: stuId,
+                                    student_code: row.student_code,
+                                    full_name: row.name,
+                                    class_name: row.class_name,
+                                    section_name: row.section_name,
+                                    roll_number: row.roll_number,
+                                    guardian_phone: row.guardian_phone,
+                                  },
+                                },
+                              });
+                            }}
                             className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#e8f5f0] hover:bg-[#1C7D5A] text-[#1C7D5A] hover:text-white border border-[#1C7D5A]/25 rounded-[8px] text-xs font-bold transition-colors cursor-pointer"
                           >
                             আদায় করুন

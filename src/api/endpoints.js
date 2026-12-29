@@ -42,6 +42,7 @@ const endpoints = {
     billingToggleStatus: (id) => `/super-admin/v1/billing/madrasas/${id}/toggle-status`,
     billingRunDailyJob: '/super-admin/v1/billing/run-daily-job',
     plans: '/super-admin/v1/plans',
+    planOffer: '/super-admin/v1/plans/offer',
     togglePlanStatus: (id) => `/super-admin/v1/plans/${id}/status`,
     smsRecharges: '/super-admin/v1/sms/recharges',
     smsRates: '/super-admin/v1/sms/rates',

@@ -15,6 +15,7 @@ import {
   X,
   RotateCcw,
   FileText,
+  Download,
   UserPlus,
   Loader2,
   CheckCircle2,
@@ -57,6 +58,65 @@ const BLANK_FORM_DATA = {
   guardian: {},
 };
 
+const buildStudentFormData = (st, fallbackRow = {}) => {
+  const g = st.guardian || {};
+  const admIso = st.admissionDate
+    ? new Date(st.admissionDate).toISOString().split("T")[0]
+    : "";
+  const dobIso = st.dateOfBirth
+    ? new Date(st.dateOfBirth).toISOString().split("T")[0]
+    : "";
+  const resType =
+    st.residentialType ||
+    st.boarding?.residential_type ||
+    (st.hostel?.required ? "Residential" : "Non-Residential");
+
+  return {
+    academicYear: st.academicYear || fallbackRow.academicYear || "",
+    admissionDate: admIso,
+    position: st.position || "Existing",
+    admissionExamName: st.admissionExamName || "",
+    admissionExamResult: st.admissionExamResult || "",
+    students: [
+      {
+        student_id: st.student_id || fallbackRow.student_id || "",
+        firstName: st.fullName || st.firstName || fallbackRow.fullName || fallbackRow.firstName || "",
+        gender: st.gender || fallbackRow.gender || "",
+        dateOfBirth: dobIso,
+        bloodGroup: st.bloodGroup || "",
+        class_id: st.class_id || fallbackRow.class_id || "",
+        section_id: st.section_id || fallbackRow.section_id || "",
+        class: st.className || st.class?.name || fallbackRow.className || "",
+        section: st.sectionName || st.section?.name || fallbackRow.sectionName || "",
+        photo: st.photo || fallbackRow.photo || "",
+        residentialType: resType,
+        boarding: st.boarding || {
+          enrolled: resType !== "Non-Residential",
+          residential_type: resType,
+        },
+        transport: st.transport || {},
+        note: st.note || "",
+        fees: st.fees || {},
+      },
+    ],
+    guardian: {
+      fatherName: g.fatherName || fallbackRow.guardianName || "",
+      fatherOccupation: g.fatherOccupation || "",
+      motherName: g.motherName || "",
+      motherOccupation: g.motherOccupation || "",
+      contact: g.contact || fallbackRow.guardianPhone || "",
+      motherContact: g.motherContact || "",
+      email: g.email || "",
+      localGuardianName: g.localGuardianName || "",
+      localGuardianOccupation: g.localGuardianOccupation || "",
+      localGuardianRelation: g.localGuardianRelation || "",
+      presentAddress: g.presentAddress || g.address || st.presentAddress || "",
+      permanentAddress: g.permanentAddress || g.address || st.permanentAddress || "",
+      address: g.address || "",
+    },
+  };
+};
+
 const StudentList = () => {
   const navigate = useNavigate();
   const { currentMadrasa } = useAuth();
@@ -87,6 +147,11 @@ const StudentList = () => {
   const [exporting, setExporting] = useState(false);
   const [downloadingBlankForm, setDownloadingBlankForm] = useState(false);
   const blankFormRef = useRef(null);
+
+  // Student admission form view & download modal
+  const [formModal, setFormModal] = useState(null);
+  const [downloadingStudentForm, setDownloadingStudentForm] = useState(false);
+  const studentFormRef = useRef(null);
 
   // Confirmation modal for transfer / archive / restore / delete / bulk
   const [confirmAction, setConfirmAction] = useState(null);
@@ -312,6 +377,56 @@ const StudentList = () => {
       toast.error("ভর্তি ফর্ম তৈরি করা যায়নি");
     } finally {
       setDownloadingBlankForm(false);
+    }
+  };
+
+  // Open student admission form view/download modal
+  const handleOpenStudentForm = async (student) => {
+    const sid = student.id;
+    setFormModal({ student, formData: null, loading: true });
+    try {
+      const res = await axiosInstance.get(`/v1/students/${sid}`);
+      const fullStudent = res.data?.success && res.data?.data ? res.data.data : student;
+      setFormModal({
+        student,
+        formData: buildStudentFormData(fullStudent, student),
+        loading: false,
+      });
+    } catch {
+      setFormModal({
+        student,
+        formData: buildStudentFormData(student, student),
+        loading: false,
+      });
+      toast.error("সম্পূর্ণ তথ্য লোড করা যায়নি, সংক্ষিপ্ত ফর্ম দেখানো হচ্ছে");
+    }
+  };
+
+  // Download viewed student's admission form as PDF
+  const handleDownloadStudentForm = async () => {
+    if (!studentFormRef.current || !formModal?.formData) return;
+    setDownloadingStudentForm(true);
+    try {
+      const dataUrl = await toPng(studentFormRef.current, {
+        cacheBust: true,
+        pixelRatio: 2,
+        backgroundColor: "#ffffff",
+      });
+      const pdf = new jsPDF("p", "mm", "a4");
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+      pdf.addImage(dataUrl, "PNG", 0, 0, pdfWidth, pdfHeight);
+      const fileSlug =
+        formModal.formData.students?.[0]?.student_id ||
+        formModal.student?.student_id ||
+        formModal.student?.id ||
+        "student";
+      pdf.save(`admission-form-${fileSlug}.pdf`);
+      toast.success("ভর্তি ফর্ম ডাউনলোড হয়েছে");
+    } catch {
+      toast.error("ভর্তি ফর্ম ডাউনলোড করা যায়নি");
+    } finally {
+      setDownloadingStudentForm(false);
     }
   };
 
@@ -803,6 +918,17 @@ const StudentList = () => {
                               type="button"
                               onClick={() => {
                                 setOpenMenuId(null);
+                                handleOpenStudentForm(student);
+                              }}
+                              className="w-full px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-[#f4f7f5] flex items-center gap-2.5 cursor-pointer"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-[#1C7D5A]" />
+                              ভর্তি ফর্ম
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null);
                                 navigate(`/admin/admission/create?edit=true&id=${sid}`);
                               }}
                               className="w-full px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-[#f4f7f5] flex items-center gap-2.5 cursor-pointer"
@@ -1126,6 +1252,73 @@ const StudentList = () => {
         </div>
       )}
 
+      {/* Student Admission Form View & Download Modal */}
+      {formModal && (
+        <div
+          className="fixed inset-0 z-[130] bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5"
+          onClick={() => !downloadingStudentForm && setFormModal(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[880px] max-h-[92vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+          >
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-100 bg-[#f8faf9]">
+              <div className="min-w-0">
+                <h3 className="text-base font-extrabold text-[#123628] truncate">
+                  ভর্তি ফর্ম — {formModal.student?.fullName || formModal.student?.firstName || "শিক্ষার্থী"}
+                </h3>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  আইডি: {formModal.formData?.students?.[0]?.student_id || formModal.student?.student_id || "—"}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={formModal.loading || downloadingStudentForm || !formModal.formData}
+                  onClick={handleDownloadStudentForm}
+                  className="px-4 py-2 rounded-lg bg-[#1C7D5A] hover:bg-[#166649] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-colors"
+                >
+                  {downloadingStudentForm ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  PDF ডাউনলোড
+                </button>
+                <button
+                  type="button"
+                  disabled={downloadingStudentForm}
+                  onClick={() => setFormModal(null)}
+                  aria-label="Close"
+                  className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-auto bg-slate-100 p-4 sm:p-6">
+              {formModal.loading ? (
+                <div className="min-h-[380px] flex flex-col items-center justify-center gap-3 text-slate-500">
+                  <Loader2 className="w-7 h-7 animate-spin text-[#1C7D5A]" />
+                  <p className="text-xs font-bold">ভর্তি ফর্ম লোড হচ্ছে...</p>
+                </div>
+              ) : (
+                <div className="mx-auto w-fit shadow-lg rounded-sm overflow-hidden">
+                  <AdmissionFormPdfTemplate
+                    formData={formModal.formData}
+                    madrasa={currentMadrasa}
+                    classes={classes}
+                    sections={sections}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Hidden printable blank admission form for "ভর্তি ফরম" hero button */}
       <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
         <AdmissionFormPdfTemplate
@@ -1135,6 +1328,15 @@ const StudentList = () => {
           classes={classes}
           sections={sections}
         />
+        {formModal?.formData && (
+          <AdmissionFormPdfTemplate
+            ref={studentFormRef}
+            formData={formModal.formData}
+            madrasa={currentMadrasa}
+            classes={classes}
+            sections={sections}
+          />
+        )}
       </div>
     </div>
   );

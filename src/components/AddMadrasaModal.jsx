@@ -28,7 +28,9 @@ import { formatBanglaPrice } from "../utils/planUtils";
  * come directly from `GET /api/super-admin/billing/preview`.
  */
 const createInitialFormState = (firstPlan = null) => {
-  const basePrice = firstPlan ? Number(firstPlan.priceMonthly ?? 0) : 0;
+  const basePrice = firstPlan
+    ? Number(firstPlan.effectivePriceMonthly ?? firstPlan.priceMonthly ?? 0)
+    : 0;
   return {
     name: "",
     address: "",
@@ -103,8 +105,8 @@ const AddMadrasaModal = ({ isOpen, onClose }) => {
           setFormData((prev) => {
             const basePrice =
               prev.billingCycle === "yearly"
-                ? Number(firstPlan.priceYearly ?? 0)
-                : Number(firstPlan.priceMonthly ?? 0);
+                ? Number(firstPlan.effectivePriceYearly ?? firstPlan.priceYearly ?? 0)
+                : Number(firstPlan.effectivePriceMonthly ?? firstPlan.priceMonthly ?? 0);
             return {
               ...prev,
               planId: firstPlan._id,
@@ -191,8 +193,8 @@ const AddMadrasaModal = ({ isOpen, onClose }) => {
 
       const basePrice = matchedPlan
         ? nextCycle === "yearly"
-          ? Number(matchedPlan.priceYearly ?? 0)
-          : Number(matchedPlan.priceMonthly ?? 0)
+          ? Number(matchedPlan.effectivePriceYearly ?? matchedPlan.priceYearly ?? 0)
+          : Number(matchedPlan.effectivePriceMonthly ?? matchedPlan.priceMonthly ?? 0)
         : prev.basePrice;
 
       return {
@@ -334,140 +336,129 @@ const AddMadrasaModal = ({ isOpen, onClose }) => {
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
           <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-5">
             {/* Section 1: মাদ্রাসার তথ্য */}
-            <section className="bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-slate-200/70 space-y-4">
-              <div className="flex items-center gap-2 pb-1">
-                <Building2 className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-semibold text-slate-700">মাদ্রাসার তথ্য</h3>
-              </div>
 
-              <div className="space-y-4">
-                <div>
-                  <label htmlFor="madrasa-name" className="block text-sm font-medium text-slate-700 mb-1.5">
-                    মাদ্রাসার নাম <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="madrasa-name"
-                      type="text"
-                      required
-                      className={inputBaseClass}
-                      placeholder="যেমন: জামিয়া ইসলামিয়া মাদ্রাসা"
-                      value={formData.name}
-                      onChange={(e) => handleFieldChange("name", e.target.value)}
-                    />
-                  </div>
-                </div>
 
-                <div>
-                  <label htmlFor="madrasa-address" className="block text-sm font-medium text-slate-700 mb-1.5">
-                    ঠিকানা <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="madrasa-address"
-                      type="text"
-                      required
-                      className={inputBaseClass}
-                      placeholder="যেমন: ১২৩ মাদ্রাসা রোড, ঢাকা"
-                      value={formData.address}
-                      onChange={(e) => handleFieldChange("address", e.target.value)}
-                    />
-                  </div>
+
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="madrasa-name" className="block text-sm font-medium text-slate-700 mb-1.5">
+                  মাদ্রাসার নাম <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="madrasa-name"
+                    type="text"
+                    required
+                    className={inputBaseClass}
+                    placeholder="যেমন: জামিয়া ইসলামিয়া মাদ্রাসা"
+                    value={formData.name}
+                    onChange={(e) => handleFieldChange("name", e.target.value)}
+                  />
                 </div>
               </div>
-            </section>
+
+              <div>
+                <label htmlFor="madrasa-address" className="block text-sm font-medium text-slate-700 mb-1.5">
+                  ঠিকানা <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="madrasa-address"
+                    type="text"
+                    required
+                    className={inputBaseClass}
+                    placeholder="যেমন: ১২৩ মাদ্রাসা রোড, ঢাকা"
+                    value={formData.address}
+                    onChange={(e) => handleFieldChange("address", e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
 
             {/* Section 2: মোহতামিম অ্যাকাউন্ট */}
-            <section className="bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-slate-200/70 space-y-4">
-              <div className="flex items-center gap-2 pb-1">
-                <ShieldCheck className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-semibold text-slate-700">মোহতামিম অ্যাকাউন্ট</h3>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="admin-name" className="block text-sm font-medium text-slate-700 mb-1.5">
-                    মোহ্তামিমের নাম <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="admin-name"
-                      type="text"
-                      required
-                      className={inputBaseClass}
-                      placeholder="মুহতামিম / অধ্যক্ষ"
-                      value={formData.adminName}
-                      onChange={(e) => handleFieldChange("adminName", e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="admin-phone" className="block text-sm font-medium text-slate-700 mb-1.5">
-                    মোবাইল নম্বর <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="admin-phone"
-                      type="tel"
-                      required
-                      className={inputBaseClass}
-                      placeholder="01712XXXXXX"
-                      value={formData.phone}
-                      onChange={(e) => handleFieldChange("phone", e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="admin-email" className="block text-sm font-medium text-slate-700 mb-1.5">
-                    ইমেইল ঠিকানা <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="admin-email"
-                      type="email"
-                      required
-                      className={inputBaseClass}
-                      placeholder="admin@madrasa.com"
-                      value={formData.email}
-                      onChange={(e) => handleFieldChange("email", e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="admin-password" className="block text-sm font-medium text-slate-700 mb-1.5">
-                    পাসওয়ার্ড <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="admin-password"
-                      type={showPassword ? "text" : "password"}
-                      required
-                      className={`${inputBaseClass} pr-10`}
-                      placeholder="একটি শক্তিশালী পাসওয়ার্ড দিন"
-                      value={formData.adminPassword}
-                      onChange={(e) => handleFieldChange("adminPassword", e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="admin-name" className="block text-sm font-medium text-slate-700 mb-1.5">
+                  মোহ্তামিমের নাম <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="admin-name"
+                    type="text"
+                    required
+                    className={inputBaseClass}
+                    placeholder="মুহতামিম / অধ্যক্ষ"
+                    value={formData.adminName}
+                    onChange={(e) => handleFieldChange("adminName", e.target.value)}
+                  />
                 </div>
               </div>
-            </section>
+
+              <div>
+                <label htmlFor="admin-phone" className="block text-sm font-medium text-slate-700 mb-1.5">
+                  মোবাইল নম্বর <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="admin-phone"
+                    type="tel"
+                    required
+                    className={inputBaseClass}
+                    placeholder="01712XXXXXX"
+                    value={formData.phone}
+                    onChange={(e) => handleFieldChange("phone", e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="admin-email" className="block text-sm font-medium text-slate-700 mb-1.5">
+                  ইমেইল ঠিকানা <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="admin-email"
+                    type="email"
+                    required
+                    className={inputBaseClass}
+                    placeholder="admin@madrasa.com"
+                    value={formData.email}
+                    onChange={(e) => handleFieldChange("email", e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="admin-password" className="block text-sm font-medium text-slate-700 mb-1.5">
+                  পাসওয়ার্ড <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="admin-password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    className={`${inputBaseClass} pr-10`}
+                    placeholder="একটি শক্তিশালী পাসওয়ার্ড দিন"
+                    value={formData.adminPassword}
+                    onChange={(e) => handleFieldChange("adminPassword", e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
 
             {/* Section 3: সাবস্ক্রিপশন প্ল্যান ও অ্যাড-অন */}
             <SubscriptionConfigSection

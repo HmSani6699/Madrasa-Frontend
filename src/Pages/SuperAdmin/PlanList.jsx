@@ -19,17 +19,18 @@ import {
   ListOrdered,
   X,
   GraduationCap,
-  UserCheck
+  UserCheck,
+  Tag,
+  Calendar
 } from "lucide-react";
 import adminService from "../../services/adminService";
 import toast from "react-hot-toast";
 import {
   PLAN_ICON_OPTIONS,
   getPlanIcon,
-  formatBanglaPrice,
-  getYearlyMonthlyRate,
-  formatLimitLabel,
-  isUnlimitedLimit
+  isUnlimitedLimit,
+  toBanglaDigits,
+  getPlanPricingDisplay
 } from "../../utils/planUtils";
 
 const INITIAL_FORM = {
@@ -48,12 +49,28 @@ const INITIAL_FORM = {
   order: 1
 };
 
+const INITIAL_OFFER = {
+  isActive: false,
+  title: "নতুন বছর অফার",
+  discountPercent: 30,
+  startDate: "",
+  endDate: "",
+  applyToMonthly: true,
+  applyToYearly: true,
+  isCurrentlyValid: false
+};
+
 const PlanList = () => {
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [billingCycle, setBillingCycle] = useState("monthly"); // "monthly" | "yearly"
   const [submitting, setSubmitting] = useState(false);
+
+  // Global Promotional Offer state
+  const [offerForm, setOfferForm] = useState(INITIAL_OFFER);
+  const [savingOffer, setSavingOffer] = useState(false);
+  const [showOfferPanel, setShowOfferPanel] = useState(true);
 
   // Modals state
   const [modalMode, setModalMode] = useState(null); // "add" | "edit" | null
@@ -70,11 +87,39 @@ const PlanList = () => {
       setLoading(true);
       const res = await adminService.getPlans();
       setPlans(res.data || []);
+      if (res.offer) {
+        setOfferForm({ ...INITIAL_OFFER, ...res.offer });
+      }
     } catch (err) {
       console.error("Failed to fetch plans", err);
-      toast.error("Failed to fetch subscription plans.");
+      toast.error("সাবস্ক্রিপশন প্ল্যান লোড করা যায়নি।");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveOffer = async (e) => {
+    e.preventDefault();
+    try {
+      setSavingOffer(true);
+      const res = await adminService.updatePlanOffer({
+        isActive: Boolean(offerForm.isActive),
+        title: offerForm.title?.trim() || "নতুন বছর অফার",
+        discountPercent: Number(offerForm.discountPercent) || 0,
+        startDate: offerForm.startDate || "",
+        endDate: offerForm.endDate || "",
+        applyToMonthly: Boolean(offerForm.applyToMonthly),
+        applyToYearly: Boolean(offerForm.applyToYearly),
+      });
+      if (res?.data) {
+        setOfferForm({ ...INITIAL_OFFER, ...res.data });
+      }
+      toast.success("অফার সেটিংস সেভ করা হয়েছে এবং হোম পেজে আপডেট হয়েছে!");
+      await fetchPlans();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "অফার সেটিংস সেভ করা যায়নি।");
+    } finally {
+      setSavingOffer(false);
     }
   };
 
@@ -137,16 +182,16 @@ const PlanList = () => {
 
       if (modalMode === "edit" && selectedPlan?._id) {
         await adminService.updatePlan(selectedPlan._id, payload);
-        toast.success("Subscription plan updated! Home page synced.");
+        toast.success("সাবস্ক্রিপশন প্ল্যান আপডেট হয়েছে! হোম পেজে সিঙ্ক করা হয়েছে।");
       } else {
         await adminService.createPlan(payload);
-        toast.success("Subscription plan created! Now visible on Home page.");
+        toast.success("নতুন সাবস্ক্রিপশন প্ল্যান তৈরি হয়েছে! এখন হোম পেজে দেখা যাবে।");
       }
 
       setModalMode(null);
       fetchPlans();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to save plan.");
+      toast.error(err.response?.data?.message || "প্ল্যান সেভ করা যায়নি।");
     } finally {
       setSubmitting(false);
     }
@@ -156,23 +201,23 @@ const PlanList = () => {
     const nextActive = plan.isActive === false;
     try {
       await adminService.togglePlanStatus(plan._id, nextActive);
-      toast.success(nextActive ? "Plan visible on Home page" : "Plan hidden from Home page");
+      toast.success(nextActive ? "প্ল্যানটি হোম পেজে দৃশ্যমান করা হয়েছে" : "প্ল্যানটি হোম পেজ থেকে লুকানো হয়েছে");
       setPlans((prev) =>
         prev.map((p) => (p._id === plan._id ? { ...p, isActive: nextActive } : p))
       );
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to update visibility.");
+      toast.error(err.response?.data?.message || "দৃশ্যমানতা পরিবর্তন করা যায়নি।");
     }
   };
 
   const handleDeleteSubmit = async () => {
     try {
       await adminService.deletePlan(selectedPlan._id);
-      toast.success("Subscription plan deleted successfully!");
+      toast.success("সাবস্ক্রিপশন প্ল্যান সফলভাবে মুছে ফেলা হয়েছে!");
       setIsDeleteOpen(false);
       fetchPlans();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to delete plan.");
+      toast.error(err.response?.data?.message || "প্ল্যানটি মুছে ফেলা যায়নি।");
     }
   };
 
@@ -188,7 +233,7 @@ const PlanList = () => {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <Layers className="w-6 h-6 text-[#1C7D5A]" /> SaaS Subscription Plans
+            <Layers className="w-6 h-6 text-[#1C7D5A]" /> সাবস্ক্রিপশন প্ল্যানসমূহ
           </h1>
 
         </div>
@@ -200,8 +245,8 @@ const PlanList = () => {
               type="button"
               onClick={() => setBillingCycle("monthly")}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 cursor-pointer ${billingCycle === "monthly"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
                 }`}
             >
               মাসিক
@@ -210,8 +255,8 @@ const PlanList = () => {
               type="button"
               onClick={() => setBillingCycle("yearly")}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 cursor-pointer ${billingCycle === "yearly"
-                  ? "bg-white text-[#1C7D5A] shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-[#1C7D5A] shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
                 }`}
             >
               <span>বার্ষিক</span>
@@ -221,32 +266,172 @@ const PlanList = () => {
             </button>
           </div>
 
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search plans..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-white outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 w-full sm:w-56 text-sm shadow-2xs"
-            />
-          </div>
+
+
+          <button
+            type="button"
+            onClick={() => setShowOfferPanel((prev) => !prev)}
+            className={`px-4 py-2.5 rounded-[8px] font-semibold text-sm flex items-center gap-2 border transition-all cursor-pointer ${offerForm.isCurrentlyValid
+              ? "bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100"
+              : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+              }`}
+          >
+            <Tag className="w-4 h-4 text-[#d97706]" />
+            <span>
+              {offerForm.isCurrentlyValid
+                ? `${offerForm.title} (-${toBanglaDigits(offerForm.discountPercent)}%)`
+                : "অফার / ডিসকাউন্ট সেটিংস"}
+            </span>
+          </button>
 
           <button
             onClick={handleOpenAdd}
-            className="bg-[#1C7D5A] hover:bg-[#156346] text-white px-5 py-2.5 rounded-xl font-semibold text-sm shadow-md shadow-emerald-800/20 flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
+            className="bg-[#1C7D5A] hover:bg-[#156346] text-white px-5 py-2.5 rounded-[8px] font-semibold text-sm shadow-md shadow-emerald-800/20 flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Add Dynamic Plan
+            নতুন প্ল্যান যোগ করুন
           </button>
         </div>
       </div>
+
+      {/* Global Promotional Campaign Offer Panel */}
+      {showOfferPanel && (
+        <form
+          onSubmit={handleSaveOffer}
+          className="bg-white rounded-2xl border border-amber-200/80 shadow-xs p-5 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <div className="w-9 h-9 rounded-xl bg-amber-50 text-[#d97706] flex items-center justify-center">
+                <Tag className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  বিশেষ অফার ও ডিসকাউন্ট ক্যাম্পেইন
+                </h2>
+                <p className="text-xs text-slate-500">
+                  মূল দাম অপরিবর্তিত রেখে নির্দিষ্ট সময়ের জন্য সব প্যাকেজে ফ্ল্যাট ডিসকাউন্ট চালু করুন।
+                </p>
+              </div>
+            </div>
+
+            <label className="inline-flex items-center gap-2 cursor-pointer bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={offerForm.isActive}
+                onChange={(e) =>
+                  setOfferForm({ ...offerForm, isActive: e.target.checked })
+                }
+                className="w-4 h-4 accent-[#1C7D5A] rounded cursor-pointer"
+              />
+              <span>{offerForm.isActive ? "অফার চালু আছে" : "অফার বন্ধ আছে"}</span>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                অফারের শিরোনাম
+              </label>
+              <input
+                type="text"
+                placeholder="যেমন: নতুন বছর অফার"
+                value={offerForm.title}
+                onChange={(e) =>
+                  setOfferForm({ ...offerForm, title: e.target.value })
+                }
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm outline-none focus:border-[#1C7D5A]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                ডিসকাউন্ট (%)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={90}
+                placeholder="30"
+                value={offerForm.discountPercent}
+                onChange={(e) =>
+                  setOfferForm({ ...offerForm, discountPercent: e.target.value })
+                }
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm outline-none focus:border-[#1C7D5A]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-slate-400" /> শুরুর তারিখ (ঐচ্ছিক)
+              </label>
+              <input
+                type="date"
+                value={offerForm.startDate}
+                onChange={(e) =>
+                  setOfferForm({ ...offerForm, startDate: e.target.value })
+                }
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm outline-none focus:border-[#1C7D5A]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-slate-400" /> শেষ তারিখ (অটো বন্ধ হবে)
+              </label>
+              <input
+                type="date"
+                value={offerForm.endDate}
+                onChange={(e) =>
+                  setOfferForm({ ...offerForm, endDate: e.target.value })
+                }
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm outline-none focus:border-[#1C7D5A]"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-medium text-slate-700">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={offerForm.applyToMonthly}
+                  onChange={(e) =>
+                    setOfferForm({ ...offerForm, applyToMonthly: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-[#1C7D5A] rounded cursor-pointer"
+                />
+                <span>মাসিক প্যাকেজে প্রযোজ্য</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={offerForm.applyToYearly}
+                  onChange={(e) =>
+                    setOfferForm({ ...offerForm, applyToYearly: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-[#1C7D5A] rounded cursor-pointer"
+                />
+                <span>বার্ষিক প্যাকেজে প্রযোজ্য</span>
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingOffer}
+              className="bg-[#1C7D5A] hover:bg-[#156346] disabled:opacity-60 text-white px-5 py-2 rounded-xl font-semibold text-xs sm:text-sm shadow-sm transition-all cursor-pointer"
+            >
+              {savingOffer ? "সেভ হচ্ছে..." : "অফার সেভ করুন"}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Plan Grid (Matching Home Page Package.jsx design) */}
       {loading ? (
         <div className="flex flex-col items-center justify-center p-20 space-y-4">
           <Loader2 className="w-10 h-10 text-[#1C7D5A] animate-spin" />
-          <p className="text-slate-500 text-sm">Fetching subscriptions data...</p>
+          <p className="text-slate-500 text-sm">সাবস্ক্রিপশন তথ্য লোড হচ্ছে...</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 lg:gap-8 items-stretch pt-4">
@@ -254,20 +439,14 @@ const PlanList = () => {
             const IconComponent = getPlanIcon(plan.icon, index);
             const isPopular = Boolean(plan.isPopular);
             const isActive = plan.isActive !== false;
-            const monthlyFormatted = formatBanglaPrice(plan.priceMonthly);
-            const yearlyMonthlyRate = getYearlyMonthlyRate(plan.priceYearly);
-            const currentPrice =
-              billingCycle === "yearly"
-                ? formatBanglaPrice(yearlyMonthlyRate)
-                : monthlyFormatted;
-            const yearlyBilled = `${formatBanglaPrice(plan.priceYearly, true)}/বছর`;
+            const pricing = getPlanPricingDisplay(plan, billingCycle);
 
             return (
               <div
                 key={plan._id}
                 className={`relative bg-white rounded-2xl p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 ${isPopular
-                    ? "border-2 border-[#1C7D5A] shadow-[0_12px_36px_-6px_rgba(28,125,90,0.12)]"
-                    : "border border-slate-200/80 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.03)] hover:shadow-xl hover:border-slate-300"
+                  ? "border-2 border-[#1C7D5A] shadow-[0_12px_36px_-6px_rgba(28,125,90,0.12)]"
+                  : "border border-slate-200/80 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.03)] hover:shadow-xl hover:border-slate-300"
                   } ${!isActive ? "opacity-65" : ""}`}
               >
                 {/* Popular badge (same as Home Page) */}
@@ -287,27 +466,37 @@ const PlanList = () => {
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <span className="bg-slate-100 text-slate-600 text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1">
                         <Users className="w-3 h-3 text-[#1C7D5A]" />
-                        {formatLimitLabel(plan.studentLimit)} S
+                        {isUnlimitedLimit(plan.studentLimit)
+                          ? "আনলিমিটেড ছাত্র"
+                          : `${toBanglaDigits(plan.studentLimit ?? 0)} ছাত্র`}
                       </span>
                       <span className="bg-slate-100 text-slate-600 text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1">
                         <GraduationCap className="w-3 h-3 text-[#1C7D5A]" />
-                        {formatLimitLabel(plan.teacherLimit ?? 10)} T
+                        {isUnlimitedLimit(plan.teacherLimit ?? 10)
+                          ? "আনলিমিটেড শিক্ষক"
+                          : `${toBanglaDigits(plan.teacherLimit ?? 10)} শিক্ষক`}
                       </span>
                       <span className="bg-slate-100 text-slate-600 text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1">
                         <UserCheck className="w-3 h-3 text-[#1C7D5A]" />
-                        {formatLimitLabel(plan.staffLimit ?? 5)} St
+                        {isUnlimitedLimit(plan.staffLimit ?? 5)
+                          ? "আনলিমিটেড স্টাফ"
+                          : `${toBanglaDigits(plan.staffLimit ?? 5)} স্টাফ`}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleToggleActive(plan)}
-                        title={isActive ? "Visible on Home Page (click to hide)" : "Hidden from Home Page (click to show)"}
+                        title={
+                          isActive
+                            ? "হোম পেজে দৃশ্যমান (লুকাতে ক্লিক করুন)"
+                            : "হোম পেজ থেকে লুকানো (দেখাতে ক্লিক করুন)"
+                        }
                         className={`text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 transition-colors cursor-pointer ${isActive
-                            ? "bg-emerald-50 text-[#1C7D5A] hover:bg-emerald-100"
-                            : "bg-slate-200 text-slate-600 hover:bg-slate-300"
+                          ? "bg-emerald-50 text-[#1C7D5A] hover:bg-emerald-100"
+                          : "bg-slate-200 text-slate-600 hover:bg-slate-300"
                           }`}
                       >
                         {isActive ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                        {isActive ? "Live" : "Hidden"}
+                        {isActive ? "দৃশ্যমান" : "লুকানো"}
                       </button>
                     </div>
                   </div>
@@ -319,34 +508,49 @@ const PlanList = () => {
 
                   {/* Subtitle / Description */}
                   <p className="text-slate-500 text-xs sm:text-sm font-normal mb-5 min-h-[20px]">
-                    {plan.description || "No description provided."}
+                    {plan.description || "কোনো বিবরণ দেওয়া হয়নি।"}
                   </p>
 
                   {/* Price Section (same layout as Home Page) */}
-                  <div className="mb-2 flex items-baseline gap-1 flex-wrap">
-                    <span className="text-3xl sm:text-4xl font-black text-[#1C7D5A] tracking-tight">
-                      {currentPrice}
-                    </span>
-                    <span className="text-xs sm:text-sm text-slate-500 font-normal">
-                      /মাস
-                    </span>
-                    {billingCycle === "yearly" && (
-                      <span className="ml-2 text-[11px] text-emerald-700 bg-emerald-50 font-medium px-2 py-0.5 rounded-md">
-                        বিল্ড {yearlyBilled}
-                      </span>
+                  <div className="mb-2">
+                    {pricing.hasDiscount && (
+                      <div className="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1.5">
+                        <Tag className="w-3 h-3 text-[#d97706]" />
+                        <span>
+                          {pricing.offerTitle} (-{toBanglaDigits(pricing.discountPercent)}%)
+                        </span>
+                      </div>
                     )}
+                    <div className="flex items-baseline gap-1.5 flex-wrap">
+                      {pricing.hasDiscount && (
+                        <span className="text-lg font-bold text-slate-400 line-through">
+                          {pricing.originalPerMonthFormatted}
+                        </span>
+                      )}
+                      <span className="text-3xl sm:text-4xl font-black text-[#1C7D5A] tracking-tight">
+                        {pricing.effectivePerMonthFormatted}
+                      </span>
+                      <span className="text-xs sm:text-sm text-slate-500 font-normal">
+                        /মাস
+                      </span>
+                      {billingCycle === "yearly" && (
+                        <span className="ml-1 text-[11px] text-emerald-700 bg-emerald-50 font-medium px-2 py-0.5 rounded-md">
+                          বিল্ড {pricing.yearlyBilledEffective}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Admin quick rate reference */}
                   <p className="text-[11px] text-slate-400 mb-5">
-                    Monthly: {plan.priceMonthly} TK • Yearly: {plan.priceYearly} TK • Order: #{plan.order ?? 0}
+                    মূল মাসিক: ৳{toBanglaDigits(plan.priceMonthly)} • মূল বার্ষিক: ৳{toBanglaDigits(plan.priceYearly)} • ক্রম: #{toBanglaDigits(plan.order ?? 0)}
                   </p>
 
                   {/* Home CTA Preview Button */}
                   <div
                     className={`w-full py-2.5 sm:py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 mb-7 select-none ${isPopular
-                        ? "bg-[#1C7D5A] text-white shadow-md shadow-emerald-800/20"
-                        : "bg-[#f8faf9] text-slate-800 border border-slate-200/90"
+                      ? "bg-[#1C7D5A] text-white shadow-md shadow-emerald-800/20"
+                      : "bg-[#f8faf9] text-slate-800 border border-slate-200/90"
                       }`}
                   >
                     <span>সাবস্ক্রিপশন কিনুন</span>
@@ -365,7 +569,7 @@ const PlanList = () => {
                         </div>
                       ))
                     ) : (
-                      <p className="text-xs text-slate-400 italic">No specific features configured.</p>
+                      <p className="text-xs text-slate-400 italic">কোনো বিশেষ ফিচার যোগ করা হয়নি।</p>
                     )}
                   </div>
                 </div>
@@ -377,13 +581,13 @@ const PlanList = () => {
                     onClick={() => handleOpenEdit(plan)}
                     className="flex-1 py-2 px-3 border border-slate-200 text-slate-700 hover:border-[#1C7D5A] hover:text-[#1C7D5A] rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <Edit className="w-3.5 h-3.5" /> Edit Plan
+                    <Edit className="w-3.5 h-3.5" /> এডিট করুন
                   </button>
                   <button
                     type="button"
                     onClick={() => handleOpenDelete(plan)}
                     className="py-2 px-3 border border-red-100 text-red-500 hover:bg-red-50 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                    title="Delete Plan"
+                    title="প্ল্যান মুছুন"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -394,7 +598,7 @@ const PlanList = () => {
 
           {filteredPlans.length === 0 && (
             <div className="col-span-full bg-white border border-slate-200 rounded-2xl p-10 text-center text-slate-500">
-              No subscription plans matching your filter.
+              আপনার অনুসন্ধানের সাথে মিলে এমন কোনো প্ল্যান পাওয়া যায়নি।
             </div>
           )}
         </div>
@@ -411,8 +615,8 @@ const PlanList = () => {
                   <Award className="w-5 h-5 text-[#1C7D5A]" />
                   <h2 className="text-xl font-bold text-slate-900">
                     {modalMode === "edit"
-                      ? `Edit Plan: ${selectedPlan?.name}`
-                      : "Add Subscription Plan"}
+                      ? `প্ল্যান এডিট: ${selectedPlan?.name}`
+                      : "নতুন সাবস্ক্রিপশন প্ল্যান"}
                   </h2>
                 </div>
                 <button
@@ -425,46 +629,31 @@ const PlanList = () => {
               </div>
 
               <form onSubmit={handleFormSubmit} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <label className="block text-sm font-medium text-slate-700 mb-1">
-                      Plan Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. বেসিক / স্ট্যান্ডার্ড"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1 flex items-center gap-1">
-                      <ListOrdered className="w-3.5 h-3.5 text-[#1C7D5A]" /> Order
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      placeholder="1"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
-                      value={formData.order}
-                      onChange={(e) => setFormData({ ...formData, order: e.target.value })}
-                    />
-                  </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    প্ল্যানের নাম
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="যেমন: বেসিক / স্ট্যান্ডার্ড"
+                    className="w-full px-3.5 py-2 rounded-[8px] border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1 flex items-center gap-1">
-                      <DollarSign className="w-3.5 h-3.5 text-[#1C7D5A]" /> Monthly Price (BDT)
+                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                      মাসিক মূল্য (টাকা)
                     </label>
                     <input
                       type="number"
                       required
                       min={0}
                       placeholder="950"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
+                      className="w-full px-3.5 py-2 rounded-[8px] border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
                       value={formData.priceMonthly}
                       onChange={(e) =>
                         setFormData({ ...formData, priceMonthly: e.target.value })
@@ -472,102 +661,83 @@ const PlanList = () => {
                     />
                   </div>
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-sm font-medium text-slate-700 flex items-center gap-1">
-                        <DollarSign className="w-3.5 h-3.5 text-emerald-600" /> Yearly Price (BDT)
-                      </label>
-                      {Number(formData.priceMonthly) > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFormData({
-                              ...formData,
-                              priceYearly: String(Math.round(Number(formData.priceMonthly) * 12 * 0.83))
-                            })
-                          }
-                          className="text-[11px] font-semibold text-[#1C7D5A] hover:underline cursor-pointer"
-                        >
-                          -17% Auto Fill
-                        </button>
-                      )}
-                    </div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                      বার্ষিক মূল্য (টাকা)
+                    </label>
                     <input
                       type="number"
                       required
                       min={0}
                       placeholder="9462"
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
+                      className="w-full px-3.5 py-2 rounded-[8px] border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
                       value={formData.priceYearly}
                       onChange={(e) =>
                         setFormData({ ...formData, priceYearly: e.target.value })
                       }
                     />
-                    {Number(formData.priceYearly) > 0 && (
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        Monthly rate on toggle: {formatBanglaPrice(getYearlyMonthlyRate(formData.priceYearly))}/মাস
-                      </p>
-                    )}
+                  </div>
+
+                  <div className="col-span-2 grid grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        ছাত্র সীমা
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={-1}
+                        placeholder="100"
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
+                        value={formData.studentLimit}
+                        onChange={(e) =>
+                          setFormData({ ...formData, studentLimit: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        শিক্ষক সীমা
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={-1}
+                        placeholder="10"
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
+                        value={formData.teacherLimit}
+                        onChange={(e) =>
+                          setFormData({ ...formData, teacherLimit: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        স্টাফ সীমা
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={-1}
+                        placeholder="5"
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
+                        value={formData.staffLimit}
+                        onChange={(e) =>
+                          setFormData({ ...formData, staffLimit: e.target.value })
+                        }
+                      />
+                    </div>
                   </div>
                 </div>
 
-                {/* Capacity Quotas (Students / Teachers / Staff) */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {[
-                    { key: "studentLimit", label: "Student Limit", Icon: Users, placeholder: "150" },
-                    { key: "teacherLimit", label: "Teacher Limit", Icon: GraduationCap, placeholder: "10" },
-                    { key: "staffLimit", label: "Staff Limit", Icon: UserCheck, placeholder: "5" }
-                  ].map(({ key, label, Icon, placeholder }) => {
-                    const isUnl = isUnlimitedLimit(formData[key]);
-                    return (
-                      <div key={key} className="bg-slate-50/70 p-2.5 rounded-xl border border-slate-200/80 space-y-1.5">
-                        <div className="flex items-center justify-between gap-1">
-                          <label className="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                            <Icon className="w-3.5 h-3.5 text-[#1C7D5A]" /> {label}
-                          </label>
-                          <label className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#1C7D5A] cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={isUnl}
-                              onChange={(e) =>
-                                setFormData({
-                                  ...formData,
-                                  [key]: e.target.checked ? -1 : placeholder
-                                })
-                              }
-                              className="w-3 h-3 accent-[#1C7D5A] cursor-pointer"
-                            />
-                            Unl.
-                          </label>
-                        </div>
-                        <input
-                          type="number"
-                          required
-                          min={-1}
-                          disabled={isUnl}
-                          placeholder={placeholder}
-                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm disabled:bg-slate-100 disabled:text-slate-400"
-                          value={isUnl ? "" : formData[key]}
-                          onChange={(e) =>
-                            setFormData({ ...formData, [key]: e.target.value })
-                          }
-                        />
-                        {isUnl && (
-                          <p className="text-[10px] font-semibold text-[#1C7D5A]">Unlimited (-1)</p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1 flex items-center gap-1">
-                    <AlignLeft className="w-3.5 h-3.5 text-[#1C7D5A]" /> Subtitle / Description
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    সংক্ষিপ্ত বিবরণ (সাবটাইটেল)
                   </label>
                   <input
                     type="text"
                     required
                     placeholder="ছোট প্রতিষ্ঠানের জন্য"
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
+                    className="w-full px-3.5 py-2 rounded-[8px] border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-sm"
                     value={formData.description}
                     onChange={(e) =>
                       setFormData({ ...formData, description: e.target.value })
@@ -578,7 +748,7 @@ const PlanList = () => {
                 {/* Icon selector */}
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    Card Icon
+                    কার্ড আইকন
                   </label>
                   <div className="grid grid-cols-7 gap-2">
                     {PLAN_ICON_OPTIONS.map(({ value, label, Icon }) => {
@@ -590,8 +760,8 @@ const PlanList = () => {
                           onClick={() => setFormData({ ...formData, icon: value })}
                           title={label}
                           className={`p-2.5 rounded-xl flex items-center justify-center transition-all cursor-pointer border ${active
-                              ? "bg-[#fdf8ec] border-[#d97706] text-[#d97706] shadow-2xs"
-                              : "bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100"
+                            ? "bg-[#fdf8ec] border-[#d97706] text-[#d97706] shadow-2xs"
+                            : "bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100"
                             }`}
                         >
                           <Icon className="w-4 h-4" />
@@ -602,7 +772,7 @@ const PlanList = () => {
                 </div>
 
                 {/* Popular & Visibility toggles */}
-                <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 space-y-3">
+                <div className="bg-slate-50 rounded-[8px] p-3.5 border border-slate-200/80 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
                       <input
@@ -614,7 +784,7 @@ const PlanList = () => {
                         className="w-4 h-4 accent-[#1C7D5A] rounded cursor-pointer"
                       />
                       <Sparkles className="w-4 h-4 text-[#d97706]" />
-                      <span>Highlight as Popular</span>
+                      <span>জনপ্রিয় হিসেবে হাইলাইট করুন</span>
                     </label>
 
                     <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
@@ -626,14 +796,14 @@ const PlanList = () => {
                         }
                         className="w-4 h-4 accent-[#1C7D5A] rounded cursor-pointer"
                       />
-                      <span>Show on Home Page</span>
+                      <span>হোম পেজে দেখান</span>
                     </label>
                   </div>
 
                   {formData.isPopular && (
                     <div>
                       <label className="block text-xs font-medium text-slate-600 mb-1">
-                        Popular Badge Text
+                        জনপ্রিয় ব্যাজের লেখা
                       </label>
                       <input
                         type="text"
@@ -650,12 +820,12 @@ const PlanList = () => {
 
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Features List (One feature per line)
+                    ফিচার তালিকা (প্রতি লাইনে একটি করে ফিচার)
                   </label>
                   <textarea
                     rows={4}
                     placeholder={"১০০ ছাত্র\n৫ ইউজার\nবেসিক রিপোর্ট\nইমেইল সাপোর্ট"}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-xs"
+                    className="w-full px-3.5 py-2 rounded-[8px] border border-slate-200 outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/20 transition-all text-xs"
                     value={formData.featuresText}
                     onChange={(e) =>
                       setFormData({ ...formData, featuresText: e.target.value })
@@ -663,24 +833,24 @@ const PlanList = () => {
                   ></textarea>
                 </div>
 
-                <div className="pt-3 flex gap-3 border-t border-slate-100">
+                <div className="pt-3 flex gap-3 ">
                   <button
                     type="button"
                     onClick={() => setModalMode(null)}
-                    className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium text-sm transition-colors cursor-pointer"
+                    className="flex-1 px-4 py-2.5 rounded-[8px] border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium text-sm transition-colors cursor-pointer"
                   >
-                    Cancel
+                    বাতিল করুন
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex-1 bg-[#1C7D5A] hover:bg-[#156346] disabled:opacity-60 text-white py-2.5 rounded-xl font-semibold text-sm shadow-md shadow-emerald-800/20 transition-all active:scale-95 cursor-pointer"
+                    className="flex-1 bg-[#1C7D5A] hover:bg-[#156346] disabled:opacity-60 text-white py-2.5 rounded-[8px] font-semibold text-sm shadow-md shadow-emerald-800/20 transition-all active:scale-95 cursor-pointer"
                   >
                     {submitting
-                      ? "Saving..."
+                      ? "সেভ হচ্ছে..."
                       : modalMode === "edit"
-                        ? "Save Changes"
-                        : "Save Plan"}
+                        ? "পরিবর্তন সেভ করুন"
+                        : "প্ল্যান সেভ করুন"}
                   </button>
                 </div>
               </form>
@@ -700,11 +870,11 @@ const PlanList = () => {
               </div>
 
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Delete Subscription Plan</h3>
+                <h3 className="text-lg font-bold text-slate-900">সাবস্ক্রিপশন প্ল্যান মুছুন</h3>
                 <p className="text-slate-500 text-sm mt-1">
-                  Are you sure you want to delete plan{" "}
-                  <span className="font-semibold text-slate-800">"{selectedPlan?.name}"</span>?
-                  This action is irreversible.
+                  আপনি কি নিশ্চিতভাবে{" "}
+                  <span className="font-semibold text-slate-800">"{selectedPlan?.name}"</span>{" "}
+                  প্ল্যানটি মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা যাবে না।
                 </p>
               </div>
 
@@ -713,13 +883,13 @@ const PlanList = () => {
                   onClick={() => setIsDeleteOpen(false)}
                   className="flex-1 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium text-sm transition-colors cursor-pointer"
                 >
-                  Cancel
+                  বাতিল করুন
                 </button>
                 <button
                   onClick={handleDeleteSubmit}
                   className="flex-1 bg-red-500 hover:bg-red-600 text-white py-2 rounded-xl font-medium text-sm shadow-lg shadow-red-500/20 transition-all active:scale-95 cursor-pointer"
                 >
-                  Yes, Delete
+                  হ্যাঁ, মুছে ফেলুন
                 </button>
               </div>
             </div>

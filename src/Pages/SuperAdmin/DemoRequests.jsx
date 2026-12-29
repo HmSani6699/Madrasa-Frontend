@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
 import {
   Search,
   Filter,
@@ -19,8 +18,7 @@ import {
   RefreshCw,
   Eye,
   X,
-  FileText,
-  Video
+  FileText
 } from "lucide-react";
 import adminService from "../../services/adminService";
 import { toast } from "react-hot-toast";
@@ -159,9 +157,9 @@ const DemoRequests = () => {
   return (
     <div className="space-y-6 font-bangla animate-fade-in pb-12">
       {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold text-gray-900 flex flex-wrap items-center gap-2">
             <span>ফ্রি ডেমো আবেদনসমূহ</span>
             <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2.5 py-0.5 rounded-full">
               {requests.length} টি আবেদন
@@ -172,19 +170,17 @@ const DemoRequests = () => {
           </p>
         </div>
 
-
-
-        {/* Controls: Search, Status Filter & Refresh */}
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Controls: Search & Status Filter */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full lg:w-auto shrink-0">
           {/* Search Form */}
-          <form onSubmit={handleSearchSubmit} className="relative min-w-[240px] sm:w-64 md:w-72">
+          <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-64 xl:w-72">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
             <input
               type="text"
               placeholder="মাদ্রাসা, নাম বা ফোন..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-9 py-2 rounded-[8px] border border-gray-200 bg-white text-sm text-gray-800 placeholder-gray-400 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20  hover:border-gray-300 transition-all"
+              className="w-full h-10 pl-9 pr-9 rounded-[8px] border border-gray-200 bg-white text-sm text-gray-800 placeholder-gray-400 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 hover:border-gray-300 transition-all"
             />
             {searchTerm && (
               <button
@@ -202,12 +198,12 @@ const DemoRequests = () => {
           </form>
 
           {/* Status Filter */}
-          <div className="relative">
+          <div className="relative w-full sm:w-52">
             <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full sm:w-auto appearance-none pl-9 pr-9 py-2 rounded-[8px] border border-gray-200 bg-white text-sm font-medium text-gray-700 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20  cursor-pointer hover:border-gray-300 transition-all"
+              className="w-full h-10 appearance-none pl-9 pr-9 rounded-[8px] border border-gray-200 bg-white text-sm font-medium text-gray-700 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 cursor-pointer hover:border-gray-300 transition-all"
             >
               <option value="all">সবগুলো স্ট্যাটাস</option>
               <option value="pending">অপেক্ষমাণ</option>
@@ -217,27 +213,6 @@ const DemoRequests = () => {
             </select>
             <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
           </div>
-
-          {/* Refresh Button */}
-          <button
-            type="button"
-            onClick={() => fetchRequests()}
-            className="inline-flex items-center justify-center gap-2 bg-[#123628] border border-gray-200 hover:bg-emerald-600 hover:border-gray-300 text-gray-300 px-4 py-2 rounded-[8px] text-sm font-semibold transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
-            title="রিফ্রেশ করুন"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-emerald-600" : "text-gray-300"}`} />
-            <span>রিফ্রেশ</span>
-          </button>
-
-          {/* Video Settings Shortcut */}
-          <Link
-            to="/super-admin/demo-video"
-            className="inline-flex items-center justify-center gap-2 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-[#1C7D5A] px-3.5 py-2 rounded-[8px] text-sm font-semibold transition-all shadow-xs shrink-0 active:scale-95"
-            title="ডেমো ভিডিও সেটিংস পরিবর্তন করুন"
-          >
-            <Video className="w-4 h-4 text-[#1C7D5A]" />
-            <span>ভিডিও সেটিংস</span>
-          </Link>
         </div>
       </div>
 
@@ -285,17 +260,21 @@ const DemoRequests = () => {
                         <div className="font-bold text-gray-900 group-hover:text-emerald-700 transition-colors">
                           {item.madrasaName}
                         </div>
-                        <div className="text-xs text-gray-500 flex items-center gap-1.5 mt-0.5">
-                          <span className="inline-block px-2 py-0.5 bg-gray-100 rounded text-[11px] font-medium text-gray-600">
-                            {item.madrasaType}
-                          </span>
-                        </div>
+                        {item.madrasaType && (
+                          <div className="text-xs text-gray-500 flex items-center gap-1.5 mt-0.5">
+                            <span className="inline-block px-2 py-0.5 bg-gray-100 rounded text-[11px] font-medium text-gray-600">
+                              {item.madrasaType}
+                            </span>
+                          </div>
+                        )}
                       </td>
 
                       {/* Applicant info */}
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-gray-800">{item.applicantName}</div>
-                        <div className="text-xs text-gray-500">{item.designation}</div>
+                        {item.designation && (
+                          <div className="text-xs text-gray-500">{item.designation}</div>
+                        )}
                       </td>
 
                       {/* WhatsApp contact */}
@@ -309,7 +288,7 @@ const DemoRequests = () => {
                             title="সরাসরি হোয়াটসঅ্যাপে চ্যাট করুন"
                           >
                             <MessageCircle className="w-3.5 h-3.5 fill-white" />
-                            <span>{item.whatsapp}</span>
+                            <span>{item.whatsapp || item.phone}</span>
                           </a>
                         </div>
                       </td>
@@ -318,9 +297,12 @@ const DemoRequests = () => {
                       <td className="py-3.5 px-4">
                         <div className="text-xs font-semibold text-gray-700 flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                          <span>{item.district}</span>
+                          <span>
+                            {item.district || "-"}
+                            {item.address ? `, ${item.address}` : ""}
+                          </span>
                         </div>
-                        <div className="text-xs text-gray-500 mt-0.5">{item.studentCount}</div>
+                        <div className="text-xs text-gray-500 mt-0.5">{item.studentCount || "-"}</div>
                       </td>
 
                       {/* Status */}
@@ -433,24 +415,26 @@ const DemoRequests = () => {
                 <div>
                   <span className="text-gray-400 block text-xs">আবেদনকারী:</span>
                   <span className="font-semibold text-gray-800">
-                    {selectedRequest.applicantName} ({selectedRequest.designation})
+                    {selectedRequest.applicantName}
+                    {selectedRequest.designation ? ` (${selectedRequest.designation})` : ""}
                   </span>
                 </div>
                 <div>
                   <span className="text-gray-400 block text-xs">মাদ্রাসার ধরন:</span>
-                  <span className="font-semibold text-gray-800">{selectedRequest.madrasaType}</span>
+                  <span className="font-semibold text-gray-800">{selectedRequest.madrasaType || "-"}</span>
                 </div>
                 <div>
                   <span className="text-gray-400 block text-xs">ছাত্র-ছাত্রী সংখ্যা:</span>
-                  <span className="font-semibold text-gray-800">{selectedRequest.studentCount}</span>
+                  <span className="font-semibold text-gray-800">{selectedRequest.studentCount || "-"}</span>
                 </div>
                 <div>
-                  <span className="text-gray-400 block text-xs">জেলা ও ঠিকানা:</span>
+                  <span className="text-gray-400 block text-xs">জেলা ও থানা/ঠিকানা:</span>
                   <span className="font-semibold text-gray-800">
-                    {selectedRequest.district} {selectedRequest.address ? `, ${selectedRequest.address}` : ""}
+                    {selectedRequest.district || "-"}
+                    {selectedRequest.address ? `, ${selectedRequest.address}` : ""}
                   </span>
                 </div>
-                {selectedRequest.phone && (
+                {selectedRequest.phone && selectedRequest.phone !== selectedRequest.whatsapp && (
                   <div>
                     <span className="text-gray-400 block text-xs">বিকল্প ফোন:</span>
                     <span className="font-mono font-medium text-gray-800">{selectedRequest.phone}</span>
@@ -463,6 +447,23 @@ const DemoRequests = () => {
                   </span>
                 </div>
               </div>
+
+              {/* Interested Features */}
+              {Array.isArray(selectedRequest.interestedFeatures) && selectedRequest.interestedFeatures.length > 0 && (
+                <div className="p-3 bg-emerald-50/50 border border-emerald-100 rounded-xl text-xs">
+                  <span className="font-bold text-emerald-900 block mb-1.5">আগ্রহী ফিচারসমূহ:</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedRequest.interestedFeatures.map((feat, idx) => (
+                      <span
+                        key={idx}
+                        className="px-2 py-0.5 bg-white border border-emerald-200 text-emerald-800 rounded-md font-medium"
+                      >
+                        {feat}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* User Note */}
               {selectedRequest.notes && (

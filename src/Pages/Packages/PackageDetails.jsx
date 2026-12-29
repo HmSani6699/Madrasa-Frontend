@@ -19,10 +19,10 @@ import SubscriptionModal from "../../components/SubscriptionModal";
 import planService from "../../services/planService";
 import {
   getPlanIcon,
-  formatBanglaPrice,
-  getYearlyMonthlyRate,
   toBanglaDigits,
   orderPlansWithPopularMiddle,
+  getPlanPricingDisplay,
+  formatBanglaDateLabel,
 } from "../../utils/planUtils";
 
 // Official Support WhatsApp
@@ -356,6 +356,7 @@ const getComparisonCellValue = (item, pkg, allPlans) => {
 
 const PackageDetails = () => {
   const [plans, setPlans] = useState([]);
+  const [activeOffer, setActiveOffer] = useState(null);
   const [loading, setLoading] = useState(true);
   const [billingCycle, setBillingCycle] = useState("monthly"); // "monthly" | "yearly"
   const [expandedFaq, setExpandedFaq] = useState(0);
@@ -369,6 +370,7 @@ const PackageDetails = () => {
         const res = await planService.getPublicPlans();
         if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
           setPlans(orderPlansWithPopularMiddle(res.data));
+          setActiveOffer(res.offer?.isCurrentlyValid ? res.offer : null);
         } else {
           setPlans(orderPlansWithPopularMiddle(FALLBACK_PACKAGES));
         }
@@ -384,16 +386,13 @@ const PackageDetails = () => {
   }, []);
 
   const handleOpenSubscription = (pkg) => {
-    const monthlyFormatted = formatBanglaPrice(pkg.priceMonthly);
-    const yearlyTotal = pkg.priceYearly ?? pkg.yearlyPrice ?? 0;
-    const yearlyPerMonthFormatted = formatBanglaPrice(
-      getYearlyMonthlyRate(yearlyTotal)
-    );
+    const monthlyPricing = getPlanPricingDisplay(pkg, "monthly");
+    const yearlyPricing = getPlanPricingDisplay(pkg, "yearly");
 
     setSelectedPlan({
       name: pkg.name,
-      priceMonthly: `${monthlyFormatted} /মাস`,
-      priceYearly: `${yearlyPerMonthFormatted} /মাস`,
+      priceMonthly: `${monthlyPricing.effectivePerMonthFormatted} /মাস`,
+      priceYearly: `${yearlyPricing.effectivePerMonthFormatted} /মাস`,
       features: Array.isArray(pkg.features) ? pkg.features : [],
     });
     setIsModalOpen(true);
@@ -454,9 +453,23 @@ const PackageDetails = () => {
           </h1>
 
           {/* Subtitle */}
-          <p className="text-slate-600 text-sm sm:text-base lg:text-lg max-w-2xl mx-auto font-normal leading-relaxed mb-8">
+          <p className="text-slate-600 text-sm sm:text-base lg:text-lg max-w-2xl mx-auto font-normal leading-relaxed mb-6">
             কোনো প্রকার লুক্কায়িত চার্জ নেই। আপনার মাদ্রাসার বর্তমান শিক্ষার্থী সংখ্যা ও প্রয়োজনীয়তা অনুযায়ী সেরা প্যাকেজটি বেছে নিন। যেকোনো সময় আপগ্রেড করা সম্ভব।
           </p>
+
+          {activeOffer && (
+            <div className="mb-6 inline-flex flex-wrap items-center justify-center gap-2 px-4 py-2 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-bold shadow-2xs">
+              <Sparkles className="w-4 h-4 text-[#d97706]" />
+              <span>
+                {activeOffer.title} — সব প্যাকেজে {toBanglaDigits(activeOffer.discountPercent)}% ছাড়!
+              </span>
+              {activeOffer.endDate && (
+                <span className="text-[11px] font-semibold bg-white px-2.5 py-0.5 rounded-full border border-amber-200 text-amber-800">
+                  চলবে {formatBanglaDateLabel(activeOffer.endDate)} পর্যন্ত
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Monthly / Yearly Toggle */}
           <div className="inline-flex items-center p-1.5 bg-white rounded-full border border-slate-200  mb-6">
@@ -526,20 +539,13 @@ const PackageDetails = () => {
             {plans.map((pkg, index) => {
               const IconComponent = getPlanIcon(pkg.icon, index);
               const isPopular = Boolean(pkg.isPopular);
-              const yearlyTotal = pkg.priceYearly ?? pkg.yearlyPrice ?? 0;
-              const monthlyPrice = formatBanglaPrice(pkg.priceMonthly);
-              const yearlyMonthlyPrice = formatBanglaPrice(
-                getYearlyMonthlyRate(yearlyTotal)
-              );
-              const yearlyBilled = `${formatBanglaPrice(yearlyTotal, true)}/বছর`;
-              const monthlyNum = Number(pkg.priceMonthly);
-              const yearlyNum = Number(yearlyTotal);
+              const pricing = getPlanPricingDisplay(pkg, billingCycle);
+              const monthlyNum = Number(pricing.effectiveMonthly);
+              const yearlyNum = Number(pricing.effectiveYearly);
               const discountPercent =
                 monthlyNum > 0 && yearlyNum > 0 && yearlyNum < monthlyNum * 12
                   ? Math.round(((monthlyNum * 12 - yearlyNum) / (monthlyNum * 12)) * 100)
                   : 0;
-              const currentPrice =
-                billingCycle === "yearly" ? yearlyMonthlyPrice : monthlyPrice;
               const features = Array.isArray(pkg.features) ? pkg.features : [];
               const studentLimitText = getStudentLimitLabel(pkg, "পর্যন্ত");
               const subtitleText = pkg.subtitle || pkg.description || "";
@@ -589,9 +595,21 @@ const PackageDetails = () => {
 
                     {/* মূল্য বক্স */}
                     <div className="bg-[#f8faf9] rounded-xl p-4 border border-slate-100 mb-6">
-                      <div className="flex items-baseline gap-1">
+                      {pricing.hasDiscount && (
+                        <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full mb-1.5">
+                          <span>
+                            {pricing.offerTitle} (-{toBanglaDigits(pricing.discountPercent)}%)
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex items-baseline gap-1.5 flex-wrap">
+                        {pricing.hasDiscount && (
+                          <span className="text-lg font-bold text-slate-400 line-through">
+                            {pricing.originalPerMonthFormatted}
+                          </span>
+                        )}
                         <span className="text-3xl sm:text-4xl font-black text-[#1C7D5A] tracking-tight">
-                          {currentPrice}
+                          {pricing.effectivePerMonthFormatted}
                         </span>
                         <span className="text-xs sm:text-sm text-slate-500 font-normal">
                           /মাস
@@ -599,7 +617,7 @@ const PackageDetails = () => {
                       </div>
                       {billingCycle === "yearly" ? (
                         <p className="text-xs text-emerald-700 font-semibold mt-1">
-                          বিল্ড {yearlyBilled}
+                          বিল্ড {pricing.yearlyBilledEffective}
                           {discountPercent > 0 ? ` (${toBanglaDigits(discountPercent)}% সাশ্রয়ী)` : ""}
                         </p>
                       ) : (

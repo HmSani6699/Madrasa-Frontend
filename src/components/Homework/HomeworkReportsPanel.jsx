@@ -730,7 +730,7 @@ const HomeworkReportsPanel = ({
         </div>
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="p-4 bg-white rounded-2xl border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] flex items-center justify-between">
+          <div className="p-4 bg-white rounded-[8px] border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] flex items-center justify-between">
             <div>
               <p className="text-xs font-bold text-slate-500">মোট শিক্ষার্থী</p>
               <p className="text-2xl font-black text-slate-900 mt-0.5">
@@ -741,7 +741,7 @@ const HomeworkReportsPanel = ({
               <Users className="w-4 h-4" />
             </div>
           </div>
-          <div className="p-4 bg-white rounded-2xl border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] flex items-center justify-between">
+          <div className="p-4 bg-white rounded-[8px] border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] flex items-center justify-between">
             <div>
               <p className="text-xs font-bold text-slate-500">মোট সম্পন্ন জমা</p>
               <p className="text-2xl font-black text-emerald-700 mt-0.5">
@@ -752,7 +752,7 @@ const HomeworkReportsPanel = ({
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
-          <div className="p-4 bg-white rounded-2xl border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] flex items-center justify-between">
+          <div className="p-4 bg-white rounded-[8px] border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] flex items-center justify-between">
             <div>
               <p className="text-xs font-bold text-slate-500">বিলম্বে জমা</p>
               <p className="text-2xl font-black text-amber-600 mt-0.5">
@@ -763,7 +763,7 @@ const HomeworkReportsPanel = ({
               <Clock className="w-4 h-4" />
             </div>
           </div>
-          <div className="p-4 bg-white rounded-2xl border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] flex items-center justify-between">
+          <div className="p-4 bg-white rounded-[8px] border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] flex items-center justify-between">
             <div>
               <p className="text-xs font-bold text-slate-500">গড় নম্বর</p>
               <p className="text-2xl font-black text-[#123628] mt-0.5">

@@ -49,51 +49,45 @@ import { formatBDT, formatBnNumber, formatBnDate } from "../../components/mohtam
 const QUICK_SHORTCUTS = [
   {
     label: "মাদ্রাসা তালিকা",
-    hint: "সকল প্রতিষ্ঠান পরিচালনা",
     to: "/super-admin/madrasas",
     icon: Building2,
     iconWrap:
-      "bg-[#e8f5f0] text-[#1C7D5A] group-hover:bg-[#1C7D5A] group-hover:text-white dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]",
+      "bg-[#1C7D5A] text-white ",
   },
   {
     label: "সাবস্ক্রিপশন প্ল্যান",
-    hint: "প্যাকেজ ও মূল্য নির্ধারণ",
     to: "/super-admin/plans",
     icon: Package,
     iconWrap:
-      "bg-[#fef8eb] text-[#c99327] group-hover:bg-[#EAB33C] group-hover:text-[#123628] dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]",
+      " bg-[#EAB33C] text-white ",
   },
   {
     label: "বিলিং ও পেমেন্ট",
-    hint: "নবায়ন ও মেয়াদ নিয়ন্ত্রণ",
     to: "/super-admin/billing",
     icon: CreditCard,
     iconWrap:
-      "bg-[#e8f5f0] text-[#1C7D5A] group-hover:bg-[#1C7D5A] group-hover:text-white dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]",
+      "bg-[#1C7D5A] text-white dark:bg-[#1C7D5A]/20 dark:text-[#6ee7b7]",
   },
   {
     label: "ডেমো আবেদন",
-    hint: "নতুন লিড ও ফলোআপ",
     to: "/super-admin/demo-requests",
     icon: Sparkles,
     iconWrap:
-      "bg-[#123628]/8 text-[#123628] group-hover:bg-[#123628] group-hover:text-[#EAB33C] dark:bg-[#1C7D5A]/25 dark:text-[#e8f5f0]",
+      "bg-[#123628] text-white",
   },
   {
     label: "এসএমএস ওয়ালেট",
-    hint: "রিচার্জ ও রেট সেটআপ",
     to: "/super-admin/sms",
     icon: MessageSquare,
     iconWrap:
-      "bg-[#fef8eb] text-[#c99327] group-hover:bg-[#EAB33C] group-hover:text-[#123628] dark:bg-[#EAB33C]/15 dark:text-[#EAB33C]",
+      " bg-[#EAB33C] text-white ",
   },
   {
     label: "যোগাযোগ বার্তা",
-    hint: "গ্রাহক ইনবক্স",
     to: "/super-admin/contact-messages",
     icon: Mail,
     iconWrap:
-      "bg-[#123628]/8 text-[#123628] group-hover:bg-[#123628] group-hover:text-[#EAB33C] dark:bg-[#1C7D5A]/25 dark:text-[#e8f5f0]",
+      " bg-[#123628] text-white ",
   },
 ];
 
@@ -449,7 +443,6 @@ const SuperAdminDashboard = () => {
         <SectionHeading
           icon={TrendingUp}
           title="প্ল্যাটফর্মের মূল পরিসংখ্যান"
-          subtitle="সমগ্র SaaS প্ল্যাটফর্মের মাদ্রাসা, শিক্ষার্থী, সাবস্ক্রিপশন ও এসএমএস ব্যবহার"
           accent="emerald"
         />
 
@@ -457,47 +450,38 @@ const SuperAdminDashboard = () => {
           <KpiCard
             title="মোট নিবন্ধিত মাদ্রাসা"
             value={formatBnNumber(kpis.totalMadrasas ?? 0)}
-            subtitle={`সক্রিয়: ${formatBnNumber(kpis.activeMadrasas ?? 0)} • স্থগিত/ব্লক: ${formatBnNumber(
-              (kpis.suspendedMadrasas ?? 0) + (kpis.blockedMadrasas ?? 0)
-            )}`}
+
             badgeText={`চলতি মাসে +${formatBnNumber(kpis.newThisMonth ?? 0)}`}
             icon={Building2}
             tone="emerald"
             trendPercent={kpis.growthRatePercent ?? 0}
-            trendLabel="গত মাসের তুলনায় নিবন্ধন"
+
             loading={loading}
           />
 
           <KpiCard
             title="মোট শিক্ষার্থী ও ইউজার"
             value={formatBnNumber(kpis.totalStudents ?? 0)}
-            subtitle={`প্ল্যাটফর্ম ইউজার: ${formatBnNumber(kpis.totalUsers ?? 0)} জন`}
             badgeText={`সর্বোচ্চ সীমা ${formatBnNumber(kpis.totalStudentCapacity ?? 0)}`}
             icon={Users}
             tone="teal"
-            progressPercent={kpis.capacityUtilization ?? 0}
-            progressLabel={`ক্যাপাসিটি ব্যবহার: ${formatBnNumber(kpis.capacityUtilization ?? 0)}%`}
+
             loading={loading}
           />
 
           <KpiCard
             title="মাসিক পুনরাবৃত্ত আয় (MRR)"
             value={formatBDT(kpis.estimatedMRR ?? 0)}
-            subtitle={`সক্রিয় প্যাকেজ মূল্য: ${formatBDT(kpis.totalActiveSubscriptionValue ?? 0)}`}
             badgeText="সাবস্ক্রিপশন"
             icon={Wallet}
             tone="amber"
-            footerPill={{
-              label: "মেয়াদোত্তীর্ণ / আসন্ন বিল",
-              value: `${formatBnNumber((kpis.overdueCount ?? 0) + (kpis.dueSoonCount ?? 0))}টি`,
-            }}
+
             loading={loading}
           />
 
           <KpiCard
             title="এসএমএস রিচার্জ ও প্রেরণ"
             value={formatBDT(kpis.approvedRechargesAmount ?? 0)}
-            subtitle={`মোট প্রেরিত SMS: ${formatBnNumber(kpis.totalSmsSent ?? 0)}টি`}
             badgeText={
               (kpis.pendingRechargesCount ?? 0) > 0
                 ? `${formatBnNumber(kpis.pendingRechargesCount)}টি পেন্ডিং`
@@ -505,10 +489,7 @@ const SuperAdminDashboard = () => {
             }
             icon={MessageSquare}
             tone={kpis.pendingRechargesCount > 0 ? "rose" : "emerald"}
-            footerPill={{
-              label: "মাদ্রাসা ওয়ালেট ব্যালেন্স",
-              value: formatBDT(kpis.totalSmsWalletBalance ?? 0),
-            }}
+
             loading={loading}
           />
         </div>
@@ -760,33 +741,30 @@ const SuperAdminDashboard = () => {
               <button
                 type="button"
                 onClick={() => setActiveFeedTab("billing")}
-                className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                  activeFeedTab === "billing"
-                    ? "bg-[#123628] text-white shadow-xs dark:bg-[#1C7D5A]"
-                    : "text-fg-muted hover:text-fg-main"
-                }`}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${activeFeedTab === "billing"
+                  ? "bg-[#123628] text-white shadow-xs dark:bg-[#1C7D5A]"
+                  : "text-fg-muted hover:text-fg-main"
+                  }`}
               >
                 বিলিং ({formatBnNumber(billingWatchlist.length)})
               </button>
               <button
                 type="button"
                 onClick={() => setActiveFeedTab("demos")}
-                className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                  activeFeedTab === "demos"
-                    ? "bg-[#123628] text-white shadow-xs dark:bg-[#1C7D5A]"
-                    : "text-fg-muted hover:text-fg-main"
-                }`}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${activeFeedTab === "demos"
+                  ? "bg-[#123628] text-white shadow-xs dark:bg-[#1C7D5A]"
+                  : "text-fg-muted hover:text-fg-main"
+                  }`}
               >
                 ডেমো ({formatBnNumber(inbox.pendingDemos ?? 0)})
               </button>
               <button
                 type="button"
                 onClick={() => setActiveFeedTab("inbox")}
-                className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                  activeFeedTab === "inbox"
-                    ? "bg-[#123628] text-white shadow-xs dark:bg-[#1C7D5A]"
-                    : "text-fg-muted hover:text-fg-main"
-                }`}
+                className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${activeFeedTab === "inbox"
+                  ? "bg-[#123628] text-white shadow-xs dark:bg-[#1C7D5A]"
+                  : "text-fg-muted hover:text-fg-main"
+                  }`}
               >
                 SMS/বার্তা
               </button>
@@ -824,11 +802,10 @@ const SuperAdminDashboard = () => {
                             </p>
                           </div>
                           <span
-                            className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                              isOverdue
-                                ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/50"
-                                : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50"
-                            }`}
+                            className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border ${isOverdue
+                              ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/50"
+                              : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50"
+                              }`}
                           >
                             {isOverdue
                               ? `${formatBnNumber(Math.abs(item.daysRemaining))} দিন বকেয়া`

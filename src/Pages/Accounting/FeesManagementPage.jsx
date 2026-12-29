@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import {
   Wallet,
   Receipt,
@@ -8,7 +8,7 @@ import {
   CalendarCheck,
   Search,
   FilterX,
-  Download,
+  SlidersHorizontal,
   Printer,
   Ban,
   Loader2,
@@ -20,11 +20,15 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { useAuth } from "../../context/AuthContext";
+import { usePortalSettings } from "../../context/PortalSettingsContext";
 import accountantService from "../../services/accountantService";
 import ServerPagination from "../../components/ServerPagination";
+import ExportMenu from "../../components/ExportMenu";
 import Voucher from "../../components/Voucher";
 import FeeCollectTab from "../../components/Finance/FeeCollectTab";
 import FeeSetupTab from "../../components/Finance/FeeSetupTab";
+import { exportFeesExcel, exportFeesPDF } from "./feesExportUtils";
 import { toBnNumber } from "../../utils/admissionHelpers";
 import {
   PAYMENT_MODES,
@@ -45,7 +49,11 @@ const TABS = [
 ];
 
 const FeesManagementPage = ({ defaultTab = "collect" }) => {
+  const { currentMadrasa } = useAuth();
+  const { settings } = usePortalSettings();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const initialTab = searchParams.get("tab") || defaultTab;
   const [activeTab, setActiveTab] = useState(
     TABS.some((t) => t.key === initialTab) ? initialTab : "collect"
@@ -95,8 +103,16 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
   const [dueMonth, setDueMonth] = useState("all");
   const [dueYear, setDueYear] = useState(String(new Date().getFullYear()));
 
+  // Collections filter modal state
+  const [colFilterOpen, setColFilterOpen] = useState(false);
+  const [draftColClass, setDraftColClass] = useState("all");
+  const [draftColMethod, setDraftColMethod] = useState("all");
+  const [draftColStartDate, setDraftColStartDate] = useState("");
+  const [draftColEndDate, setDraftColEndDate] = useState("");
+
   // Export, Voucher & Void
   const [exporting, setExporting] = useState(false);
+  const [pdfExporting, setPdfExporting] = useState(false);
   const [voucherData, setVoucherData] = useState(null);
   const [voidTarget, setVoidTarget] = useState(null);
   const [voiding, setVoiding] = useState(false);
@@ -138,6 +154,16 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
     fetchOverview();
     fetchRefs();
   }, [fetchOverview, fetchRefs]);
+
+  // Honor preselected student passed via router state (e.g. from DueFeesReport)
+  useEffect(() => {
+    const incoming = location.state?.preselectedStudent;
+    if (incoming) {
+      setPreselectedStudent(incoming);
+      setActiveTab("collect");
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, location.search, navigate]);
 
   // Debounce searches
   useEffect(() => {
@@ -211,32 +237,141 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
     fetchDues();
   }, [fetchDues]);
 
-  const handleExport = async (type) => {
-    setExporting(true);
+  const openColFilterModal = () => {
+    setDraftColClass(colClass);
+    setDraftColMethod(colMethod);
+    setDraftColStartDate(colStartDate);
+    setDraftColEndDate(colEndDate);
+    setColFilterOpen(true);
+  };
+
+  const applyColFilters = (e) => {
+    e?.preventDefault();
+    setColClass(draftColClass);
+    setColMethod(draftColMethod);
+    setColStartDate(draftColStartDate);
+    setColEndDate(draftColEndDate);
+    setColPage(1);
+    setColFilterOpen(false);
+  };
+
+  const resetColFilters = () => {
+    setColSearchInput("");
+    setColClass("all");
+    setColMethod("all");
+    setColStartDate("");
+    setDraftColClass("all");
+    setDraftColMethod("all");
+    setDraftColStartDate("");
+    setDraftColEndDate("");
+    setColEndDate("");
+    setColPage(1);
+  };
+
+  const activeColFilterCount = [
+    colClass !== "all",
+    colMethod !== "all",
+    Boolean(colStartDate),
+    Boolean(colEndDate),
+  ].filter(Boolean).length;
+
+  useEffect(() => {
+    if (!colFilterOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setColFilterOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [colFilterOpen]);
+
+  const buildFilterLabel = (type) => {
+    const parts = [];
+    if (type === "dues") {
+      if (dueClass !== "all") {
+        const cls = classes.find((c) => String(c.id || c._id) === String(dueClass));
+        if (cls) parts.push(`শ্রেণি: ${cls.name}`);
+      }
+      if (dueMonth !== "all") parts.push(`মাস: ${getMonthLabelBn(dueMonth)}`);
+      if (dueYear !== "all") parts.push(`সাল: ${toBnNumber(dueYear)}`);
+      if (dueSearch) parts.push(`খোঁজ: "${dueSearch}"`);
+    } else {
+      if (colClass !== "all") {
+        const cls = classes.find((c) => String(c.id || c._id) === String(colClass));
+        if (cls) parts.push(`শ্রেণি: ${cls.name}`);
+      }
+      if (colMethod !== "all") parts.push(`মাধ্যম: ${PAYMENT_MODE_LABELS[colMethod] || colMethod}`);
+      if (colStartDate || colEndDate) {
+        parts.push(`তারিখ: ${colStartDate ? formatBnDate(colStartDate) : "..."} – ${colEndDate ? formatBnDate(colEndDate) : "..."}`);
+      }
+      if (colSearch) parts.push(`খোঁজ: "${colSearch}"`);
+    }
+    return parts.join(" • ");
+  };
+
+  const handleExport = async (type, format = "csv") => {
+    const isPdf = format === "pdf";
+    if (isPdf) setPdfExporting(true);
+    else setExporting(true);
+
     try {
-      const params =
+      const baseParams =
         type === "dues"
           ? {
-              type: "dues",
-              search: dueSearch || undefined,
-              class_id: dueClass !== "all" ? dueClass : undefined,
-              month: dueMonth !== "all" ? dueMonth : undefined,
-              year: dueYear !== "all" ? dueYear : undefined,
-            }
+            search: dueSearch || undefined,
+            class_id: dueClass !== "all" ? dueClass : undefined,
+            month: dueMonth !== "all" ? dueMonth : undefined,
+            year: dueYear !== "all" ? dueYear : undefined,
+          }
           : {
-              type: "collections",
-              search: colSearch || undefined,
-              class_id: colClass !== "all" ? colClass : undefined,
-              payment_method: colMethod !== "all" ? colMethod : undefined,
-              start_date: colStartDate || undefined,
-              end_date: colEndDate || undefined,
-            };
-      const blob = await accountantService.exportFeesCsv(params);
-      downloadBlobFile(blob, `${type === "dues" ? "due-fees" : "fee-collections"}-${getTodayDate()}.csv`);
+            search: colSearch || undefined,
+            class_id: colClass !== "all" ? colClass : undefined,
+            payment_method: colMethod !== "all" ? colMethod : undefined,
+            start_date: colStartDate || undefined,
+            end_date: colEndDate || undefined,
+          };
+
+      if (format === "csv") {
+        const blob = await accountantService.exportFeesCsv({ type, ...baseParams });
+        downloadBlobFile(blob, `${type === "dues" ? "due-fees" : "fee-collections"}-${getTodayDate()}.csv`);
+        toast.success("CSV ফাইল ডাউনলোড হয়েছে");
+        return;
+      }
+
+      const res =
+        type === "dues"
+          ? await accountantService.getDueFees({ ...baseParams, page: 1, limit: 5000 })
+          : await accountantService.getFeeTransactions({ ...baseParams, page: 1, limit: 5000 });
+
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      if (!rows.length) {
+        toast.error("এক্সপোর্ট করার মতো কোনো তথ্য পাওয়া যায়নি");
+        return;
+      }
+
+      const filterLabel = buildFilterLabel(type);
+      if (format === "excel") {
+        exportFeesExcel({
+          type,
+          rows,
+          filterLabel,
+          madrasaName: currentMadrasa?.name || "মাদ্রাসা ব্যবস্থাপনা",
+        });
+        toast.success("Excel ফাইল ডাউনলোড হয়েছে");
+      } else if (isPdf) {
+        await exportFeesPDF({
+          type,
+          rows,
+          filterLabel,
+          currentMadrasa,
+          settings,
+        });
+        toast.success("PDF ফাইল ডাউনলোড হয়েছে");
+      }
     } catch {
-      toast.error("CSV এক্সপোর্ট করা যায়নি");
+      toast.error(`${format.toUpperCase()} এক্সপোর্ট করা যায়নি`);
     } finally {
-      setExporting(false);
+      if (isPdf) setPdfExporting(false);
+      else setExporting(false);
     }
   };
 
@@ -322,7 +457,7 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
               ফি ও বেতন
             </h1>
             <p className="text-xs sm:text-sm font-medium text-white/80 max-w-xl">
-              দ্রুত ফি আদায়, রসিদ প্রিন্ট, বকেয়া ট্র্যাকিং এবং শ্রেণিভিত্তিক ফি সেটআপ — সবকিছু এক জায়গায়, সুপার-ফাস্ট সার্ভার কোয়েরিসহ।
+              দ্রুত ফি আদায়, রসিদ প্রিন্ট, বকেয়া ট্র্যাকিং এবং শ্রেণিভিত্তিক ফি সেটআপ — সবকিছু এক জায়গায়
             </p>
           </div>
 
@@ -440,11 +575,10 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
               key={tab.key}
               type="button"
               onClick={() => switchTab(tab.key)}
-              className={`px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition-all cursor-pointer ${
-                active
-                  ? "bg-white text-[#123628] shadow-xs"
-                  : "text-slate-600 hover:text-[#123628]"
-              }`}
+              className={`px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition-all cursor-pointer ${active
+                ? "bg-white text-[#123628] shadow-xs"
+                : "text-slate-600 hover:text-[#123628]"
+                }`}
             >
               <Icon className={`w-4 h-4 ${active ? "text-[#1C7D5A]" : "text-slate-400"}`} />
               {tab.label}
@@ -467,8 +601,8 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
       {activeTab === "collections" && (
         <div className="bg-white rounded-2xl border border-slate-100 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] overflow-hidden">
           <div className="p-4 bg-[#f8faf9] border-b border-slate-100 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-center">
-              <div className="relative lg:col-span-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div className="relative flex-1 max-w-md">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -479,96 +613,104 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
                 />
               </div>
 
-              <select
-                value={colClass}
-                onChange={(e) => {
-                  setColClass(e.target.value);
-                  setColPage(1);
-                }}
-                className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-xs font-bold text-slate-700 outline-none focus:border-[#1C7D5A]"
-              >
-                <option value="all">সকল শ্রেণি</option>
-                {classes.map((c) => (
-                  <option key={c.id || c._id} value={c.id || c._id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={colMethod}
-                onChange={(e) => {
-                  setColMethod(e.target.value);
-                  setColPage(1);
-                }}
-                className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-xs font-bold text-slate-700 outline-none focus:border-[#1C7D5A]"
-              >
-                <option value="all">সকল মাধ্যম</option>
-                {PAYMENT_MODES.map((m) => (
-                  <option key={m} value={m}>
-                    {PAYMENT_MODE_LABELS[m] || m}
-                  </option>
-                ))}
-              </select>
-
-              <input
-                type="date"
-                value={colStartDate}
-                onChange={(e) => {
-                  setColStartDate(e.target.value);
-                  setColPage(1);
-                }}
-                className="px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-xs font-bold text-slate-700 outline-none focus:border-[#1C7D5A]"
-              />
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="date"
-                  value={colEndDate}
-                  onChange={(e) => {
-                    setColEndDate(e.target.value);
-                    setColPage(1);
-                  }}
-                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-[8px] text-xs font-bold text-slate-700 outline-none focus:border-[#1C7D5A]"
-                />
-                {(colSearchInput || colClass !== "all" || colMethod !== "all" || colStartDate || colEndDate) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setColSearchInput("");
-                      setColClass("all");
-                      setColMethod("all");
-                      setColStartDate("");
-                      setColEndDate("");
-                      setColPage(1);
-                    }}
-                    className="p-2 rounded-[8px] bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 cursor-pointer shrink-0"
-                  >
-                    <FilterX className="w-4 h-4" />
-                  </button>
-                )}
+              <div className="flex items-center gap-2 flex-wrap justify-end">
                 <button
                   type="button"
-                  disabled={exporting}
-                  onClick={() => handleExport("collections")}
-                  className="px-3 py-2 rounded-[8px] bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  onClick={openColFilterModal}
+                  className={`px-3.5 py-2.5 rounded-[8px] border text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors ${activeColFilterCount > 0
+                    ? "bg-[#1C7D5A] hover:bg-[#16674a] text-white"
+                    : "bg-[#1C7D5A] hover:bg-[#16674a] text-white"
+                    }`}
                 >
-                  <Download className="w-3.5 h-3.5 text-[#1C7D5A]" />
-                  CSV
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#ffffff]" />
+                  <span>ফিল্টার</span>
+                  {activeColFilterCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#1C7D5A] text-white text-[10px] font-extrabold leading-none">
+                      {toBnNumber(activeColFilterCount)}
+                    </span>
+                  )}
                 </button>
+
+                {(colSearchInput || activeColFilterCount > 0) && (
+                  <button
+                    type="button"
+                    onClick={resetColFilters}
+                    title="সব ফিল্টার মুছুন"
+                    className="px-3 py-2 rounded-[8px] bg-white border border-slate-200 hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <FilterX className="w-3.5 h-3.5" />
+                    রিসেট
+                  </button>
+                )}
+
+                <ExportMenu
+                  label="এক্সপোর্ট"
+                  pdfLabel="PDF (.pdf)"
+                  excelLabel="Excel (.xlsx)"
+                  csvLabel="CSV (.csv)"
+                  preparingLabel="PDF তৈরি হচ্ছে..."
+                  disabled={exporting || colLoading}
+                  pdfLoading={pdfExporting}
+                  onExportPDF={() => handleExport("collections", "pdf")}
+                  onExportExcel={() => handleExport("collections", "excel")}
+                  onExportCSV={() => handleExport("collections", "csv")}
+                />
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
-              <span className="px-2.5 py-1 rounded-full bg-[#eaf4f0] text-[#1C7D5A]">
-                মোট আদায়: {formatBdt(colSummary.totalCollected)}
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">
-                মোট ছাড়: {formatBdt(colSummary.totalDiscount)}
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
-                মোট রসিদ: {toBnNumber(colSummary.totalCount)} টি
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+
+
+              {activeColFilterCount > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                  {colClass !== "all" && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700">
+                      শ্রেণি: {classes.find((c) => String(c.id || c._id) === String(colClass))?.name || colClass}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setColClass("all");
+                          setColPage(1);
+                        }}
+                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+                  {colMethod !== "all" && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700">
+                      মাধ্যম: {PAYMENT_MODE_LABELS[colMethod] || colMethod}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setColMethod("all");
+                          setColPage(1);
+                        }}
+                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+                  {(colStartDate || colEndDate) && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700">
+                      তারিখ: {colStartDate ? formatBnDate(colStartDate) : "শুরু"} – {colEndDate ? formatBnDate(colEndDate) : "বর্তমান"}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setColStartDate("");
+                          setColEndDate("");
+                          setColPage(1);
+                        }}
+                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -747,15 +889,18 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
                     <FilterX className="w-4 h-4" />
                   </button>
                 )}
-                <button
-                  type="button"
-                  disabled={exporting}
-                  onClick={() => handleExport("dues")}
-                  className="px-3.5 py-2 rounded-[8px] bg-white border border-slate-200 hover:border-[#1C7D5A] text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#1C7D5A]" />
-                  CSV এক্সপোর্ট
-                </button>
+                <ExportMenu
+                  label="এক্সপোর্ট"
+                  pdfLabel="PDF (.pdf)"
+                  excelLabel="Excel (.xlsx)"
+                  csvLabel="CSV (.csv)"
+                  preparingLabel="PDF তৈরি হচ্ছে..."
+                  disabled={exporting || dueLoading}
+                  pdfLoading={pdfExporting}
+                  onExportPDF={() => handleExport("dues", "pdf")}
+                  onExportExcel={() => handleExport("dues", "excel")}
+                  onExportCSV={() => handleExport("dues", "csv")}
+                />
               </div>
             </div>
 
@@ -867,6 +1012,123 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
       )}
 
       {voucherData && <Voucher data={voucherData} onClose={() => setVoucherData(null)} />}
+
+      {colFilterOpen && (
+        <div
+          className="fixed inset-0 z-[130] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setColFilterOpen(false)}
+        >
+          <form
+            onSubmit={applyColFilters}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+          >
+            <div className="px-6 py-4 bg-[#f8faf9] border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-[#e8f5f0] text-[#1C7D5A] flex items-center justify-center">
+                  <SlidersHorizontal className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">আদায়ের তালিকা ফিল্টার</h3>
+                  <p className="text-[11px] font-medium text-slate-500">শ্রেণি, পেমেন্ট মাধ্যম ও তারিখ অনুযায়ী ফিল্টার করুন</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setColFilterOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700">শ্রেণি</label>
+                <select
+                  value={draftColClass}
+                  onChange={(e) => setDraftColClass(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-[8px] text-xs sm:text-sm font-bold text-slate-700 outline-none focus:border-[#1C7D5A] focus:bg-white"
+                >
+                  <option value="all">সকল শ্রেণি</option>
+                  {classes.map((c) => (
+                    <option key={c.id || c._id} value={c.id || c._id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700">পেমেন্ট মাধ্যম</label>
+                <select
+                  value={draftColMethod}
+                  onChange={(e) => setDraftColMethod(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-[8px] text-xs sm:text-sm font-bold text-slate-700 outline-none focus:border-[#1C7D5A] focus:bg-white"
+                >
+                  <option value="all">সকল মাধ্যম</option>
+                  {PAYMENT_MODES.map((m) => (
+                    <option key={m} value={m}>
+                      {PAYMENT_MODE_LABELS[m] || m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-700">শুরুর তারিখ</label>
+                  <input
+                    type="date"
+                    value={draftColStartDate}
+                    onChange={(e) => setDraftColStartDate(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-[8px] text-xs font-bold text-slate-700 outline-none focus:border-[#1C7D5A] focus:bg-white"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-700">শেষ তারিখ</label>
+                  <input
+                    type="date"
+                    value={draftColEndDate}
+                    onChange={(e) => setDraftColEndDate(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-[8px] text-xs font-bold text-slate-700 outline-none focus:border-[#1C7D5A] focus:bg-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-[#f8faf9] border-t border-slate-100 flex items-center justify-between gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftColClass("all");
+                  setDraftColMethod("all");
+                  setDraftColStartDate("");
+                  setDraftColEndDate("");
+                }}
+                className="px-3.5 py-2 rounded-[8px] bg-white border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer"
+              >
+                রিসেট
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setColFilterOpen(false)}
+                  className="px-4 py-2 rounded-[8px] bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-[8px] bg-[#1C7D5A] hover:bg-[#16674a] text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                >
+                  ফিল্টার প্রয়োগ করুন
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
 
       {voidTarget && (
         <div className="fixed inset-0 z-[130] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">

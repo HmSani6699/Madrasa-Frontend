@@ -5,6 +5,7 @@ import {
   UserCheck,
   Phone,
   CheckCircle2,
+  Clock,
   Receipt,
   Printer,
   RotateCcw,
@@ -57,6 +58,7 @@ const FeeCollectTab = ({
   // Selected student & ledger state
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [pendingFees, setPendingFees] = useState([]);
+  const [billingState, setBillingState] = useState(null);
   const [selectedFeeIds, setSelectedFeeIds] = useState([]);
   const [historyTxns, setHistoryTxns] = useState([]);
   const [loadingLedger, setLoadingLedger] = useState(false);
@@ -139,6 +141,7 @@ const FeeCollectTab = ({
       ]);
       const pList = Array.isArray(pendingRes?.data) ? pendingRes.data : [];
       setPendingFees(pList);
+      setBillingState(pendingRes?.billingState || null);
       setSelectedFeeIds(pList.map((f) => f.id));
       const txList = Array.isArray(historyRes?.data?.transactions)
         ? historyRes.data.transactions
@@ -421,15 +424,35 @@ const FeeCollectTab = ({
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    {due > 0 ? (
-                      <span className="inline-flex px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/70 text-[11px] font-extrabold">
-                        বকেয়া {formatBdt(due)}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[11px] font-bold">
-                        <CheckCircle2 className="w-3 h-3" /> পরিশোধিত
-                      </span>
-                    )}
+                    {(() => {
+                      const feeStatus = stu.fee_status || (due > 0 ? "due" : "paid");
+                      if (feeStatus === "due" || due > 0) {
+                        return (
+                          <span className="inline-flex px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/70 text-[11px] font-extrabold">
+                            বকেয়া {formatBdt(due)}
+                          </span>
+                        );
+                      }
+                      if (feeStatus === "upcoming") {
+                        return (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200/70 text-[11px] font-bold">
+                            <Clock className="w-3 h-3" /> {stu.fee_status_label || "আসন্ন"}
+                          </span>
+                        );
+                      }
+                      if (feeStatus === "no_invoice") {
+                        return (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold">
+                            {stu.fee_status_label || "বিল নেই"}
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[11px] font-bold">
+                          <CheckCircle2 className="w-3 h-3" /> {stu.fee_status_label || "পরিশোধিত"}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </button>
               );
@@ -552,17 +575,31 @@ const FeeCollectTab = ({
                   </div>
 
                   {pendingFees.length === 0 ? (
-                    <div className="py-10 px-4 text-center space-y-1.5">
-                      <div className="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
-                        <CheckCircle2 className="w-5 h-5" />
+                    billingState?.fee_status === "upcoming" ? (
+                      <div className="py-10 px-4 text-center space-y-1.5">
+                        <div className="w-11 h-11 rounded-full bg-sky-50 text-sky-600 flex items-center justify-center mx-auto">
+                          <Clock className="w-5 h-5" />
+                        </div>
+                        <p className="text-sm font-bold text-slate-700">
+                          এই শিক্ষার্থীর মাসিক বেতন এখনো শুরু হয়নি ({billingState.fee_status_label})
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          নির্ধারিত মাস এলে স্বয়ংক্রিয়ভাবে বকেয়া ইনভয়েস তৈরি হবে। চাইলে নিচের ফর্ম থেকে অগ্রিম ফি গ্রহণ করতে পারেন।
+                        </p>
                       </div>
-                      <p className="text-sm font-bold text-slate-700">
-                        এই শিক্ষার্থীর কোনো বকেয়া ইনভয়েস নেই!
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        চাইলে নিচের ফর্ম থেকে অগ্রিম/সরাসরি ফি গ্রহণ করতে পারেন।
-                      </p>
-                    </div>
+                    ) : (
+                      <div className="py-10 px-4 text-center space-y-1.5">
+                        <div className="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                          <CheckCircle2 className="w-5 h-5" />
+                        </div>
+                        <p className="text-sm font-bold text-slate-700">
+                          এই শিক্ষার্থীর কোনো বকেয়া ইনভয়েস নেই!
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          চাইলে নিচের ফর্ম থেকে অগ্রিম/সরাসরি ফি গ্রহণ করতে পারেন।
+                        </p>
+                      </div>
+                    )
                   ) : (
                     <div className="overflow-x-auto max-h-64 overflow-y-auto">
                       <table className="w-full text-left border-collapse">

@@ -123,3 +123,48 @@ export const matchPlanFromList = (plans = [], { planId, plan } = {}) => {
     plans[0]
   );
 };
+
+const BANGLA_MONTHS = [
+  "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
+  "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর",
+];
+
+export const formatBanglaDateLabel = (dateStr) => {
+  if (!dateStr) return "";
+  const match = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return String(dateStr);
+  const [, year, month, day] = match;
+  const monthIdx = Number(month) - 1;
+  const monthName = BANGLA_MONTHS[monthIdx] || month;
+  return `${toBanglaDigits(Number(day))} ${monthName} ${toBanglaDigits(Number(year))}`;
+};
+
+export const getPlanPricingDisplay = (plan, billingCycle = "monthly") => {
+  const isYearly = billingCycle === "yearly";
+  const originalMonthly = Number(plan?.originalPriceMonthly ?? plan?.priceMonthly ?? 0);
+  const originalYearly = Number(plan?.originalPriceYearly ?? plan?.priceYearly ?? plan?.yearlyPrice ?? 0);
+  const effectiveMonthly = Number(plan?.effectivePriceMonthly ?? originalMonthly);
+  const effectiveYearly = Number(plan?.effectivePriceYearly ?? originalYearly);
+
+  const hasDiscount = isYearly
+    ? Boolean(plan?.hasYearlyDiscount && effectiveYearly < originalYearly)
+    : Boolean(plan?.hasMonthlyDiscount && effectiveMonthly < originalMonthly);
+
+  const originalPerMonth = isYearly ? getYearlyMonthlyRate(originalYearly) : originalMonthly;
+  const effectivePerMonth = isYearly ? getYearlyMonthlyRate(effectiveYearly) : effectiveMonthly;
+
+  return {
+    originalMonthly,
+    originalYearly,
+    effectiveMonthly,
+    effectiveYearly,
+    hasDiscount,
+    originalPerMonthFormatted: formatBanglaPrice(originalPerMonth, true),
+    effectivePerMonthFormatted: formatBanglaPrice(effectivePerMonth, true),
+    yearlyBilledOriginal: `${formatBanglaPrice(originalYearly, true)}/বছর`,
+    yearlyBilledEffective: `${formatBanglaPrice(effectiveYearly, true)}/বছর`,
+    discountPercent: Number(plan?.offer?.discountPercent || 0),
+    offerTitle: plan?.offer?.title || "",
+    offerEndDateLabel: formatBanglaDateLabel(plan?.offer?.endDate),
+  };
+};
