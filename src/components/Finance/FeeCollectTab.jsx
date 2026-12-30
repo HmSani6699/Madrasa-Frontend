@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Search,
   Loader2,
@@ -167,12 +167,21 @@ const FeeCollectTab = ({
     [loadStudentLedger]
   );
 
-  // Honor preselected student jumped from Dues tab
+  const lastPreselectedKeyRef = useRef(null);
+
+  // Honor preselected student jumped from Dues tab or Admission modal
   useEffect(() => {
-    if (preselectedStudent) {
-      handleSelectStudent(preselectedStudent);
-      if (onClearPreselect) onClearPreselect();
+    if (!preselectedStudent) return;
+    const stuKey = `${preselectedStudent.id || preselectedStudent.student_id || ""}_${preselectedStudent.student_code || ""}`;
+    if (lastPreselectedKeyRef.current === stuKey) return;
+    lastPreselectedKeyRef.current = stuKey;
+
+    handleSelectStudent(preselectedStudent);
+    if (preselectedStudent.student_code) {
+      setSearchInput(preselectedStudent.student_code);
+      setDebouncedSearch(preselectedStudent.student_code);
     }
+    if (onClearPreselect) onClearPreselect();
   }, [preselectedStudent, handleSelectStudent, onClearPreselect]);
 
   const toggleFeeSelection = (feeId) => {

@@ -13,11 +13,16 @@ import {
   X,
   Loader2,
   RefreshCw,
+  Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import axiosInstance from "../../../api/axiosInstance";
 import RichTextEditor from "../../../components/RichTextEditor";
 import { toBnNumber } from "../../../utils/admissionHelpers";
+import {
+  resolveHtmlMediaUrls,
+  stripHtmlMediaOrigins,
+} from "../../../utils/imageUpload";
 import {
   buildPrintBrandingHeaderHtml,
   PRINT_BRANDING_CSS,
@@ -104,7 +109,8 @@ const SyllabusPage = () => {
       if (!q) return true;
       return (
         (s.class_name || "").toLowerCase().includes(q) ||
-        (s.subject_name || "").toLowerCase().includes(q)
+        (s.subject_name || "").toLowerCase().includes(q) ||
+        (s.preview_text || "").toLowerCase().includes(q)
       );
     });
   }, [syllabuses, searchTerm, filterClassId, filterSubjectId]);
@@ -125,7 +131,7 @@ const SyllabusPage = () => {
     setFormData({
       class_id: String(item.class_id || ""),
       subject_id: String(item.subject_id || ""),
-      description: item.description || "",
+      description: resolveHtmlMediaUrls(item.description || ""),
       status: item.status || "active",
     });
     setModalOpen(true);
@@ -137,17 +143,21 @@ const SyllabusPage = () => {
       toast.error("ক্লাস ও বিষয় উভয়ই নির্বাচন করুন");
       return;
     }
+    const payload = {
+      ...formData,
+      description: stripHtmlMediaOrigins(formData.description || ""),
+    };
     setSaving(true);
     try {
       if (editing) {
-        const res = await axiosInstance.put(`/v1/syllabuses/${editing.id}`, formData);
+        const res = await axiosInstance.put(`/v1/syllabuses/${editing.id}`, payload);
         if (res.data?.success) {
           toast.success("সিলেবাস সফলভাবে আপডেট করা হয়েছে!");
           setModalOpen(false);
           await fetchBootstrap(true);
         }
       } else {
-        const res = await axiosInstance.post("/v1/syllabuses", formData);
+        const res = await axiosInstance.post("/v1/syllabuses", payload);
         if (res.data?.success) {
           toast.success("নতুন সিলেবাস যোগ করা হয়েছে!");
           setModalOpen(false);
@@ -200,7 +210,7 @@ const SyllabusPage = () => {
     <div>ক্লাস: <span>${escapeHtml(item.class_name)}</span></div>
     <div>বিষয়: <span>${escapeHtml(item.subject_name)}</span></div>
   </div>
-  <div class="content">${item.description || "<p>কোনো বিবরণ নেই</p>"}</div>
+  <div class="content">${resolveHtmlMediaUrls(item.description || "") || "<p>কোনো বিবরণ নেই</p>"}</div>
 </body>
 </html>`;
 
@@ -405,6 +415,7 @@ const SyllabusPage = () => {
                   <th className="px-6 py-3.5 text-left text-xs font-extrabold w-16">ক্রমিক</th>
                   <th className="px-5 py-3.5 text-left text-xs font-extrabold">ক্লাস</th>
                   <th className="px-5 py-3.5 text-left text-xs font-extrabold">বিষয়</th>
+                  <th className="px-5 py-3.5 text-left text-xs font-extrabold">বিবরণ ও ছবি</th>
                   <th className="px-4 py-3.5 text-center text-xs font-extrabold w-28">অবস্থা</th>
                   <th className="px-6 py-3.5 text-right text-xs font-extrabold w-40">অ্যাকশন</th>
                 </tr>
@@ -422,6 +433,19 @@ const SyllabusPage = () => {
                       <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-bold">
                         {item.subject_name}
                       </span>
+                    </td>
+                    <td className="px-5 py-3.5 max-w-[280px]">
+                      <div className="flex items-center gap-2">
+                        <p className="text-xs font-medium text-slate-600 truncate">
+                          {item.preview_text || (item.image_count > 0 ? "ছবি যুক্ত সিলেবাস" : "কোনো বিবরণ নেই")}
+                        </p>
+                        {item.image_count > 0 && (
+                          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-[#1C7D5A] border border-emerald-200/70 text-[10px] font-extrabold">
+                            <ImageIcon className="w-3 h-3" />
+                            {toBnNumber(item.image_count)}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3.5 text-center">
                       <span
@@ -616,7 +640,7 @@ const SyllabusPage = () => {
             <div
               className="p-6 overflow-y-auto prose max-w-none text-sm text-slate-700"
               dangerouslySetInnerHTML={{
-                __html: viewTarget.description || "<p>কোনো বিবরণ যোগ করা হয়নি</p>",
+                __html: resolveHtmlMediaUrls(viewTarget.description || "") || "<p>কোনো বিবরণ যোগ করা হয়নি</p>",
               }}
             />
           </div>

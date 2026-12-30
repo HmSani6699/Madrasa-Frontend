@@ -99,6 +99,29 @@ axiosInstance.interceptors.response.use(
           }
         }
       } else {
+        const rawBackup = localStorage.getItem('superAdminBackup');
+        if (rawBackup) {
+          try {
+            const backup = JSON.parse(rawBackup);
+            if (backup?.accessToken) {
+              localStorage.setItem('accessToken', backup.accessToken);
+            } else {
+              localStorage.removeItem('accessToken');
+            }
+            if (backup?.refreshToken) {
+              localStorage.setItem('refreshToken', backup.refreshToken);
+            }
+            if (backup?.user) {
+              localStorage.setItem('user', JSON.stringify(backup.user));
+            }
+            localStorage.removeItem('currentMadrasa');
+            localStorage.removeItem('superAdminBackup');
+            window.location.href = '/super-admin/madrasas';
+            return Promise.reject(error);
+          } catch {
+            localStorage.removeItem('superAdminBackup');
+          }
+        }
         localStorage.removeItem('accessToken');
         localStorage.removeItem('user');
         if (isProtectedRoute()) {

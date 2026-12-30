@@ -5,7 +5,8 @@ import { useAuth } from "../../context/AuthContext";
 import guardianService from "../../services/guardianService";
 import ChildSelectorBar from "../../components/Guardian/ChildSelectorBar";
 import PrintLetterhead from "../../components/PrintLetterhead";
-import { toBnNumber } from "../../utils/admissionHelpers";
+import { toBnNumber, getAvatarTone, getStudentInitials } from "../../utils/admissionHelpers";
+import { RESULT_STATUS_META, getGradeBadgeTone } from "../../components/Exam/examConstants";
 
 const GuardianExamResults = ({ embedded = false }) => {
   const { activeChild, currentMadrasa } = useAuth();
@@ -13,6 +14,7 @@ const GuardianExamResults = ({ embedded = false }) => {
   const [results, setResults] = useState([]);
   const [summary, setSummary] = useState(null);
   const [examTrend, setExamTrend] = useState([]);
+  const [classTabulation, setClassTabulation] = useState(null);
   const [selectedExam, setSelectedExam] = useState("all");
   const [loading, setLoading] = useState(true);
 
@@ -29,6 +31,7 @@ const GuardianExamResults = ({ embedded = false }) => {
         setResults(res.data.results || []);
         setSummary(res.data.summary || null);
         setExamTrend(res.data.examTrend || []);
+        setClassTabulation(res.data.classTabulation || null);
       }
     } catch (err) {
       console.error("Failed to fetch exam results:", err);
@@ -56,10 +59,10 @@ const GuardianExamResults = ({ embedded = false }) => {
         metaItems={
           activeChild
             ? [
-                { label: "শিক্ষার্থী", value: activeChild.name },
-                { label: "শ্রেণি", value: activeChild.class || "—" },
-                ...(activeChild.roll ? [{ label: "রোল", value: activeChild.roll }] : []),
-              ]
+              { label: "শিক্ষার্থী", value: activeChild.name },
+              { label: "শ্রেণি", value: activeChild.class || "—" },
+              ...(activeChild.roll ? [{ label: "রোল", value: activeChild.roll }] : []),
+            ]
             : []
         }
       />
@@ -83,8 +86,8 @@ const GuardianExamResults = ({ embedded = false }) => {
             {activeExamObj
               ? `${activeExamObj.name} (${activeExamObj.academicYear || ""})`
               : exams.length > 0
-              ? `মোট ${toBnNumber(exams.length)}টি পরীক্ষার ফলাফল`
-              : "পরীক্ষার ফলাফল বিশ্লেষণ"}
+                ? `মোট ${toBnNumber(exams.length)}টি পরীক্ষার ফলাফল`
+                : "পরীক্ষার ফলাফল বিশ্লেষণ"}
           </div>
         )}
 
@@ -127,9 +130,7 @@ const GuardianExamResults = ({ embedded = false }) => {
                 /{toBnNumber(summary.total)}
               </span>
             </p>
-            <p className="text-[11px] font-bold text-[#1C7D5A] mt-1">
-              শতকরা {toBnNumber(summary.pct)}%
-            </p>
+
           </div>
 
           <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)]">
@@ -137,18 +138,7 @@ const GuardianExamResults = ({ embedded = false }) => {
             <p className="text-2xl font-black text-[#d97706] mt-1">
               {toBnNumber(summary.avgGpa)}
             </p>
-            <p className="text-[11px] font-semibold text-slate-400 mt-1 flex items-center gap-1">
-              {summary.failedCount > 0 ? (
-                <>
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-                  <span className="text-rose-600 font-bold">
-                    {toBnNumber(summary.failedCount)} বিষয়ে অনুত্তীর্ণ
-                  </span>
-                </>
-              ) : (
-                "সকল বিষয়ে উত্তীর্ণ"
-              )}
-            </p>
+
           </div>
 
           <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)]">
@@ -159,11 +149,7 @@ const GuardianExamResults = ({ embedded = false }) => {
             <p className="text-2xl font-black text-slate-900 mt-1">
               {summary.rank ? `${toBnNumber(summary.rank)} তম` : "—"}
             </p>
-            <p className="text-[11px] font-semibold text-slate-400 mt-1">
-              {summary.totalStudents
-                ? `মোট ${toBnNumber(summary.totalStudents)} শিক্ষার্থীর মধ্যে`
-                : "একটি পরীক্ষা নির্বাচন করুন"}
-            </p>
+
           </div>
 
           <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)]">
@@ -174,90 +160,161 @@ const GuardianExamResults = ({ embedded = false }) => {
             <p className="text-2xl font-black text-blue-600 mt-1">
               {summary.classAvgPct !== null ? `${toBnNumber(summary.classAvgPct)}%` : "—"}
             </p>
-            <p className="text-[11px] font-semibold text-slate-400 mt-1">
-              শ্রেণি সর্বোচ্চ: {toBnNumber(summary.classHighestTotal || 0)}
-            </p>
+
           </div>
         </div>
       )}
 
-      {/* Results Table with Class Highest/Average Benchmark */}
-      <div className="bg-white border border-slate-100 rounded-2xl shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] overflow-hidden">
-        {loading ? (
-          <div className="p-6 space-y-3">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-12 rounded-xl bg-slate-100 animate-pulse" />
-            ))}
+
+
+      {/* Class-wide Published Tabulation (Child Highlighted) */}
+      {classTabulation && classTabulation.rows?.length > 0 && (
+        <div className="print:hidden bg-white border border-slate-100 rounded-2xl shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)] overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#f4f8f6]/70">
+            <div>
+              <h3 className="text-sm font-extrabold text-[#123628] flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-[#EAB33C]" />
+                শ্রেণির প্রকাশিত ফলাফল ও মেধাতালিকা
+                {classTabulation.examName && (
+                  <span className="text-xs font-bold text-[#1C7D5A]">({classTabulation.examName})</span>
+                )}
+              </h3>
+
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
+                উত্তীর্ণ: {toBnNumber(classTabulation.summary?.passedCount || 0)}
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700">
+                পাসের হার: {toBnNumber(classTabulation.summary?.passRate || 0)}%
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700">
+                গড় GPA: {toBnNumber(Number(classTabulation.summary?.averageGpa || 0).toFixed(2))}
+              </span>
+            </div>
           </div>
-        ) : results.length === 0 ? (
-          <div className="py-16 text-center text-xs font-semibold text-slate-400">
-            এই শিক্ষার্থীর জন্য এখনো কোনো পরীক্ষার ফলাফল প্রকাশিত হয়নি।
-          </div>
-        ) : (
+
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-[#f4f8f6] text-xs font-extrabold text-slate-600 border-b border-slate-100">
                 <tr>
-                  <th className="px-4 py-3 text-left">পরীক্ষা</th>
-                  <th className="px-4 py-3 text-left">বিষয়</th>
-                  <th className="px-4 py-3 text-center">প্রাপ্ত / পূর্ণমান</th>
-                  <th className="px-4 py-3 text-center print:hidden">শ্রেণি গড় / সর্বোচ্চ</th>
-                  <th className="px-4 py-3 text-center">গ্রেড</th>
-                  <th className="px-4 py-3 text-center">জিপিএ</th>
-                  <th className="px-4 py-3 text-left">মন্তব্য</th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">মেধাক্রম</th>
+                  <th className="px-3 py-3 text-left whitespace-nowrap">রোল</th>
+                  <th className="px-3 py-3 text-left whitespace-nowrap min-w-[170px]">শিক্ষার্থী</th>
+                  {(classTabulation.subjects || []).map((s) => (
+                    <th key={s.id} className="px-3 py-3 text-center whitespace-nowrap">
+                      <div>{s.name}</div>
+                      <div className="text-[10px] font-normal text-slate-400">({toBnNumber(s.full_marks)})</div>
+                    </th>
+                  ))}
+                  <th className="px-3 py-3 text-center whitespace-nowrap">মোট</th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">GPA</th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">ফলাফল</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {results.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-4 py-3 text-xs font-bold text-[#1C7D5A] whitespace-nowrap">
-                      {r.examName}
-                    </td>
-                    <td className="px-4 py-3 font-extrabold text-slate-900">
-                      {r.subjectName}
-                    </td>
-                    <td className="px-4 py-3 text-center font-black text-slate-900 whitespace-nowrap">
-                      {r.isAbsent ? (
-                        <span className="text-rose-600">অনুপস্থিত</span>
-                      ) : (
-                        <>
-                          {toBnNumber(r.marks_obtained)}
-                          <span className="text-xs font-semibold text-slate-400">
-                            /{toBnNumber(r.total_marks)}
+                {classTabulation.rows.map((row) => {
+                  const isOwnChild =
+                    Number(row.student_id) === Number(classTabulation.activeStudentId);
+                  const statusMeta =
+                    RESULT_STATUS_META[row.result_status] || RESULT_STATUS_META.pending;
+                  return (
+                    <tr
+                      key={row.student_id}
+                      className={
+                        isOwnChild
+                          ? "bg-[#e8f5f0]/80 border-l-4 border-l-[#1C7D5A]"
+                          : "hover:bg-slate-50/70 transition-colors"
+                      }
+                    >
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        {row.merit_rank ? (
+                          <span
+                            className={`inline-flex w-7 h-7 rounded-full text-xs font-black items-center justify-center ${isOwnChild
+                              ? "bg-[#F2B83B] text-[#123628]"
+                              : "bg-[#e8f5f0] text-[#123628]"
+                              }`}
+                          >
+                            {toBnNumber(row.merit_rank)}
                           </span>
-                        </>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-center text-xs font-semibold text-slate-500 print:hidden whitespace-nowrap">
-                      {r.classAvg !== null ? toBnNumber(r.classAvg) : "—"} /{" "}
-                      <span className="font-extrabold text-slate-800">
-                        {r.classHighest !== null ? toBnNumber(r.classHighest) : "—"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                          String(r.grade).toUpperCase() === "F" || r.isAbsent
-                            ? "bg-rose-50 text-rose-600"
-                            : "bg-emerald-50 text-[#1C7D5A]"
-                        }`}
-                      >
-                        {r.grade}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-center font-bold text-slate-800">
-                      {r.gpa !== null && r.gpa !== undefined
-                        ? toBnNumber(Number(r.gpa).toFixed(2))
-                        : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">{r.remarks || "—"}</td>
-                  </tr>
-                ))}
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 font-mono text-xs font-bold text-[#1C7D5A] whitespace-nowrap">
+                        {row.roll_number ? `#${toBnNumber(row.roll_number)}` : "—"}
+                      </td>
+                      <td className="px-3 py-3 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          {row.photo ? (
+                            <img
+                              src={row.photo}
+                              alt={row.student_name}
+                              className="w-7 h-7 rounded-full object-cover shrink-0 border border-slate-200"
+                            />
+                          ) : (
+                            <span
+                              className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${getAvatarTone(row.student_id)}`}
+                            >
+                              {getStudentInitials(row.student_name)}
+                            </span>
+                          )}
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <p className="text-xs font-bold text-slate-900">{row.student_name}</p>
+                              {isOwnChild && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#1C7D5A] text-white text-[10px] font-extrabold">
+                                  আপনার সন্তান
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-slate-500">{row.student_code}</p>
+                          </div>
+                        </div>
+                      </td>
+                      {(classTabulation.subjects || []).map((sub) => {
+                        const cell = row.subject_marks?.[sub.id];
+                        return (
+                          <td key={sub.id} className="px-3 py-3 text-center text-xs whitespace-nowrap">
+                            {!cell || cell.marks === null || cell.marks === undefined ? (
+                              <span className="text-slate-400">—</span>
+                            ) : cell.is_absent ? (
+                              <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-bold text-[10px]">
+                                AB
+                              </span>
+                            ) : (
+                              <span className={`font-bold ${!cell.is_failed ? "text-slate-900" : "text-rose-600"}`}>
+                                {toBnNumber(cell.marks)}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="px-3 py-3 text-center font-bold text-xs text-slate-900 whitespace-nowrap">
+                        {toBnNumber(row.total_obtained)} / {toBnNumber(row.total_possible)}
+                      </td>
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded-full border text-[11px] font-bold ${getGradeBadgeTone(row.gpa)}`}
+                        >
+                          {toBnNumber(Number(row.gpa).toFixed(2))} ({row.overall_grade})
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        <span
+                          className={`inline-flex px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${statusMeta.cls}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Exam Progress Trend */}
       {examTrend.length > 1 && (

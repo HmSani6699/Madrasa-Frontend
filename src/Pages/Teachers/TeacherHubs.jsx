@@ -11,6 +11,7 @@ import {
   FileText,
   Bell,
   MessageSquare,
+  Award,
 } from "lucide-react";
 import { TeacherSegmentedTabs } from "../../components/Teacher/TeacherUI";
 import MySchedule from "./MySchedule";
@@ -21,6 +22,7 @@ import HomeworkManager from "./HomeworkManager";
 import HomeworkEvaluation from "./HomeworkEvaluation";
 import TeacherExamSchedule from "./ExamSchedule";
 import Gradebook from "./Gradebook";
+import PublishedResults from "./PublishedResults";
 import TeacherStudentList from "./StudentList";
 import TeacherLeaveRequests from "./LeaveRequests";
 import TeacherNoticeBoard from "./NoticeBoard";
@@ -82,6 +84,7 @@ export const TeacherExamsHub = () => (
     tabs={[
       { id: "schedule", label: "পরীক্ষার সময়সূচী", icon: Calendar, render: () => <TeacherExamSchedule /> },
       { id: "marks", label: "নম্বর এন্ট্রি", icon: GraduationCap, render: () => <Gradebook /> },
+      { id: "results", label: "প্রকাশিত ফলাফল", icon: Award, render: () => <PublishedResults /> },
     ]}
   />
 );

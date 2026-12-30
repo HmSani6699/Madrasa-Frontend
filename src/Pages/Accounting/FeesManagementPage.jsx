@@ -61,7 +61,14 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
 
   const [classes, setClasses] = useState([]);
   const [accounts, setAccounts] = useState([]);
-  const [preselectedStudent, setPreselectedStudent] = useState(null);
+  const [preselectedStudent, setPreselectedStudent] = useState(() => {
+    if (location.state?.preselectedStudent) return location.state.preselectedStudent;
+    const stuIdParam = searchParams.get("studentId");
+    if (stuIdParam && !Number.isNaN(Number(stuIdParam))) {
+      return { id: Number(stuIdParam), student_id: Number(stuIdParam) };
+    }
+    return null;
+  });
 
   // Overview KPIs (server-computed)
   const [overview, setOverview] = useState({
@@ -155,15 +162,21 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
     fetchRefs();
   }, [fetchOverview, fetchRefs]);
 
-  // Honor preselected student passed via router state (e.g. from DueFeesReport)
+  // Honor preselected student passed via router state (e.g. from DueFeesReport or VoucherModal)
   useEffect(() => {
     const incoming = location.state?.preselectedStudent;
     if (incoming) {
       setPreselectedStudent(incoming);
       setActiveTab("collect");
-      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     }
-  }, [location.state, location.pathname, location.search, navigate]);
+  }, [location.state]);
+
+  const handleClearPreselect = useCallback(() => {
+    setPreselectedStudent(null);
+    if (location.state?.preselectedStudent) {
+      window.history.replaceState({}, document.title, `${location.pathname}${location.search}`);
+    }
+  }, [location.state, location.pathname, location.search]);
 
   // Debounce searches
   useEffect(() => {
@@ -593,7 +606,7 @@ const FeesManagementPage = ({ defaultTab = "collect" }) => {
           classes={classes}
           accounts={accounts}
           preselectedStudent={preselectedStudent}
-          onClearPreselect={() => setPreselectedStudent(null)}
+          onClearPreselect={handleClearPreselect}
           onSuccess={fetchOverview}
         />
       )}

@@ -166,11 +166,65 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     await authService.logout();
+    localStorage.removeItem("superAdminBackup");
     setUser(null);
     setMadrasas([]);
     setCurrentMadrasa(null);
     setGuardianChildren([]);
     setActiveChild(null);
+  };
+
+  const isImpersonating =
+    Boolean(user?.impersonatedBy) || Boolean(localStorage.getItem("superAdminBackup"));
+
+  const startImpersonation = (impersonationData) => {
+    if (!impersonationData?.accessToken || !impersonationData?.user) return;
+
+    if (!localStorage.getItem("superAdminBackup")) {
+      const backup = {
+        accessToken: localStorage.getItem("accessToken"),
+        refreshToken: localStorage.getItem("refreshToken"),
+        user: user || JSON.parse(localStorage.getItem("user") || "null"),
+      };
+      localStorage.setItem("superAdminBackup", JSON.stringify(backup));
+    }
+
+    localStorage.setItem("accessToken", impersonationData.accessToken);
+    localStorage.removeItem("refreshToken");
+    safeSetAuthStorage("user", impersonationData.user);
+    safeSetAuthStorage("currentMadrasa", impersonationData.madrasa || null);
+
+    // Full navigation avoids ProtectedRoute race-redirecting to /unauthorized while still on /super-admin/*
+    window.location.assign("/admin");
+  };
+
+  const exitImpersonation = async () => {
+    const rawBackup = localStorage.getItem("superAdminBackup");
+    if (!rawBackup) return false;
+
+    try {
+      const backup = JSON.parse(rawBackup);
+      if (backup?.accessToken) {
+        localStorage.setItem("accessToken", backup.accessToken);
+      } else {
+        localStorage.removeItem("accessToken");
+      }
+      if (backup?.refreshToken) {
+        localStorage.setItem("refreshToken", backup.refreshToken);
+      } else {
+        localStorage.removeItem("refreshToken");
+      }
+      safeSetAuthStorage("user", backup?.user || null);
+      localStorage.removeItem("currentMadrasa");
+      localStorage.removeItem("superAdminBackup");
+
+      window.location.assign("/super-admin/madrasas");
+      return true;
+    } catch (err) {
+      console.error("Failed to exit impersonation:", err);
+      localStorage.removeItem("superAdminBackup");
+      return false;
+    }
   };
 
   const selectMadrasa = (madrasa) => {
@@ -214,7 +268,10 @@ export const AuthProvider = ({ children }) => {
         guardianChildren,
         activeChild,
         selectChild,
-        refreshUserSession
+        refreshUserSession,
+        isImpersonating,
+        startImpersonation,
+        exitImpersonation,
     }}>
       {!loading && children}
     </AuthContext.Provider>

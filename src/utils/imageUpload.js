@@ -201,3 +201,27 @@ const mapMediaStrings = (data, mapper, depth = 0) => {
 
 export const resolveMediaInPayload = (data) => mapMediaStrings(data, resolveMediaUrl);
 export const stripMediaInPayload = (data) => mapMediaStrings(data, stripMediaOrigin);
+
+const HTML_IMG_SRC_REGEX = /(<img\b[^>]*?\bsrc\s*=\s*)(["'])([^"']*)\2/gi;
+
+/**
+ * Resolves `/uploads/...` `<img src="...">` inside HTML strings to the active backend origin
+ * so rich-text images load properly on live/VPS deployments.
+ */
+export const resolveHtmlMediaUrls = (html) => {
+  if (typeof html !== "string" || !html) return html || "";
+  return html.replace(HTML_IMG_SRC_REGEX, (full, prefix, quote, src) => {
+    return `${prefix}${quote}${resolveMediaUrl(src)}${quote}`;
+  });
+};
+
+/**
+ * Strips the backend origin from `<img src="...">` inside HTML strings before saving
+ * to the API so MySQL stores portable `/uploads/...` paths.
+ */
+export const stripHtmlMediaOrigins = (html) => {
+  if (typeof html !== "string" || !html) return html || "";
+  return html.replace(HTML_IMG_SRC_REGEX, (full, prefix, quote, src) => {
+    return `${prefix}${quote}${stripMediaOrigin(src)}${quote}`;
+  });
+};

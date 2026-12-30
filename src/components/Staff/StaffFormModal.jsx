@@ -5,7 +5,6 @@ import {
   Upload,
   Check,
   Loader2,
-  Plus,
   Info,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -28,8 +27,6 @@ const formatDateInput = (val) => {
 
 const StaffFormModal = ({
   initialStaff = null,
-  designations = [],
-  onQuickAddDesignation,
   onClose,
   onSaved,
 }) => {
@@ -129,28 +126,12 @@ const StaffFormModal = ({
     }
   };
 
-  const handleDesignationSelect = (value) => {
-    const matched = designations.find(
-      (d) => String(d.id || d._id) === String(value) || d.name === value
-    );
-    if (matched) {
-      setForm((p) => ({
-        ...p,
-        designation_id: String(matched.id || matched._id),
-        designation: matched.name || matched.title || "",
-      }));
-    } else {
-      setForm((p) => ({ ...p, designation_id: "", designation: "" }));
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) return toast.error("পূর্ণ নাম লিখুন");
     if (!form.gender) return toast.error("লিঙ্গ নির্বাচন করুন");
     if (!form.phone.trim()) return toast.error("মোবাইল নম্বর লিখুন");
     if (!form.role) return toast.error("ভূমিকা (Role) নির্বাচন করুন");
-    if (!form.designation.trim()) return toast.error("পদবী নির্বাচন করুন");
     if (!form.joinDate) return toast.error("যোগদানের তারিখ নির্বাচন করুন");
 
     setSaving(true);
@@ -169,7 +150,7 @@ const StaffFormModal = ({
         email: String(form.email || "").trim() || null,
         dob: form.dob || null,
         role: form.role,
-        designation: form.designation.trim(),
+        designation: form.designation.trim() || null,
         designation_id: form.designation_id ? Number(form.designation_id) || null : null,
         joinDate: form.joinDate,
         totalExperience: String(form.totalExperience || "").trim() || null,
@@ -294,7 +275,6 @@ const StaffFormModal = ({
                   >
                     <option value="Male">পুরুষ (Male)</option>
                     <option value="Female">মহিলা (Female)</option>
-                    <option value="Other">অন্যান্য (Other)</option>
                   </select>
                 </Field>
 
@@ -356,33 +336,6 @@ const StaffFormModal = ({
                   </select>
                 </Field>
 
-                <Field label="পদবী" required>
-                  <div className="flex gap-2">
-                    <select
-                      value={form.designation_id || form.designation}
-                      onChange={(e) => handleDesignationSelect(e.target.value)}
-                      className={`${inputCls} flex-1 min-w-0`}
-                    >
-                      <option value="">পদবী নির্বাচন করুন</option>
-                      {designations.map((d) => (
-                        <option key={d.id || d._id} value={String(d.id || d._id)}>
-                          {d.name || d.title}
-                        </option>
-                      ))}
-                    </select>
-                    {onQuickAddDesignation && (
-                      <button
-                        type="button"
-                        onClick={onQuickAddDesignation}
-                        title="নতুন পদবী যোগ করুন"
-                        className="px-3 rounded-xl bg-[#e8f5f0] text-[#1C7D5A] hover:bg-[#1C7D5A] hover:text-white border border-[#1C7D5A]/30 transition-colors cursor-pointer shrink-0"
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
-                </Field>
-
                 <Field label="যোগদানের তারিখ" required>
                   <input
                     type="date"
@@ -402,7 +355,7 @@ const StaffFormModal = ({
                   />
                 </Field>
 
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2 lg:col-span-3">
                   <Field label="শিক্ষাগত যোগ্যতা">
                     <input
                       type="text"

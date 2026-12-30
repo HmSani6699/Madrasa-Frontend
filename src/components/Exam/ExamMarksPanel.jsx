@@ -40,11 +40,14 @@ const ExamMarksPanel = ({ exams = [], classes = [], refreshToken = 0, onDataChan
   const [loaded, setLoaded] = useState(false);
 
   const [rows, setRows] = useState([]);
+  const [matrixSubjects, setMatrixSubjects] = useState([]);
   const [grades, setGrades] = useState([]);
   const [schedule, setSchedule] = useState({ full_marks: 100, pass_marks: 33 });
   const [summary, setSummary] = useState({});
   const [pagination, setPagination] = useState({ total: 0, page: 1, limit: 30, totalPages: 1 });
   const [dirtyMap, setDirtyMap] = useState({});
+
+  const isAllSubjects = selectedSubject === "all";
 
   // Default to first exam when available
   useEffect(() => {
@@ -74,7 +77,11 @@ const ExamMarksPanel = ({ exams = [], classes = [], refreshToken = 0, onDataChan
         setSectionOptions(secs);
         setSubjectOptions(subs);
         setSelectedSubject((prev) =>
-          subs.some((s) => String(s.id) === String(prev)) ? prev : ""
+          prev === "all" || subs.some((s) => String(s.id) === String(prev))
+            ? prev
+            : subs.length > 0
+              ? "all"
+              : ""
         );
       })
       .catch(() => {
@@ -111,6 +118,7 @@ const ExamMarksPanel = ({ exams = [], classes = [], refreshToken = 0, onDataChan
       if (res.data?.success && res.data?.data) {
         const d = res.data.data;
         setRows(d.rows || []);
+        setMatrixSubjects(d.subjects || []);
         setGrades(d.grades || []);
         setSchedule(d.schedule || { full_marks: 100, pass_marks: 33 });
         setSummary(d.summary || {});
@@ -149,9 +157,70 @@ const ExamMarksPanel = ({ exams = [], classes = [], refreshToken = 0, onDataChan
     setDirtyMap((prev) => ({ ...prev, [studentId]: true }));
   };
 
+  const updateMatrixCell = (studentId, subjectId, maxMarks, value) => {
+    if (value !== "" && (Number(value) < 0 || Number(value) > Number(maxMarks || 100))) return;
+    setRows((prev) =>
+      prev.map((row) => {
+        if (row.student_id !== studentId) return row;
+        return {
+          ...row,
+          marks: {
+            ...(row.marks || {}),
+            [subjectId]: {
+              ...(row.marks?.[subjectId] || {}),
+              marks_obtained: value,
+            },
+          },
+        };
+      })
+    );
+    setDirtyMap((prev) => ({ ...prev, [`${studentId}:${subjectId}`]: true }));
+  };
+
   const dirtyCount = Object.keys(dirtyMap).length;
 
   const handleSaveBulk = async () => {
+    if (isAllSubjects) {
+      const entries = [];
+      for (const r of rows) {
+        for (const sub of matrixSubjects) {
+          if (!dirtyMap[`${r.student_id}:${sub.id}`]) continue;
+          const val = r.marks?.[sub.id]?.marks_obtained;
+          if (val !== "" && val !== null && val !== undefined) {
+            entries.push({
+              student_id: r.student_id,
+              subject_id: sub.id,
+              marks_obtained: Number(val),
+              is_absent: false,
+              remarks: r.marks?.[sub.id]?.remarks || null,
+            });
+          }
+        }
+      }
+      if (entries.length === 0) {
+        return toast.error("সংরক্ষণের জন্য কোনো পরিবর্তিত নম্বর নেই");
+      }
+      setSaving(true);
+      try {
+        const res = await axiosInstance.post("/v1/examination/marks/bulk", {
+          exam_id: selectedExam,
+          class_id: selectedClass,
+          section_id: selectedSection || null,
+          subject_id: "all",
+          entries,
+        });
+        toast.success(res.data?.message || "নম্বর সফলভাবে সংরক্ষিত হয়েছে");
+        setDirtyMap({});
+        fetchRoster();
+        onDataChange?.();
+      } catch (err) {
+        toast.error(err.response?.data?.message || "নম্বর সংরক্ষণে সমস্যা হয়েছে");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     const entries = rows
       .filter((r) => dirtyMap[r.student_id] || (r.is_absent && !r.result_id))
       .filter((r) => r.is_absent || (r.marks_obtained !== "" && r.marks_obtained !== null))
@@ -268,6 +337,7 @@ const ExamMarksPanel = ({ exams = [], classes = [], refreshToken = 0, onDataChan
             className="w-full px-3 py-2 rounded-[8px] bg-white border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:border-[#1C7D5A] disabled:opacity-50 cursor-pointer"
           >
             <option value="">বিষয় নির্বাচন করুন</option>
+            {subjectOptions.length > 0 && <option value="all">সকল বিষয়</option>}
             {subjectOptions.map((sub) => (
               <option key={sub.id} value={sub.id}>
                 {sub.name}
@@ -295,7 +365,9 @@ const ExamMarksPanel = ({ exams = [], classes = [], refreshToken = 0, onDataChan
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
                 <span className="px-3 py-1.5 rounded-full bg-[#eaf4f0] text-[#123628]">
-                  পূর্ণ নম্বর: {toBnNumber(schedule.full_marks)} • পাস: {toBnNumber(schedule.pass_marks)}
+                  {isAllSubjects
+                    ? "বিষয়ভিত্তিক পূর্ণ নম্বর"
+                    : `পূর্ণ নম্বর: ${toBnNumber(schedule.full_marks)} • পাস: ${toBnNumber(schedule.pass_marks)}`}
                 </span>
                 <span className="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 inline-flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -363,7 +435,104 @@ const ExamMarksPanel = ({ exams = [], classes = [], refreshToken = 0, onDataChan
           </div>
 
           {/* Marking Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-100">
+          {isAllSubjects ? (
+            <div className="overflow-x-auto rounded-xl border border-slate-100">
+              <table className="w-full">
+                <thead className="bg-[#f4f8f6]">
+                  <tr className="text-[11px] font-extrabold text-slate-600">
+                    <th className="px-4 py-3 text-left whitespace-nowrap">রোল</th>
+                    <th className="px-4 py-3 text-left whitespace-nowrap min-w-[170px]">শিক্ষার্থীর নাম</th>
+                    {matrixSubjects.map((sub) => (
+                      <th key={sub.id} className="px-3 py-3 text-center whitespace-nowrap min-w-[120px]">
+                        <div className="text-slate-800 font-extrabold">{sub.name}</div>
+                        <div className="text-[10px] font-semibold text-slate-400">
+                          পূর্ণমান: {toBnNumber(sub.full_marks)}
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={2 + Math.max(matrixSubjects.length, 1)} className="py-14 text-center">
+                        <Loader2 className="w-6 h-6 animate-spin text-[#1C7D5A] mx-auto mb-2" />
+                        <p className="text-xs font-bold text-slate-500">শিক্ষার্থীর তালিকা লোড হচ্ছে...</p>
+                      </td>
+                    </tr>
+                  ) : rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={2 + Math.max(matrixSubjects.length, 1)} className="py-14 text-center text-xs font-bold text-slate-500">
+                        কোনো শিক্ষার্থী পাওয়া যায়নি
+                      </td>
+                    </tr>
+                  ) : (
+                    rows.map((row) => (
+                      <tr key={row.student_id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-4 py-3 text-sm font-black text-[#1C7D5A] whitespace-nowrap">
+                          {row.roll_number ? `#${toBnNumber(row.roll_number)}` : "—"}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="flex items-center gap-2.5">
+                            {row.photo ? (
+                              <img
+                                src={row.photo}
+                                alt={row.student_name}
+                                className="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-100"
+                              />
+                            ) : (
+                              <span
+                                className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${getAvatarTone(row.student_id)}`}
+                              >
+                                {getStudentInitials(row.student_name)}
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-slate-800 truncate">{row.student_name}</p>
+                              <p className="text-[10px] font-bold text-slate-400">
+                                {row.student_code}
+                                {row.section_name ? ` • ${row.section_name}` : ""}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        {matrixSubjects.map((sub) => {
+                          const cell = row.marks?.[sub.id] || {};
+                          const isDirty = Boolean(dirtyMap[`${row.student_id}:${sub.id}`]);
+                          return (
+                            <td key={sub.id} className="px-3 py-2.5 text-center">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                max={sub.full_marks || 100}
+                                value={cell.marks_obtained ?? ""}
+                                onChange={(e) =>
+                                  updateMatrixCell(
+                                    row.student_id,
+                                    sub.id,
+                                    sub.full_marks || 100,
+                                    e.target.value
+                                  )
+                                }
+                                placeholder="—"
+                                className={`w-24 px-3 py-1.5 rounded-[8px] border text-center text-sm font-black text-slate-800 outline-none focus:border-[#1C7D5A] transition-colors ${
+                                  isDirty
+                                    ? "border-[#1C7D5A] bg-[#e8f5f0]/70"
+                                    : "border-slate-200 bg-[#e8f5f0]/30 focus:bg-white"
+                                }`}
+                              />
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-slate-100">
             <table className="w-full">
               <thead className="bg-[#f4f8f6]">
                 <tr className="text-[11px] font-extrabold text-slate-600">
@@ -491,6 +660,7 @@ const ExamMarksPanel = ({ exams = [], classes = [], refreshToken = 0, onDataChan
               </tbody>
             </table>
           </div>
+          )}
 
           <ServerPagination
             page={pagination.page}

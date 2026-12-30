@@ -79,8 +79,6 @@ const AcademicSection = ({
           badgeText="সক্রিয়"
           icon={Users}
           tone="teal"
-          progressPercent={100}
-          progressLabel={`বোর্ডিং / আবাসিক: ${formatBnNumber(kpis.boardingStudents ?? 0)} জন`}
           loading={loading}
         />
 
@@ -91,8 +89,6 @@ const AcademicSection = ({
           badgeText={`${formatBnNumber(kpis.presentRateToday ?? 0)}%`}
           icon={UserCheck}
           tone="emerald"
-          progressPercent={kpis.presentRateToday ?? 0}
-          progressLabel={`উপস্থিতির হার: ${formatBnNumber(kpis.presentRateToday ?? 0)}%`}
           loading={loading}
         />
 
@@ -103,8 +99,6 @@ const AcademicSection = ({
           badgeText={`${formatBnNumber(kpis.absentRateToday ?? 0)}%`}
           icon={UserX}
           tone="rose"
-          progressPercent={kpis.absentRateToday ?? 0}
-          progressLabel={`অনুপস্থিতির হার: ${formatBnNumber(kpis.absentRateToday ?? 0)}%`}
           loading={loading}
         />
 
@@ -115,10 +109,7 @@ const AcademicSection = ({
           badgeText="স্টাফ"
           icon={GraduationCap}
           tone="amber"
-          footerPill={{
-            label: "আজকের উপস্থিত স্টাফ",
-            value: `${formatBnNumber(kpis.staffPresentToday ?? 0)} / ${formatBnNumber(kpis.totalStaff ?? 0)}`,
-          }}
+
           loading={loading}
         />
       </div>
@@ -135,7 +126,6 @@ const AcademicSection = ({
                 <h3 className="text-base font-bold text-[#123628] dark:text-fg-main">
                   শ্রেণি ভিত্তিক হাজিরা ও শিক্ষার্থী
                 </h3>
-                <p className="text-xs text-fg-muted">সকল শ্রেণির মোট শিক্ষার্থী ও আজকের উপস্থিতি</p>
               </div>
             </div>
 
@@ -171,9 +161,8 @@ const AcademicSection = ({
             </div>
           ) : (
             <div
-              className={`h-60 w-full transition-opacity ${
-                sectionLoading.classAttendance ? "opacity-60" : "opacity-100"
-              }`}
+              className={`h-60 w-full transition-opacity ${sectionLoading.classAttendance ? "opacity-60" : "opacity-100"
+                }`}
             >
               <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <BarChart data={classAttendance} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
@@ -238,7 +227,6 @@ const AcademicSection = ({
                   <h3 className="text-base font-bold text-[#123628] dark:text-fg-main">
                     শিক্ষার্থী অনুপাত
                   </h3>
-                  <p className="text-xs text-fg-muted">মোট শিক্ষার্থীর শ্রেণিবিন্যাস</p>
                 </div>
               </div>
 

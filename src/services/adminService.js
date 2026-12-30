@@ -107,6 +107,18 @@ const adminService = {
     return response.data;
   },
 
+  resetMadrasaPassword: async (id, newPassword) => {
+    const response = await axiosInstance.post(endpoints.admin.resetMadrasaPassword(id), {
+      newPassword,
+    });
+    return response.data;
+  },
+
+  impersonateMadrasa: async (id) => {
+    const response = await axiosInstance.post(endpoints.admin.impersonateMadrasa(id));
+    return response.data;
+  },
+
   getPlans: async () => {
     const response = await axiosInstance.get(endpoints.admin.plans);
     return response.data;

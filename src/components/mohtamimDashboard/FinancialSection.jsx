@@ -71,21 +71,19 @@ const FinancialSection = ({
       {/* Row 1: 4 Financial KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KpiCard
-          title="সর্বমোট আয় (সংগ্রহ)"
+          title="সর্বমোট আয় "
           value={formatBDT(kpis.totalCollection)}
-          subtitle={`নিট উদ্বৃত্ত: ${formatBDT(kpis.netBalance)}`}
+
           badgeText="আদায় হার"
           icon={Wallet}
           tone="emerald"
-          progressPercent={kpis.collectionRate ?? 0}
-          progressLabel={`মাসিক আদায় হার: ${formatBnNumber(kpis.collectionRate ?? 0)}%`}
           loading={loading}
         />
 
         <KpiCard
           title="চলতি মাসের আয়"
           value={formatBDT(kpis.thisMonthIncome)}
-          subtitle={`সর্বমোট আয়: ${formatBDT(kpis.totalCollection)}`}
+
           badgeText="মাসিক আয়"
           icon={TrendingUp}
           tone="teal"
@@ -97,7 +95,6 @@ const FinancialSection = ({
         <KpiCard
           title="সর্বমোট ব্যয়"
           value={formatBDT(kpis.totalExpense)}
-          subtitle={`চলতি মাসে ব্যয়: ${formatBDT(kpis.thisMonthExpense)}`}
           badgeText="মোট খরচ"
           icon={TrendingDown}
           tone="rose"
@@ -109,14 +106,10 @@ const FinancialSection = ({
         <KpiCard
           title="মোট বকেয়া পাওনা"
           value={formatBDT(kpis.totalDue)}
-          subtitle={`বকেয়া শিক্ষার্থী: ${formatBnNumber(kpis.dueStudentsCount ?? 0)} জন`}
           badgeText="বকেয়া"
           icon={AlertCircle}
           tone="amber"
-          footerPill={{
-            label: "বকেয়া তালিকা",
-            value: `${formatBnNumber(kpis.dueStudentsCount ?? 0)} জন`,
-          }}
+
           loading={loading}
         />
       </div>
@@ -342,9 +335,8 @@ const FinancialSection = ({
             </div>
             {accounts.length > 0 && (
               <div
-                className={`flex flex-wrap gap-1.5 pt-1 transition-opacity ${
-                  sectionLoading.accounts ? "opacity-60" : "opacity-100"
-                }`}
+                className={`flex flex-wrap gap-1.5 pt-1 transition-opacity ${sectionLoading.accounts ? "opacity-60" : "opacity-100"
+                  }`}
               >
                 {accounts.map((acc) => (
                   <span
@@ -432,9 +424,8 @@ const FinancialSection = ({
               </div>
             ) : (
               <div
-                className={`h-56 w-full transition-opacity ${
-                  sectionLoading.classFeeCollection ? "opacity-60" : "opacity-100"
-                }`}
+                className={`h-56 w-full transition-opacity ${sectionLoading.classFeeCollection ? "opacity-60" : "opacity-100"
+                  }`}
               >
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={classFeeCollection} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Search,
   MoreHorizontal,
@@ -29,6 +29,8 @@ import {
   ChevronDown,
   ChevronUp,
   RotateCcw,
+  KeyRound,
+  LogIn,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -47,9 +49,11 @@ import ViewMadrasaModal from "../../components/ViewMadrasaModal";
 import EditMadrasaModal from "../../components/EditMadrasaModal";
 import ChangeStatusModal from "../../components/ChangeStatusModal";
 import DeleteConfirmationModal from "../../components/DeleteConfirmationModal";
+import ResetMadrasaPasswordModal from "../../components/ResetMadrasaPasswordModal";
 import CopyableMadrasaId from "../../components/CopyableMadrasaId";
 import PaginationBar from "../../components/PaginationBar";
 import adminService from "../../services/adminService";
+import { useAuth } from "../../context/AuthContext";
 import toast from "react-hot-toast";
 import { formatLimitLabel, isUnlimitedLimit } from "../../utils/planUtils";
 import { toBnNumber } from "../../utils/admissionHelpers";
@@ -182,11 +186,35 @@ const MadrasaList = () => {
   }, [searchInput]);
 
   // CRUD States
+  const navigate = useNavigate();
+  const { startImpersonation } = useAuth();
   const [selectedMadrasa, setSelectedMadrasa] = useState(null);
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isChangeStatusOpen, setIsChangeStatusOpen] = useState(false);
+  const [isResetPasswordOpen, setIsResetPasswordOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [impersonatingId, setImpersonatingId] = useState(null);
+
+  const handleImpersonateMadrasa = async (item) => {
+    const id = item?._id || item?.id;
+    if (!id || impersonatingId) return;
+    setImpersonatingId(id);
+    setDropdownMenu(null);
+    try {
+      const res = await adminService.impersonateMadrasa(id);
+      if (res?.success && res?.data?.accessToken) {
+        toast.success(`${item.name} প্যানেলে প্রবেশ করা হচ্ছে...`);
+        startImpersonation(res.data);
+      } else {
+        toast.error(res?.message || "প্যানেলে প্রবেশ করা যায়নি।");
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || "প্যানেলে প্রবেশ করতে সমস্যা হয়েছে।");
+    } finally {
+      setImpersonatingId(null);
+    }
+  };
 
   // Portal Dropdown State
   const [dropdownMenu, setDropdownMenu] = useState(null);
@@ -1139,6 +1167,30 @@ const MadrasaList = () => {
               অবস্থা পরিবর্তন
             </button>
 
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setSelectedMadrasa(dropdownMenu.item);
+                setIsResetPasswordOpen(true);
+                setDropdownMenu(null);
+              }}
+              className="w-full px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-[#f4f7f5] flex items-center gap-2.5 cursor-pointer"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-amber-600" />
+              পাসওয়ার্ড রিসেট
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleImpersonateMadrasa(dropdownMenu.item)}
+              className="w-full px-3.5 py-2 text-xs font-bold text-[#1C7D5A] hover:bg-emerald-50 flex items-center gap-2.5 cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5 text-[#1C7D5A]" />
+              প্যানেলে প্রবেশ করুন
+            </button>
+
             <div className="my-1 border-t border-slate-100" />
 
             <button
@@ -1188,6 +1240,12 @@ const MadrasaList = () => {
           setIsChangeStatusOpen(false);
           handleRefreshAll();
         }}
+        madrasa={selectedMadrasa}
+      />
+
+      <ResetMadrasaPasswordModal
+        isOpen={isResetPasswordOpen}
+        onClose={() => setIsResetPasswordOpen(false)}
         madrasa={selectedMadrasa}
       />
 

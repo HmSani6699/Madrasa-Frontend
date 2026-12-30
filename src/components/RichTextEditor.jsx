@@ -1,39 +1,76 @@
-import React, { useRef, useEffect } from 'react';
-import { Bold, Italic, Underline, List, ListOrdered, Link, Undo, Redo, Image as ImageIcon } from 'lucide-react';
-import { compressImageFile } from '../utils/imageUpload';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
+import {
+  Bold,
+  Italic,
+  Underline,
+  List,
+  ListOrdered,
+  Link,
+  Undo,
+  Redo,
+  Image as ImageIcon,
+  Loader2,
+} from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import axiosInstance from '../api/axiosInstance';
+import { compressImageFile, resolveHtmlMediaUrls } from '../utils/imageUpload';
 
-const RichTextEditor = ({ title, value, setValue, placeholder }) => {
+const RichTextEditor = ({
+  title,
+  value,
+  onChange,
+  setValue,
+  placeholder = 'এখানে বিস্তারিত লিখুন...',
+  uploadCategory = 'syllabus',
+}) => {
   const editorRef = useRef(null);
   const fileInputRef = useRef(null);
+  const lastEmittedRef = useRef('');
+  const [uploadingImage, setUploadingImage] = useState(false);
 
+  const emitChange = useCallback(
+    (html) => {
+      lastEmittedRef.current = html;
+      const handler = onChange || setValue;
+      if (typeof handler === 'function') {
+        handler(html);
+      }
+    },
+    [onChange, setValue]
+  );
+
+  // Sync external `value` changes (e.g. opening Add/Edit modal) without resetting cursor while typing
   useEffect(() => {
-    if (editorRef.current && editorRef.current.innerHTML !== value) {
-      editorRef.current.innerHTML = value || '';
+    const resolved = resolveHtmlMediaUrls(value || '');
+    if (editorRef.current && resolved !== lastEmittedRef.current && editorRef.current.innerHTML !== resolved) {
+      editorRef.current.innerHTML = resolved;
+      lastEmittedRef.current = resolved;
     }
-  }, []);
+  }, [value]);
 
-  const executeCommand = (command, value = null) => {
-    document.execCommand(command, false, value);
+  const handleInput = useCallback(() => {
     if (editorRef.current) {
-      setValue(editorRef.current.innerHTML);
+      emitChange(editorRef.current.innerHTML);
     }
-  };
+  }, [emitChange]);
 
-  const handleInput = () => {
+  const executeCommand = (command, cmdValue = null) => {
     if (editorRef.current) {
-      setValue(editorRef.current.innerHTML);
+      editorRef.current.focus();
     }
+    document.execCommand(command, false, cmdValue);
+    handleInput();
   };
 
   useEffect(() => {
     const handleDblClick = (e) => {
       if (e.target.tagName === 'IMG') {
-        const currentWidth = e.target.style.width || e.target.width + 'px';
-        const newWidth = prompt('Enter new image width (e.g., 50%, 300px):', currentWidth);
+        const currentWidth = e.target.style.width || (e.target.width ? `${e.target.width}px` : '100%');
+        const newWidth = prompt('ইমেজের প্রস্থ লিখুন (যেমন: 50%, 300px):', currentWidth);
         if (newWidth) {
           e.target.style.width = newWidth;
           e.target.style.height = 'auto';
-          handleInput(); // Save changes
+          handleInput();
         }
       }
     };
@@ -45,44 +82,67 @@ const RichTextEditor = ({ title, value, setValue, placeholder }) => {
     return () => {
       if (editor) editor.removeEventListener('dblclick', handleDblClick);
     };
-  }, []);
+  }, [handleInput]);
 
   const handleImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (file) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingImage(true);
+    try {
+      const compressedDataUrl = await compressImageFile(file, {
+        maxWidth: 1200,
+        maxHeight: 1200,
+        quality: 0.82,
+        maxBytes: 350 * 1024,
+      });
+
+      let imageSrc = compressedDataUrl;
       try {
-        const compressed = await compressImageFile(file, {
-          maxWidth: 1000,
-          maxHeight: 1000,
-          quality: 0.8,
-          maxBytes: 300 * 1024,
+        const res = await axiosInstance.post('/media/v1/upload', {
+          image: compressedDataUrl,
+          category: uploadCategory,
         });
-        executeCommand('insertImage', compressed);
-        if (editorRef.current) {
-          const images = editorRef.current.getElementsByTagName('img');
-          const lastImage = images[images.length - 1];
-          if (lastImage) {
-            lastImage.title = "Double-click to resize";
-            lastImage.style.maxWidth = "100%";
-            handleInput();
-          }
+        if (res.data?.success && res.data?.data?.url) {
+          imageSrc = res.data.data.url;
         }
-      } catch (err) {
-        console.error('Image compression failed:', err);
+      } catch (uploadErr) {
+        toast.error(uploadErr?.response?.data?.message || 'সার্ভারে ছবি আপলোড করা যায়নি');
+        return;
       }
-    }
-    // Reset file input
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+
+      if (editorRef.current) {
+        editorRef.current.focus();
+      }
+      document.execCommand('insertImage', false, imageSrc);
+      if (editorRef.current) {
+        const images = editorRef.current.getElementsByTagName('img');
+        const lastImage = images[images.length - 1];
+        if (lastImage) {
+          lastImage.title = 'রিসাইজ করতে ডাবল-ক্লিক করুন';
+          lastImage.style.maxWidth = '100%';
+          lastImage.style.borderRadius = '8px';
+        }
+        handleInput();
+      }
+      toast.success('ছবি সার্ভারে আপলোড হয়েছে');
+    } catch (err) {
+      toast.error(err?.message || 'ছবি প্রসেস করা যায়নি');
+    } finally {
+      setUploadingImage(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
-  const ToolbarButton = ({ icon: Icon, onClick, title, active = false }) => (
+  const ToolbarButton = ({ icon: Icon, onClick, title: btnTitle, active = false, disabled = false }) => (
     <button
       type="button"
       onClick={onClick}
-      title={title}
-      className={`p-1.5 rounded hover:bg-emerald-100 transition-colors ${
+      disabled={disabled}
+      title={btnTitle}
+      className={`p-1.5 rounded hover:bg-emerald-100 transition-colors cursor-pointer disabled:opacity-50 ${
         active ? 'bg-emerald-100 text-emerald-600' : 'text-slate-600'
       }`}
     >
@@ -103,10 +163,14 @@ const RichTextEditor = ({ title, value, setValue, placeholder }) => {
           <ToolbarButton icon={List} onClick={() => executeCommand('insertUnorderedList')} title="Bullet List" />
           <ToolbarButton icon={ListOrdered} onClick={() => executeCommand('insertOrderedList')} title="Numbered List" />
           <div className="w-[1px] h-4 bg-slate-300 mx-1" />
-          <ToolbarButton icon={Link} onClick={() => {
-            const url = prompt('Enter URL:');
-            if (url) executeCommand('createLink', url);
-          }} title="Link" />
+          <ToolbarButton
+            icon={Link}
+            onClick={() => {
+              const url = prompt('লিংক URL লিখুন:');
+              if (url) executeCommand('createLink', url);
+            }}
+            title="Link"
+          />
           <input
             type="file"
             accept="image/*"
@@ -114,36 +178,42 @@ const RichTextEditor = ({ title, value, setValue, placeholder }) => {
             onChange={handleImageUpload}
             className="hidden"
           />
-          <ToolbarButton icon={ImageIcon} onClick={() => {
-            fileInputRef.current?.click();
-          }} title="Upload Image" />
+          <ToolbarButton
+            icon={uploadingImage ? Loader2 : ImageIcon}
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploadingImage}
+            title={uploadingImage ? 'ছবি আপলোড হচ্ছে...' : 'ছবি যোগ করুন'}
+          />
+          {uploadingImage && (
+            <span className="text-[11px] font-bold text-emerald-700 ml-1">আপলোড হচ্ছে...</span>
+          )}
           <div className="flex-1" />
           <ToolbarButton icon={Undo} onClick={() => executeCommand('undo')} title="Undo" />
           <ToolbarButton icon={Redo} onClick={() => executeCommand('redo')} title="Redo" />
         </div>
 
         {/* Editable Area */}
-        <div
-          ref={editorRef}
-          contentEditable
-          onInput={handleInput}
-          placeholder={placeholder}
-          className="p-4 min-h-[150px] outline-none prose prose-sm max-w-none text-slate-800"
-          style={{
-            wordBreak: 'break-word',
-          }}
-        />
-        {editorRef.current?.innerHTML === '' && (
-          <div className="absolute top-0 left-0 p-4 text-slate-400 pointer-events-none">
-            {placeholder}
-          </div>
-        )}
+        <div className="relative">
+          <div
+            ref={editorRef}
+            contentEditable
+            onInput={handleInput}
+            data-placeholder={placeholder}
+            className="rte-editable p-4 min-h-[170px] max-h-[360px] overflow-y-auto outline-none prose prose-sm max-w-none text-slate-800"
+            style={{ wordBreak: 'break-word' }}
+          />
+        </div>
       </div>
       <style>{`
-        [contenteditable]:empty:before {
-          content: attr(placeholder);
+        .rte-editable:empty:before {
+          content: attr(data-placeholder);
           color: #94a3b8;
-          cursor: text;
+          pointer-events: none;
+        }
+        .rte-editable img {
+          max-width: 100%;
+          border-radius: 8px;
+          margin: 8px 0;
         }
       `}</style>
     </div>

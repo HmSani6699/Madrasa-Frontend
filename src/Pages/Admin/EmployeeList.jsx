@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   Search,
   SlidersHorizontal,
@@ -9,7 +9,6 @@ import {
   UserX,
   GraduationCap,
   Briefcase,
-  Award,
   MoreHorizontal,
   Eye,
   Pencil,
@@ -20,7 +19,6 @@ import {
   RotateCcw,
   Loader2,
   AlertTriangle,
-  Plus,
   Power,
   Building2,
 } from "lucide-react";
@@ -31,7 +29,6 @@ import ExportMenu from "../../components/ExportMenu";
 import ServerPagination from "../../components/ServerPagination";
 import StaffFormModal from "../../components/Staff/StaffFormModal";
 import StaffDetailModal from "../../components/Staff/StaffDetailModal";
-import DesignationModal from "../../components/Staff/DesignationModal";
 import {
   toBnNumber,
   getStudentInitials,
@@ -46,7 +43,6 @@ const DEFAULT_FILTERS = {
   status: "all",
   role: "all",
   department: "all",
-  designation_id: "all",
 };
 
 const ROLE_LABELS = {
@@ -80,12 +76,7 @@ const DEPARTMENT_OPTIONS = [
 
 const EmployeeList = () => {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const { currentMadrasa } = useAuth();
-
-  // Active inner tab: "staff" | "designations"
-  const initialTab = searchParams.get("tab") === "designations" ? "designations" : "staff";
-  const [activeTab, setActiveTab] = useState(initialTab);
 
   // Staff search & server-side filters
   const [searchInput, setSearchInput] = useState("");
@@ -109,19 +100,6 @@ const EmployeeList = () => {
   });
   const [loading, setLoading] = useState(true);
 
-  // Designations reference dropdown (cached for modals & filter)
-  const [allDesignations, setAllDesignations] = useState([]);
-
-  // Designation tab server-side pagination state
-  const [desigSearchInput, setDesigSearchInput] = useState("");
-  const debouncedDesigSearch = useDebouncedValue(desigSearchInput, 300);
-  const [desigPage, setDesigPage] = useState(1);
-  const [desigLimit, setDesigLimit] = useState(10);
-  const [desigRows, setDesigRows] = useState([]);
-  const [desigTotal, setDesigTotal] = useState(0);
-  const [desigTotalPages, setDesigTotalPages] = useState(1);
-  const [desigLoading, setDesigLoading] = useState(false);
-
   // Selection, menus & modals
   const [selectedIds, setSelectedIds] = useState([]);
   const [openMenuId, setOpenMenuId] = useState(null);
@@ -129,23 +107,10 @@ const EmployeeList = () => {
   const [staffModalOpen, setStaffModalOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState(null);
   const [viewingStaff, setViewingStaff] = useState(null);
-  const [desigModalOpen, setDesigModalOpen] = useState(false);
-  const [editingDesig, setEditingDesig] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
 
   const staffReqSeqRef = useRef(0);
-  const desigReqSeqRef = useRef(0);
-
-  // Sync tab param cleanly
-  const switchTab = (nextTab) => {
-    setActiveTab(nextTab);
-    setOpenMenuId(null);
-    const nextParams = new URLSearchParams(searchParams);
-    if (nextTab === "designations") nextParams.set("tab", "designations");
-    else nextParams.delete("tab");
-    setSearchParams(nextParams, { replace: true });
-  };
 
   // Close row action dropdown when clicking outside
   useEffect(() => {
@@ -161,22 +126,6 @@ const EmployeeList = () => {
     };
   }, []);
 
-  // Load designations dropdown list once (small lookup table)
-  const fetchAllDesignations = useCallback(async () => {
-    try {
-      const res = await axiosInstance.get("/v1/designations", { params: { status: "active" } });
-      if (res.data?.success) {
-        setAllDesignations(res.data.data || []);
-      }
-    } catch {
-      // silent fallback
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchAllDesignations();
-  }, [fetchAllDesignations]);
-
   // Fetch paginated staff + aggregate KPI stats from backend
   const fetchStaff = useCallback(async () => {
     const seq = ++staffReqSeqRef.current;
@@ -189,7 +138,6 @@ const EmployeeList = () => {
         ...(filters.status !== "all" ? { status: filters.status } : {}),
         ...(filters.role !== "all" ? { role: filters.role } : {}),
         ...(filters.department !== "all" ? { department: filters.department } : {}),
-        ...(filters.designation_id !== "all" ? { designation_id: filters.designation_id } : {}),
         ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
       };
       const res = await axiosInstance.get("/v1/staff", { params });
@@ -218,46 +166,9 @@ const EmployeeList = () => {
     setPage(1);
   }, [debouncedSearch]);
 
-  // Fetch paginated designations (lazy — only when Designations tab is active!)
-  const fetchDesignationsTab = useCallback(async () => {
-    const seq = ++desigReqSeqRef.current;
-    setDesigLoading(true);
-    try {
-      const params = {
-        page: desigPage,
-        limit: desigLimit,
-        includeStats: "true",
-        ...(debouncedDesigSearch.trim() ? { search: debouncedDesigSearch.trim() } : {}),
-      };
-      const res = await axiosInstance.get("/v1/designations", { params });
-      if (seq !== desigReqSeqRef.current) return;
-      if (res.data?.success) {
-        setDesigRows(res.data.data || []);
-        setDesigTotal(Number(res.data.total || 0));
-        setDesigTotalPages(Math.max(1, Number(res.data.totalPages || 1)));
-      }
-    } catch (err) {
-      if (seq !== desigReqSeqRef.current) return;
-      toast.error(err.response?.data?.message || "পদবীর তালিকা লোড করা যায়নি");
-    } finally {
-      if (seq === desigReqSeqRef.current) setDesigLoading(false);
-    }
-  }, [desigPage, desigLimit, debouncedDesigSearch]);
-
-  useEffect(() => {
-    if (activeTab === "designations") {
-      fetchDesignationsTab();
-    }
-  }, [activeTab, fetchDesignationsTab]);
-
-  useEffect(() => {
-    setDesigPage(1);
-  }, [debouncedDesigSearch]);
-
   const activeFilterCount = Object.values(filters).filter((v) => v !== "all").length;
 
   const handleStatClick = (key) => {
-    switchTab("staff");
     if (key === "all") {
       setFilters(DEFAULT_FILTERS);
     } else if (key === "active" || key === "inactive") {
@@ -285,7 +196,6 @@ const EmployeeList = () => {
     ...(filters.status !== "all" ? { status: filters.status } : {}),
     ...(filters.role !== "all" ? { role: filters.role } : {}),
     ...(filters.department !== "all" ? { department: filters.department } : {}),
-    ...(filters.designation_id !== "all" ? { designation_id: filters.designation_id } : {}),
     ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
     ...(selectedIds.length > 0 ? { ids: selectedIds.join(",") } : {}),
   });
@@ -343,31 +253,7 @@ const EmployeeList = () => {
     }
   };
 
-  // Designation CRUD
-  const handleSaveDesignation = async (payload) => {
-    setActionBusy(true);
-    try {
-      const res = payload.id
-        ? await axiosInstance.put(`/v1/designations/${payload.id}`, payload)
-        : await axiosInstance.post("/v1/designations", payload);
-      if (res.data?.success) {
-        toast.success(
-          res.data.message || (payload.id ? "পদবী আপডেট হয়েছে!" : "নতুন পদবী যুক্ত হয়েছে!")
-        );
-        setDesigModalOpen(false);
-        setEditingDesig(null);
-        fetchAllDesignations();
-        if (activeTab === "designations") fetchDesignationsTab();
-        if (payload.id) fetchStaff();
-      }
-    } catch (err) {
-      toast.error(err.response?.data?.message || "পদবী সংরক্ষণ করা যায়নি");
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
-  // Confirmed mutations (Staff delete, status toggle, bulk status, Designation delete)
+  // Confirmed mutations (Staff delete, status toggle, bulk status)
   const executeConfirmedAction = async () => {
     if (!confirmAction) return;
     setActionBusy(true);
@@ -376,7 +262,6 @@ const EmployeeList = () => {
         const res = await axiosInstance.delete(`/v1/staff/${confirmAction.staff.id || confirmAction.staff._id}`);
         toast.success(res.data?.message || "স্টাফ রেকর্ড মুছে ফেলা হয়েছে");
         fetchStaff();
-        if (activeTab === "designations") fetchDesignationsTab();
       } else if (confirmAction.type === "staff-status") {
         const res = await axiosInstance.patch(
           `/v1/staff/${confirmAction.staff.id || confirmAction.staff._id}/status`,
@@ -391,13 +276,6 @@ const EmployeeList = () => {
         });
         toast.success(res.data?.message || "স্ট্যাটাস আপডেট হয়েছে");
         fetchStaff();
-      } else if (confirmAction.type === "desig-delete") {
-        const res = await axiosInstance.delete(
-          `/v1/designations/${confirmAction.desig.id || confirmAction.desig._id}`
-        );
-        toast.success(res.data?.message || "পদবী মুছে ফেলা হয়েছে");
-        fetchAllDesignations();
-        fetchDesignationsTab();
       }
       setConfirmAction(null);
     } catch (err) {
@@ -428,7 +306,7 @@ const EmployeeList = () => {
       topBorder: "border-t-[#123628]",
       iconBg: "bg-[#e7f3ee]",
       iconColor: "text-[#123628]",
-      activeRing: activeTab === "staff" && filters.status === "all" && filters.role === "all",
+      activeRing: filters.status === "all" && filters.role === "all",
     },
     {
       key: "active",
@@ -438,7 +316,7 @@ const EmployeeList = () => {
       topBorder: "border-t-[#1C7D5A]",
       iconBg: "bg-[#e7f8ef]",
       iconColor: "text-[#1C7D5A]",
-      activeRing: activeTab === "staff" && filters.status === "active",
+      activeRing: filters.status === "active",
     },
     {
       key: "teacher",
@@ -448,7 +326,7 @@ const EmployeeList = () => {
       topBorder: "border-t-[#EAB33C]",
       iconBg: "bg-[#fef7e6]",
       iconColor: "text-[#1e293b]",
-      activeRing: activeTab === "staff" && filters.role === "teacher",
+      activeRing: filters.role === "teacher",
     },
     {
       key: "inactive",
@@ -458,7 +336,7 @@ const EmployeeList = () => {
       topBorder: "border-t-[#F59E0B]",
       iconBg: "bg-[#fff6e0]",
       iconColor: "text-[#d97706]",
-      activeRing: activeTab === "staff" && filters.status === "inactive",
+      activeRing: filters.status === "inactive",
     },
   ];
 
@@ -479,22 +357,11 @@ const EmployeeList = () => {
               শিক্ষক ও স্টাফ ব্যবস্থাপনা
             </h1>
             <p className="text-xs sm:text-sm text-emerald-50/85 max-w-xl leading-relaxed">
-              স্টাফ তালিকা, নতুন নিয়োগ ও পদবী ব্যবস্থাপনা — সবকিছু এক জায়গায়, নিরাপদ ও দ্রুত।
+              স্টাফ তালিকা ও নতুন নিয়োগ ব্যবস্থাপনা — সবকিছু এক জায়গায়, নিরাপদ ও দ্রুত।
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setEditingDesig(null);
-                setDesigModalOpen(true);
-              }}
-              className="px-5 py-2.5 rounded-lg bg-white text-[#123628] hover:bg-emerald-50 text-sm font-extrabold shadow-xs transition-all inline-flex items-center gap-2 cursor-pointer"
-            >
-              <Award className="w-4 h-4 text-[#1C7D5A]" />
-              পদবী যোগ করুন
-            </button>
             <button
               type="button"
               onClick={() => {
@@ -539,146 +406,64 @@ const EmployeeList = () => {
         })}
       </section>
 
-      {/* Inner Switcher Tabs + Contextual Toolbar */}
-      <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
-          {/* Unified Hub Tabs */}
-          <div className="inline-flex items-center p-1 bg-white rounded-full border border-slate-200/80 shadow-xs self-start shrink-0">
+      {/* Search & Toolbar */}
+      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* Search Bar */}
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="নাম, আইডি বা মোবাইল নম্বর..."
+            className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-full text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15 transition-all"
+          />
+          {searchInput && (
             <button
               type="button"
-              onClick={() => switchTab("staff")}
-              className={`px-4 py-2 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                activeTab === "staff"
-                  ? "bg-[#1C7D5A] text-white shadow-xs"
-                  : "text-slate-600 hover:text-[#123628]"
-              }`}
+              onClick={() => setSearchInput("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 cursor-pointer"
             >
-              <Users className="w-3.5 h-3.5" />
-              স্টাফ তালিকা
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                  activeTab === "staff" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
-                }`}
-              >
-                {toBnNumber(stats.total)}
-              </span>
+              <X className="w-3.5 h-3.5" />
             </button>
-            <button
-              type="button"
-              onClick={() => switchTab("designations")}
-              className={`px-4 py-2 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                activeTab === "designations"
-                  ? "bg-[#1C7D5A] text-white shadow-xs"
-                  : "text-slate-600 hover:text-[#123628]"
-              }`}
-            >
-              <Award className="w-3.5 h-3.5" />
-              পদবী সমূহ
-              <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                  activeTab === "designations"
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-100 text-slate-500"
-                }`}
-              >
-                {toBnNumber(allDesignations.length)}
-              </span>
-            </button>
-          </div>
-
-          {/* Search Bar */}
-          {activeTab === "staff" ? (
-            <div className="relative w-full sm:max-w-xs">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="নাম, আইডি বা মোবাইল নম্বর..."
-                className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-full text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15 transition-all"
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  onClick={() => setSearchInput("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="relative w-full sm:max-w-xs">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                value={desigSearchInput}
-                onChange={(e) => setDesigSearchInput(e.target.value)}
-                placeholder="পদবীর নাম বা কোড লিখুন..."
-                className="w-full pl-10 pr-8 py-2.5 bg-white border border-slate-200 rounded-full text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#1C7D5A] focus:ring-2 focus:ring-[#1C7D5A]/15 transition-all"
-              />
-              {desigSearchInput && (
-                <button
-                  type="button"
-                  onClick={() => setDesigSearchInput("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
           )}
         </div>
 
         {/* Right Toolbar Actions */}
-        {activeTab === "staff" ? (
-          <div className="flex items-center gap-2.5 self-end lg:self-auto">
-            <ExportMenu
-              label="ডাউনলোড"
-              pdfLabel="PDF ডাউনলোড"
-              excelLabel="Excel ডাউনলোড"
-              csvLabel="CSV ডাউনলোড"
-              preparingLabel="তৈরি হচ্ছে..."
-              disabled={loading || exporting}
-              pdfLoading={exporting}
-              onExportPDF={handleExportPDF}
-              onExportExcel={handleExportExcel}
-              onExportCSV={handleExportCSV}
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setDraftFilters(filters);
-                setIsFilterOpen(true);
-              }}
-              className="px-5 py-2.5 rounded-lg bg-[#1C7D5A] hover:bg-[#166649] text-white text-sm font-bold inline-flex items-center gap-2 shadow-xs transition-all cursor-pointer"
-            >
-              <SlidersHorizontal className="w-4 h-4" />
-              <span>ফিল্টার</span>
-              {activeFilterCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.5 text-[10px] font-black rounded-full bg-[#EAB33C] text-[#123628]">
-                  {toBnNumber(activeFilterCount)}
-                </span>
-              )}
-            </button>
-          </div>
-        ) : (
+        <div className="flex items-center gap-2.5 self-end sm:self-auto">
+          <ExportMenu
+            label="ডাউনলোড"
+            pdfLabel="PDF ডাউনলোড"
+            excelLabel="Excel ডাউনলোড"
+            csvLabel="CSV ডাউনলোড"
+            preparingLabel="তৈরি হচ্ছে..."
+            disabled={loading || exporting}
+            pdfLoading={exporting}
+            onExportPDF={handleExportPDF}
+            onExportExcel={handleExportExcel}
+            onExportCSV={handleExportCSV}
+          />
           <button
             type="button"
             onClick={() => {
-              setEditingDesig(null);
-              setDesigModalOpen(true);
+              setDraftFilters(filters);
+              setIsFilterOpen(true);
             }}
-            className="px-5 py-2.5 rounded-lg bg-[#1C7D5A] hover:bg-[#166649] text-white text-sm font-bold inline-flex items-center gap-2 shadow-xs transition-all self-end lg:self-auto cursor-pointer"
+            className="px-5 py-2.5 rounded-lg bg-[#1C7D5A] hover:bg-[#166649] text-white text-sm font-bold inline-flex items-center gap-2 shadow-xs transition-all cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            <span>নতুন পদবী</span>
+            <SlidersHorizontal className="w-4 h-4" />
+            <span>ফিল্টার</span>
+            {activeFilterCount > 0 && (
+              <span className="ml-0.5 px-1.5 py-0.5 text-[10px] font-black rounded-full bg-[#EAB33C] text-[#123628]">
+                {toBnNumber(activeFilterCount)}
+              </span>
+            )}
           </button>
-        )}
+        </div>
       </section>
 
-      {/* Active Filter Pills (Staff Tab) */}
-      {activeTab === "staff" && activeFilterCount > 0 && (
+      {/* Active Filter Pills */}
+      {activeFilterCount > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-bold text-slate-500">সক্রিয় ফিল্টার:</span>
           {filters.status !== "all" && (
@@ -696,13 +481,6 @@ const EmployeeList = () => {
               বিভাগ: {filters.department}
             </span>
           )}
-          {filters.designation_id !== "all" && (
-            <span className="px-2.5 py-1 rounded-full bg-[#e8f5f0] text-[#123628] font-bold">
-              পদবী:{" "}
-              {allDesignations.find((d) => String(d.id || d._id) === String(filters.designation_id))?.name ||
-                filters.designation_id}
-            </span>
-          )}
           <button
             type="button"
             onClick={resetFilters}
@@ -713,8 +491,8 @@ const EmployeeList = () => {
         </div>
       )}
 
-      {/* Bulk Selection Strip (Staff Tab) */}
-      {activeTab === "staff" && selectedIds.length > 0 && (
+      {/* Bulk Selection Strip */}
+      {selectedIds.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#e8f5f0] border border-[#1C7D5A]/25">
           <span className="text-xs sm:text-sm font-bold text-[#123628]">
             {toBnNumber(selectedIds.length)} জন স্টাফ নির্বাচিত হয়েছে
@@ -765,9 +543,8 @@ const EmployeeList = () => {
         </div>
       )}
 
-      {/* TAB 1: Staff Table */}
-      {activeTab === "staff" && (
-        <section className="bg-white rounded-[8px] border border-slate-100 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.12)] overflow-visible">
+      {/* Staff Table */}
+      <section className="bg-white rounded-[8px] border border-slate-100 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.12)] overflow-visible">
           <div className="overflow-x-auto rounded-t-[8px]">
             <table className="w-full min-w-[840px]">
               <thead>
@@ -870,7 +647,7 @@ const EmployeeList = () => {
                                 {emp.name}
                               </button>
                               <p className="text-[11px] font-semibold text-slate-400 truncate max-w-[210px]">
-                                {emp.employeeID || "—"} · {emp.designation || "পদবী নেই"}
+                                {emp.employeeID || "—"}{emp.designation ? ` · ${emp.designation}` : ""}
                               </p>
                             </div>
                           </div>
@@ -1052,153 +829,8 @@ const EmployeeList = () => {
               setPage(1);
             }}
             itemLabel="জন স্টাফ"
-          />
-        </section>
-      )}
-
-      {/* TAB 2: Designations Table (Server-Side Paginated + Live Staff Counts) */}
-      {activeTab === "designations" && (
-        <section className="bg-white rounded-[8px] border border-slate-100 shadow-[0_8px_24px_-14px_rgba(15,23,42,0.12)] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px]">
-              <thead>
-                <tr className="bg-[#f4f7f5] border-b border-slate-100 text-[#475569] text-xs font-extrabold">
-                  <th className="w-16 px-4 py-3.5 text-center">ক্রমিক</th>
-                  <th className="px-4 py-3.5 text-left">পদবীর নাম</th>
-                  <th className="px-4 py-3.5 text-center">কোড</th>
-                  <th className="px-4 py-3.5 text-left">বিভাগ</th>
-                  <th className="px-4 py-3.5 text-center">যুক্ত স্টাফ</th>
-                  <th className="px-4 py-3.5 text-center">স্ট্যাটাস</th>
-                  <th className="w-28 px-4 py-3.5 text-center">অ্যাকশন</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {desigLoading ? (
-                  Array.from({ length: 4 }).map((_, idx) => (
-                    <tr key={`desig-skel-${idx}`} className="animate-pulse">
-                      <td className="px-4 py-4"><div className="h-3 w-6 bg-slate-200 rounded mx-auto" /></td>
-                      <td className="px-4 py-4"><div className="h-3.5 w-40 bg-slate-200 rounded" /></td>
-                      <td className="px-4 py-4"><div className="h-5 w-16 bg-slate-200 rounded mx-auto" /></td>
-                      <td className="px-4 py-4"><div className="h-3 w-24 bg-slate-200 rounded" /></td>
-                      <td className="px-4 py-4"><div className="h-6 w-12 bg-slate-200 rounded-md mx-auto" /></td>
-                      <td className="px-4 py-4"><div className="h-6 w-16 bg-slate-200 rounded-full mx-auto" /></td>
-                      <td className="px-4 py-4"><div className="h-6 w-16 bg-slate-100 rounded mx-auto" /></td>
-                    </tr>
-                  ))
-                ) : desigRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-16 text-center">
-                      <div className="w-14 h-14 mx-auto rounded-full bg-[#e8f5f0] text-[#1C7D5A] flex items-center justify-center mb-3">
-                        <Award className="w-7 h-7" />
-                      </div>
-                      <p className="text-sm font-bold text-slate-700">কোনো পদবী পাওয়া যায়নি</p>
-                      <p className="text-xs text-slate-400 mt-1">
-                        উপরের "নতুন পদবী" বাটনে ক্লিক করে পদবী তৈরি করুন।
-                      </p>
-                    </td>
-                  </tr>
-                ) : (
-                  desigRows.map((desg, idx) => {
-                    const did = desg.id || desg._id;
-                    const isActive = desg.status !== "inactive";
-                    return (
-                      <tr key={did} className="hover:bg-[#f7faf8] transition-colors">
-                        <td className="px-4 py-3.5 text-center text-xs font-bold text-slate-500">
-                          {toBnNumber((desigPage - 1) * desigLimit + idx + 1)}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span className="text-sm font-bold text-slate-800">{desg.name || desg.title}</span>
-                        </td>
-                        <td className="px-4 py-3.5 text-center">
-                          <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-bold">
-                            {desg.code || "—"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-sm font-semibold text-slate-600">
-                          {desg.department || "সকল বিভাগ"}
-                        </td>
-                        <td className="px-4 py-3.5 text-center">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFilters({ ...DEFAULT_FILTERS, designation_id: String(did) });
-                              setPage(1);
-                              switchTab("staff");
-                            }}
-                            className="inline-flex items-center justify-center min-w-[44px] px-2.5 py-1 rounded-md bg-[#e8f5f0] text-[#123628] text-xs font-extrabold hover:bg-[#d5eee3] transition-colors cursor-pointer"
-                            title="এই পদবীর স্টাফদের দেখুন"
-                          >
-                            {toBnNumber(desg.employeeCount || 0)} জন
-                          </button>
-                        </td>
-                        <td className="px-4 py-3.5 text-center">
-                          <span
-                            className={`inline-flex items-center px-3 py-1 rounded-full text-[11px] font-extrabold ${
-                              isActive
-                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
-                                : "bg-slate-100 text-slate-500 border border-slate-200/70"
-                            }`}
-                          >
-                            {isActive ? "সক্রিয়" : "নিষ্ক্রিয়"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingDesig(desg);
-                                setDesigModalOpen(true);
-                              }}
-                              className="p-2 rounded-lg text-[#1C7D5A] hover:bg-[#e8f5f0] transition-colors cursor-pointer"
-                              title="এডিট"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setConfirmAction({
-                                  type: "desig-delete",
-                                  desig: desg,
-                                  title: "পদবী মুছে ফেলুন",
-                                  description:
-                                    desg.employeeCount > 0
-                                      ? `"${desg.name}" পদবীতে ${toBnNumber(desg.employeeCount)} জন স্টাফ যুক্ত আছেন। মুছে ফেললে তাদের পদবী খালি হয়ে যাবে। আপনি কি নিশ্চিত?`
-                                      : `আপনি কি নিশ্চিতভাবে "${desg.name}" পদবীটি মুছে ফেলতে চান?`,
-                                  confirmLabel: "মুছে ফেলুন",
-                                  tone: "red",
-                                })
-                              }
-                              className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer"
-                              title="মুছুন"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <ServerPagination
-            page={desigPage}
-            limit={desigLimit}
-            total={desigTotal}
-            totalPages={desigTotalPages}
-            onPageChange={setDesigPage}
-            onLimitChange={(next) => {
-              setDesigLimit(next);
-              setDesigPage(1);
-            }}
-            itemLabel="টি পদবী"
-          />
-        </section>
-      )}
+        />
+      </section>
 
       {/* Filter Modal */}
       {isFilterOpen && (
@@ -1247,21 +879,6 @@ const EmployeeList = () => {
                   <option value="all">সকল ভূমিকা</option>
                   {Object.entries(ROLE_LABELS).map(([k, lbl]) => (
                     <option key={k} value={k}>{lbl}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1.5">পদবী</label>
-                <select
-                  value={draftFilters.designation_id}
-                  onChange={(e) => setDraftFilters((p) => ({ ...p, designation_id: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#1C7D5A]"
-                >
-                  <option value="all">সকল পদবী</option>
-                  {allDesignations.map((d) => (
-                    <option key={d.id || d._id} value={String(d.id || d._id)}>
-                      {d.name || d.title}
-                    </option>
                   ))}
                 </select>
               </div>
@@ -1322,11 +939,6 @@ const EmployeeList = () => {
       {staffModalOpen && (
         <StaffFormModal
           initialStaff={editingStaff}
-          designations={allDesignations}
-          onQuickAddDesignation={() => {
-            setEditingDesig(null);
-            setDesigModalOpen(true);
-          }}
           onClose={() => {
             setStaffModalOpen(false);
             setEditingStaff(null);
@@ -1335,7 +947,6 @@ const EmployeeList = () => {
             setStaffModalOpen(false);
             setEditingStaff(null);
             fetchStaff();
-            if (activeTab === "designations") fetchDesignationsTab();
           }}
         />
       )}
@@ -1358,19 +969,6 @@ const EmployeeList = () => {
             setViewingStaff(null);
             navigate(`/admin/employee/salary?search=${encodeURIComponent(s.employeeID || s.name)}`);
           }}
-        />
-      )}
-
-      {/* Add / Edit Designation Modal */}
-      {desigModalOpen && (
-        <DesignationModal
-          initialData={editingDesig}
-          busy={actionBusy}
-          onClose={() => {
-            setDesigModalOpen(false);
-            setEditingDesig(null);
-          }}
-          onSave={handleSaveDesignation}
         />
       )}
 

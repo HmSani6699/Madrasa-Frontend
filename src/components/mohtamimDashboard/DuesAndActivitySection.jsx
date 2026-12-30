@@ -209,7 +209,6 @@ const DuesAndActivitySection = ({
                     <h3 className="text-base font-bold text-[#123628] dark:text-fg-main">
                       বকেয়া শীর্ষ তালিকা
                     </h3>
-                    <p className="text-xs text-fg-muted">সর্বোচ্চ বকেয়া থাকা শিক্ষার্থী</p>
                   </div>
                 </div>
                 <Link
@@ -232,9 +231,8 @@ const DuesAndActivitySection = ({
                 </div>
               ) : (
                 <div
-                  className={`space-y-3 transition-opacity ${
-                    sectionLoading.topDues ? "opacity-60" : "opacity-100"
-                  }`}
+                  className={`space-y-3 transition-opacity ${sectionLoading.topDues ? "opacity-60" : "opacity-100"
+                    }`}
                 >
                   {topDues.map((st, idx) => {
                     const rankOffset =
@@ -338,9 +336,8 @@ const DuesAndActivitySection = ({
               </div>
             ) : (
               <div
-                className={`divide-y divide-border/70 transition-opacity ${
-                  sectionLoading.recentAdmissions ? "opacity-60" : "opacity-100"
-                }`}
+                className={`divide-y divide-border/70 transition-opacity ${sectionLoading.recentAdmissions ? "opacity-60" : "opacity-100"
+                  }`}
               >
                 {recentAdmissions.map((st) => {
                   const statusLower = String(st.status || "active").toLowerCase();
@@ -445,9 +442,8 @@ const DuesAndActivitySection = ({
               </div>
             ) : (
               <div
-                className={`overflow-x-auto transition-opacity ${
-                  sectionLoading.recentPayments ? "opacity-60" : "opacity-100"
-                }`}
+                className={`overflow-x-auto transition-opacity ${sectionLoading.recentPayments ? "opacity-60" : "opacity-100"
+                  }`}
               >
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -527,9 +523,8 @@ const DuesAndActivitySection = ({
                 </div>
               ) : (
                 <div
-                  className={`space-y-2.5 transition-opacity ${
-                    sectionLoading.upcomingExams ? "opacity-60" : "opacity-100"
-                  }`}
+                  className={`space-y-2.5 transition-opacity ${sectionLoading.upcomingExams ? "opacity-60" : "opacity-100"
+                    }`}
                 >
                   {upcomingExams.map((ex) => (
                     <div
@@ -604,9 +599,8 @@ const DuesAndActivitySection = ({
                 </div>
               ) : (
                 <div
-                  className={`space-y-2.5 transition-opacity ${
-                    sectionLoading.notices ? "opacity-60" : "opacity-100"
-                  }`}
+                  className={`space-y-2.5 transition-opacity ${sectionLoading.notices ? "opacity-60" : "opacity-100"
+                    }`}
                 >
                   {notices.map((n) => (
                     <div
@@ -668,9 +662,8 @@ const DuesAndActivitySection = ({
                 </div>
               ) : (
                 <div
-                  className={`space-y-3 transition-opacity ${
-                    sectionLoading.recentLogs ? "opacity-60" : "opacity-100"
-                  }`}
+                  className={`space-y-3 transition-opacity ${sectionLoading.recentLogs ? "opacity-60" : "opacity-100"
+                    }`}
                 >
                   {recentLogs.map((log) => {
                     const { icon: LogIcon, cls } = getLogVisual(log.kind);

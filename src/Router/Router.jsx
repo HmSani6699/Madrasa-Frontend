@@ -131,6 +131,7 @@ import MadrasaPortal from "../Pages/Portal/MadrasaPortal";
 import AboutUs from "../Pages/Portal/AboutUs";
 import AdmissionGuidelines from "../Pages/Portal/AdmissionGuidelines";
 import OnlineAdmissionForm from "../Pages/Portal/OnlineAdmissionForm";
+import PublicAdmissionForm from "../Pages/Portal/PublicAdmissionForm";
 import PortalContact from "../Pages/Portal/PortalContact";
 import Login from "../Pages/Auth/Login";
 import AccountDeactivated from "../Pages/Auth/AccountDeactivated";
@@ -545,6 +546,10 @@ const router = createBrowserRouter([
   {
     path: "/pricing",
     element: <PackageDetails />,
+  },
+  {
+    path: "/admission-form",
+    element: <PublicAdmissionForm />,
   },
   {
     element: <AuthLayout />,

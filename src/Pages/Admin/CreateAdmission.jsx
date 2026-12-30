@@ -885,6 +885,7 @@ const CreateAdmission = () => {
             ...payload,
             students: payload.students.map((st, idx) => ({
               ...st,
+              id: res.data.data?.studentIds?.[idx] || res.data.data?.studentId || st.id || null,
               student_id: res.data.data?.studentCodes?.[idx] || res.data.data?.studentCode || "",
               roll_number: st.roll_number || res.data.data?.rollNumber || "",
             })),
@@ -2089,9 +2090,11 @@ const CreateAdmission = () => {
           madrasa={currentMadrasa}
           classes={classes}
           sections={allSections}
-          onClose={() => {
+          onClose={(opts) => {
             setShowVoucher(false);
-            navigate("/admin/student/list");
+            if (!opts?.skipRedirect) {
+              navigate("/admin/student/list");
+            }
           }}
         />
       )}

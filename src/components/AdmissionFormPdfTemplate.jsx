@@ -177,17 +177,17 @@ const AdmissionFormPdfTemplate = React.forwardRef(
               ) : (
                 <div className="flex items-center gap-4 flex-1 min-w-0">
                   <div
-                    className="w-20 h-20 rounded-xl flex items-center justify-center shrink-0 overflow-hidden"
+                    className="w-20 h-20 rounded-full flex items-center justify-center shrink-0 overflow-hidden"
                     style={{
                       border: "2px solid #1C7D5A",
-                      backgroundColor: "#e8f5f0",
+                      backgroundColor: "#ffff",
                     }}
                   >
                     {safeLogo ? (
                       <img
                         src={safeLogo}
                         alt="Madrasa Logo"
-                        className="w-full h-full object-contain p-1"
+                        className="w-full h-full object-contain  rounded-full"
                       />
                     ) : (
                       <Building2 className="w-9 h-9 text-[#1C7D5A]" />
@@ -316,11 +316,11 @@ const AdmissionFormPdfTemplate = React.forwardRef(
                   value={
                     primaryStudent.boarding || primaryStudent.residentialType
                       ? getBoardingLabel(
-                          primaryStudent.boarding || {
-                            enrolled: primaryStudent.residentialType !== "Non-Residential",
-                            residential_type: primaryStudent.residentialType,
-                          }
-                        )
+                        primaryStudent.boarding || {
+                          enrolled: primaryStudent.residentialType !== "Non-Residential",
+                          residential_type: primaryStudent.residentialType,
+                        }
+                      )
                       : ""
                   }
                 />

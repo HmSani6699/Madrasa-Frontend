@@ -121,6 +121,21 @@ const teacherService = {
     return data;
   },
 
+  getPublishedResultsMeta: async () => {
+    const { data } = await axiosInstance.get(endpoints.teacher.publishedResultsMeta);
+    return data;
+  },
+
+  getPublishedResults: async (params = {}) => {
+    const { data } = await axiosInstance.get(endpoints.teacher.publishedResults, { params });
+    return data;
+  },
+
+  getPublishedMarksheet: async (examId, studentId) => {
+    const { data } = await axiosInstance.get(endpoints.teacher.publishedMarksheet(examId, studentId));
+    return data;
+  },
+
   getLeaveApplications: async (status = "all") => {
     const { data } = await axiosInstance.get(endpoints.teacher.leaveApplications, {
       params: { status },

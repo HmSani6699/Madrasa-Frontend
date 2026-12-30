@@ -1,19 +1,24 @@
 import { useState } from "react";
-import { Outlet } from "react-router";
-import { Menu, X, ShieldAlert, Lock, LogOut, Mail, PhoneCall } from "lucide-react";
+import { Outlet, useNavigate } from "react-router";
+import { Menu, X, ShieldAlert, Lock, LogOut, Mail, PhoneCall, ArrowLeftCircle, ShieldCheck } from "lucide-react";
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
 import { useAuth } from "../context/AuthContext";
 
 const MainLayout = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const { currentMadrasa, user, logout } = useAuth();
+  const { currentMadrasa, user, logout, isImpersonating, exitImpersonation } = useAuth();
+  const navigate = useNavigate();
 
   const status = (currentMadrasa?.status || "Active").toLowerCase();
   const isSuspendedOrBlocked = status === "suspended" || status === "blocked";
   const isSuperAdmin = user?.role === "super_admin";
 
-  if (isSuspendedOrBlocked && !isSuperAdmin) {
+  const handleReturnToSuperAdmin = async () => {
+    await exitImpersonation();
+  };
+
+  if (isSuspendedOrBlocked && !isSuperAdmin && !isImpersonating) {
     const isBlocked = status === "blocked";
 
     const title = isBlocked
@@ -128,6 +133,28 @@ const MainLayout = () => {
         {/* Main Content Area */}
         <main className="flex-1 p-4 md:p-8 bg-[#f7f6f2] dark:bg-[#123628]/[0.05] transition-colors duration-300">
           <div className="max-w-7xl mx-auto">
+            {isImpersonating && (
+              <div className="mb-5 rounded-2xl bg-gradient-to-r from-[#123628] via-[#1C7D5A] to-[#123628] text-white px-4 py-3 shadow-md border border-[#EAB33C]/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
+                  <ShieldCheck className="w-5 h-5 text-[#EAB33C] shrink-0" />
+                  <span>
+                    সাপোর্ট মোড: আপনি এখন{" "}
+                    <span className="text-[#EAB33C] font-extrabold underline underline-offset-2">
+                      {currentMadrasa?.name || "মাদ্রাসা"}
+                    </span>
+                    -এর অ্যাডমিন প্যানেলে কাজ করছেন
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleReturnToSuperAdmin}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#EAB33C] hover:bg-[#d9a22b] text-[#123628] font-extrabold text-xs transition-colors cursor-pointer shrink-0"
+                >
+                  <ArrowLeftCircle className="w-4 h-4" />
+                  সুপার অ্যাডমিনে ফিরুন
+                </button>
+              </div>
+            )}
             <Outlet />
           </div>
         </main>

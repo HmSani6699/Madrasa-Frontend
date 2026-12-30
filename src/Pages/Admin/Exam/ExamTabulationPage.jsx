@@ -24,6 +24,7 @@ const ExamTabulationPage = () => {
         exams={exams}
         classes={classes}
         refreshToken={refreshToken}
+        onDataChange={() => refetch(true)}
       />
     </ExamSubPageShell>
   );
