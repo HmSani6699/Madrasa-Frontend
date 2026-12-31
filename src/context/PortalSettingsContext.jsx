@@ -241,6 +241,7 @@ const RESERVED_PATHS = new Set([
   "contact-us",
   "packages",
   "pricing",
+  "admission-form",
   "account-deactivated",
   "unauthorized",
 ]);
