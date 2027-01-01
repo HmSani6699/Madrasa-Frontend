@@ -40,3 +40,45 @@ export const safeSetAuthStorage = (key, value) => {
     // Ignore storage quota errors so auth never fails when payloads are large.
   }
 };
+
+const AUTH_STORAGE_KEYS = [
+  "accessToken",
+  "refreshToken",
+  "user",
+  "currentMadrasa",
+  "guardianChildren",
+  "activeChild",
+];
+
+/**
+ * Clear all persisted auth and tenant session keys from localStorage.
+ */
+export const clearAuthStorage = () => {
+  for (const key of AUTH_STORAGE_KEYS) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+};
+
+const ROLE_DASHBOARD_PATHS = {
+  super_admin: "/super-admin",
+  admin: "/admin",
+  mohtamim: "/admin",
+  teacher: "/teacher",
+  student: "/student/dashboard",
+  guardian: "/guardian/dashboard",
+  parent: "/guardian/dashboard",
+  accountant: "/accounting",
+  talimat: "/talimat",
+};
+
+/**
+ * Resolve the default dashboard route for a given user role.
+ */
+export const getDashboardPathForRole = (role) => {
+  const normalized = String(role || "").trim().toLowerCase();
+  return ROLE_DASHBOARD_PATHS[normalized] || "/";
+};

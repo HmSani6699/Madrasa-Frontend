@@ -1,6 +1,6 @@
 import axiosInstance from '../api/axiosInstance';
 import endpoints from '../api/endpoints';
-import { safeSetAuthStorage } from '../utils/authStorage';
+import { clearAuthStorage, safeSetAuthStorage } from '../utils/authStorage';
 
 const authService = {
   login: async (identifier, password) => {
@@ -27,8 +27,11 @@ const authService = {
 
   refreshToken: async (refreshToken) => {
     const response = await axiosInstance.post(endpoints.auth.refreshToken, { refreshToken });
-    if (response.data.success && response.data.accessToken) {
-       localStorage.setItem("accessToken", response.data.accessToken);
+    if (response.data?.success && response.data?.accessToken) {
+      localStorage.setItem("accessToken", response.data.accessToken);
+      if (response.data.refreshToken) {
+        localStorage.setItem("refreshToken", response.data.refreshToken);
+      }
     }
     return response.data;
   },
@@ -42,12 +45,7 @@ const authService = {
         console.error("Logout error:", err);
       }
     }
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
-    localStorage.removeItem("user");
-    localStorage.removeItem("currentMadrasa");
-    localStorage.removeItem("guardianChildren");
-    localStorage.removeItem("activeChild");
+    clearAuthStorage();
   },
 
   getCurrentUser: async () => {

@@ -1,12 +1,23 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
 import { User, Lock, ArrowRight, ArrowLeft, Loader2 } from "lucide-react";
-import logo from "../../../public/weblogo.backup.png"
+import logo from "../../../public/weblogo.backup.png";
+import { getDashboardPathForRole } from "../../utils/authStorage";
 
 const Login = () => {
-  const { login } = useAuth();
+  const { login, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+
+  // Auto-redirect already authenticated users (essential for PWA / Home Screen launch)
+  useEffect(() => {
+    if (!authLoading && user?.role) {
+      const target = getDashboardPathForRole(user.role);
+      if (target && target !== "/") {
+        navigate(target, { replace: true });
+      }
+    }
+  }, [authLoading, user, navigate]);
   const [formData, setFormData] = useState({
     identifier: "",
     password: "",
@@ -23,20 +34,8 @@ const Login = () => {
       const { identifier, password } = formData;
       const userData = await login(identifier, password);
 
-      // Redirect based on role
-      const roleRedirects = {
-        super_admin: "/super-admin",
-        admin: "/admin",
-        teacher: "/teacher",
-        student: "/student/dashboard",
-        guardian: "/guardian/dashboard",
-        accountant: "/accounting",
-        talimat: "/talimat",
-        mohtamim: "/admin", // Assuming mohtamim uses admin panel
-      };
-
-      const redirectPath = roleRedirects[userData.role] || "/";
-      navigate(redirectPath);
+      const redirectPath = getDashboardPathForRole(userData.role);
+      navigate(redirectPath, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || err.response?.data?.error || "Login failed. Please check your credentials.");
     } finally {

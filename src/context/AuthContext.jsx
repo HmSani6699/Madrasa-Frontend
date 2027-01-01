@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import authService from "../services/authService";
-import { safeSetAuthStorage } from "../utils/authStorage";
+import { clearAuthStorage, safeSetAuthStorage } from "../utils/authStorage";
 
 const AuthContext = createContext();
 
@@ -37,6 +37,18 @@ export const AuthProvider = ({ children }) => {
     safeSetAuthStorage("activeChild", nextActive);
   };
 
+  const applyProfilePayload = (profileData) => {
+    if (!profileData) return null;
+    setUser(profileData.user);
+    const loadedMadrasa = profileData.madrasa || null;
+    setCurrentMadrasa(loadedMadrasa);
+    safeSetAuthStorage("currentMadrasa", loadedMadrasa);
+    if (Array.isArray(profileData.guardianChildren)) {
+      syncGuardianChildren(profileData.guardianChildren);
+    }
+    return loadedMadrasa;
+  };
+
   useEffect(() => {
     const initializeAuth = async () => {
       const accessToken = localStorage.getItem("accessToken");
@@ -55,45 +67,35 @@ export const AuthProvider = ({ children }) => {
         try {
           const profileRes = await authService.getCurrentUser();
           if (profileRes.success) {
-            setUser(profileRes.data.user);
-            loadedMadrasa = profileRes.data.madrasa || null;
-            setCurrentMadrasa(loadedMadrasa);
-            safeSetAuthStorage("currentMadrasa", loadedMadrasa);
-            if (Array.isArray(profileRes.data.guardianChildren)) {
-              syncGuardianChildren(profileRes.data.guardianChildren);
+            loadedMadrasa = applyProfilePayload(profileRes.data);
+          }
+        } catch (err) {
+          const status = err?.response?.status;
+          console.warn("Session check or tenant context load failed:", err?.message || err);
+          // Only clear session when the server explicitly rejects auth (401/403 after refresh attempt).
+          // Transient network/offline errors keep the cached session alive for mobile PWA users.
+          if (status === 401 || status === 403) {
+            setUser(null);
+            clearAuthStorage();
+          }
+        }
+      } else if (refreshToken) {
+        try {
+          const data = await authService.refreshToken(refreshToken);
+          if (data?.success) {
+            const freshUser = localStorage.getItem("user");
+            if (freshUser) setUser(JSON.parse(freshUser));
+            const profileRes = await authService.getCurrentUser();
+            if (profileRes.success) {
+              loadedMadrasa = applyProfilePayload(profileRes.data);
             }
           }
         } catch (err) {
-          console.warn("Session check or tenant context load failed:", err?.message || err);
-          // If token verification failed, clear user state quietly so public pages render cleanly
-          setUser(null);
-          localStorage.removeItem("accessToken");
-          localStorage.removeItem("refreshToken");
-          localStorage.removeItem("user");
-        }
-      } else if (refreshToken) {
-        // Optionally try to refresh if only refresh token exists
-        try {
-           const data = await authService.refreshToken(refreshToken);
-           if (data.success) {
-              const freshUser = localStorage.getItem("user");
-              if (freshUser) setUser(JSON.parse(freshUser));
-              const profileRes = await authService.getCurrentUser();
-              if (profileRes.success) {
-                setUser(profileRes.data.user);
-                loadedMadrasa = profileRes.data.madrasa || null;
-                setCurrentMadrasa(loadedMadrasa);
-                safeSetAuthStorage("currentMadrasa", loadedMadrasa);
-                if (Array.isArray(profileRes.data.guardianChildren)) {
-                  syncGuardianChildren(profileRes.data.guardianChildren);
-                }
-              }
-           }
-        } catch (err) {
-           setUser(null);
-           localStorage.removeItem("accessToken");
-           localStorage.removeItem("refreshToken");
-           localStorage.removeItem("user");
+          const status = err?.response?.status;
+          if (status === 400 || status === 401 || status === 403) {
+            setUser(null);
+            clearAuthStorage();
+          }
         }
       }
 
@@ -144,13 +146,7 @@ export const AuthProvider = ({ children }) => {
         try {
           const profileRes = await authService.getCurrentUser();
           if (profileRes.success) {
-            setUser(profileRes.data.user);
-            const loadedMadrasa = profileRes.data.madrasa || null;
-            setCurrentMadrasa(loadedMadrasa);
-            safeSetAuthStorage("currentMadrasa", loadedMadrasa);
-            if (Array.isArray(profileRes.data.guardianChildren)) {
-              syncGuardianChildren(profileRes.data.guardianChildren);
-            }
+            applyProfilePayload(profileRes.data);
           }
         } catch (profileErr) {
           console.error("Failed to load madrasa info after login:", profileErr);
@@ -241,13 +237,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const profileRes = await authService.getCurrentUser();
       if (profileRes.success) {
-        setUser(profileRes.data.user);
-        const loadedMadrasa = profileRes.data.madrasa || null;
-        setCurrentMadrasa(loadedMadrasa);
-        safeSetAuthStorage("currentMadrasa", loadedMadrasa);
-        if (Array.isArray(profileRes.data.guardianChildren)) {
-          syncGuardianChildren(profileRes.data.guardianChildren);
-        }
+        applyProfilePayload(profileRes.data);
         return profileRes.data;
       }
     } catch (err) {

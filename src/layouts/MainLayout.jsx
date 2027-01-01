@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from "react-router";
 import { Menu, X, ShieldAlert, Lock, LogOut, Mail, PhoneCall, ArrowLeftCircle, ShieldCheck } from "lucide-react";
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
+import InstallAppBanner from "../components/PWA/InstallAppBanner";
 import { useAuth } from "../context/AuthContext";
 
 const MainLayout = () => {
@@ -155,6 +156,7 @@ const MainLayout = () => {
                 </button>
               </div>
             )}
+            <InstallAppBanner />
             <Outlet />
           </div>
         </main>

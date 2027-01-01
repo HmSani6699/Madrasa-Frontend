@@ -1,0 +1,32 @@
+{
+  "name": "মাদরাসা সেবা | Madrasa Sheba",
+  "short_name": "মাদরাসা সেবা",
+  "description": "মাদরাসা পরিচালনার আধুনিক ডিজিটাল সমাধান — হাজিরা, পরীক্ষা, বেতন, হিসাব ও অভিভাবক পোর্টাল।",
+  "start_url": "/login",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#1C7D5A",
+  "background_color": "#f7f6f2",
+  "lang": "bn",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
